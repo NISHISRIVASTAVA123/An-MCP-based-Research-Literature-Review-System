@@ -8,57 +8,57 @@ const PHASES = [
   {
     num: 1, label: 'Literature Retrieval',
     sub: 'Search strategy & paper retrieval',
-    icon: CheckCircle2, color: '#10b981', active: false, done: true,
+    icon: CheckCircle2, color: '#10b981', active: false, done: true, stepId: 'dashboard' as const,
   },
   {
     num: 2, label: 'Screening & Evidence',
     sub: 'Paper screening & structured extraction',
-    icon: CheckCircle2, color: '#10b981', active: false, done: true,
+    icon: CheckCircle2, color: '#10b981', active: false, done: true, stepId: 'screening' as const,
   },
   {
     num: 3, label: 'Evidence Database & Graph',
     sub: 'Graph construction & provenance',
-    icon: CheckCircle2, color: '#10b981', active: false, done: true,
+    icon: CheckCircle2, color: '#10b981', active: false, done: true, stepId: 'graph' as const,
   },
   {
     num: 4, label: 'Literature Synthesis',
     sub: 'Gap identification baseline',
-    icon: CheckCircle2, color: '#10b981', active: false, done: true,
+    icon: CheckCircle2, color: '#10b981', active: false, done: true, stepId: 'synthesis' as const,
   },
   {
     num: 5, label: 'Counterevidence Search',
     sub: 'Gap-specific counter-retrieval',
-    icon: ShieldCheck, color: '#f43f5e', active: true, done: false,
+    icon: CheckCircle2, color: '#10b981', active: false, done: true, stepId: 'counterevidence' as const,
   },
   {
     num: 6, label: 'Claim Verification',
     sub: 'Graph-based claim verification',
-    icon: CheckCircle2, color: '#06b6d4', active: false, done: false,
+    icon: CheckCircle2, color: '#10b981', active: false, done: true, stepId: 'verification' as const,
   },
   {
     num: 7, label: 'Coverage Assessment',
     sub: 'Coverage-aware gap classification',
-    icon: BarChart3, color: '#a855f7', active: false, done: false,
+    icon: CheckCircle2, color: '#10b981', active: false, done: true, stepId: 'assessment' as const,
   },
   {
     num: 8, label: 'Report Generation',
     sub: 'Full review & gap report export',
-    icon: FileText, color: '#10b981', active: false, done: false,
+    icon: CheckCircle2, color: '#10b981', active: false, done: true, stepId: 'report' as const,
   },
   {
     num: 9, label: 'Benchmark Evaluation',
     sub: 'Ablations & human validation',
-    icon: FlaskConical, color: '#38bdf8', active: false, done: false,
+    icon: FlaskConical, color: '#38bdf8', active: true, done: false, stepId: 'evaluation' as const,
   },
 ];
 
 interface PhaseRoadmapProps {
-  currentActiveStep?: 'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence';
-  onSelectStep?: (step: 'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence') => void;
+  currentActiveStep?: 'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence' | 'verification' | 'assessment' | 'report' | 'evaluation';
+  onSelectStep?: (step: 'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence' | 'verification' | 'assessment' | 'report' | 'evaluation') => void;
 }
 
 
-export const PhaseRoadmap: React.FC<PhaseRoadmapProps> = ({ currentActiveStep }) => {
+export const PhaseRoadmap: React.FC<PhaseRoadmapProps> = ({ currentActiveStep, onSelectStep }) => {
   return (
     <aside className="sidebar-col" style={{
       background: 'linear-gradient(180deg, #1e1b4b 0%, #252060 55%, #1a2744 100%)',
@@ -82,11 +82,14 @@ export const PhaseRoadmap: React.FC<PhaseRoadmapProps> = ({ currentActiveStep })
       {/* Phase list */}
       {PHASES.map((phase) => {
         const Icon = phase.icon;
+        const clickable = Boolean(phase.stepId && onSelectStep);
+        const isCurrentView = phase.stepId && currentActiveStep === phase.stepId;
         return (
           <div
             key={phase.num}
-            className={`phase-item ${phase.active ? 'active' : 'locked'}`}
-            style={{ marginBottom: '0.1rem' }}
+            onClick={() => clickable && phase.stepId && onSelectStep && onSelectStep(phase.stepId)}
+            className={`phase-item ${phase.active || isCurrentView ? 'active' : 'locked'}`}
+            style={{ marginBottom: '0.1rem', cursor: clickable ? 'pointer' : 'default' }}
           >
             {/* Phase number circle */}
             <div style={{

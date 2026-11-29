@@ -2,18 +2,27 @@
 
 > **Academic Capstone Research Project** | B.Tech Computer Science (Team of 3)  
 > **12-Week Roadmap Target**: Autonomous Evidence Graph & Counterevidence Gap Verification System  
-> **Current Status**: **Phases 1 through 5 Complete (Retrieval, Screening, Evidence Extraction, Evidence Graph Construction, Literature Synthesis / Gap Generation, & Explicit Counterevidence Retrieval)**
+> **Current Status**: **Phases 1 through 9 Complete (All 9 Phases Delivered — Retrieval, Screening, Evidence Extraction, Knowledge Graph, Synthesis, Counterevidence, Claim Verification, Coverage-Aware Gap Assessment, Traceable Report Export, & Experimental Benchmarking / Ablations)**
 
-### Phase 5: Explicit Counterevidence Retrieval & Evidence Traceability
-- **Candidate Gap Decomposition**: Breaks high-level candidate gaps into 3–6 atomic empirical sub-claims (`unexplored_problem`, `missing_methodology`, `missing_dataset_evaluation`, `untested_assumptions`).
-- **Adversarial Multi-Angle Query Formulation**: Formulates targeted queries across 4 categories (Direct Counter, Methodology Application, Synonym Expansion, Newer Publications) designed to retrieve contradictory findings.
-- **Academic Retrieval & Provenance Segregation**: Concurrently queries OpenAlex, Semantic Scholar, Crossref, and arXiv; deduplicates against the existing corpus and isolates newly discovered papers (`discovery_tag="counterevidence_discovered"`).
-- **Strict Evidence Hierarchy & Relevance Classification**: 5-tier classification (`direct_counterevidence`, `partial_counterevidence`, `related_evidence`, `not_relevant`, `insufficient_information`). Enforces Level 1 (Full-Text) ground truth for authoritative direct counterevidence and flags abstract-only evidence.
-- **Traceable Source Passage Anchoring**: Extracts verbatim quotes, page coordinates, and section headings with complete verification status.
-- **Gap Resilience Impact Aggregator**: Evaluates balance of evidence to assign an impact assessment (`strongly_challenged` through `unchallenged`) and list remaining unresolved sub-claims.
-- **Human Auditor Review Workflow**: Complete UI review controls with override capability, reviewer rationale notes, and automatic profile recalculation.
-- **7 New Phase 5 MCP Tools**: Expands multi-agent tool suite to 39 tools total.
-- **Full Phase 1–5 Test Suite**: 67 automated regression tests passing with zero failures.
+#### Phase 5: Explicit Counterevidence Retrieval (7 Tools)
+33. `generate_counterevidence_queries`
+34. `search_counterevidence`
+35. `get_counterevidence_search_status`
+36. `get_counterevidence_publications`
+37. `assess_counterevidence_relevance`
+38. `extract_counterevidence_evidence`
+39. `get_counterevidence_profile`
+
+#### Phase 6: Evidence-Graph-Based Claim Verification (9 Tools)
+40. `decompose_research_gap_into_claims`: Break candidate gaps into atomic, independently verifiable claims.
+41. `retrieve_claim_evidence_from_graph`: Bounded traversal over the Phase 3 Evidence Graph & Phase 5 counterevidence.
+42. `get_claim_evidence_relationships`: Retrieve mapped evidence relationships, source levels, and verbatim passages.
+43. `classify_claim_evidence`: Classify support/contradiction/qualifying/insufficient evidence with strength tiers.
+44. `identify_claim_contradictions`: Identify pairwise contradictions and dataset/methodological context differences.
+45. `compare_cross_paper_findings`: Side-by-side comparison matrix across papers relevant to a claim.
+46. `verify_research_claim`: Verify an atomic claim and store historical verdict assessment.
+47. `get_claim_verification_status`: Inspect current verification outcome, strength, level, and review state.
+48. `get_claim_verification_report`: Retrieve the gap-level claim verification summary report.
 
 ---
 
@@ -32,21 +41,30 @@ This application investigates the following central research hypothesis:
 | **Phase 3** | **Structured evidence database & evidence graph construction** | 🟢 **COMPLETED** |
 | **Phase 4** | **Literature synthesis & baseline candidate research-gap generation** | 🟢 **COMPLETED** |
 | **Phase 5** | **Explicit counterevidence retrieval & evidence traceability** | 🟢 **COMPLETED** |
-| Phase 6 | Evidence-graph-based claim verification | ⚪ Queued |
-| Phase 7 | Coverage-aware research-gap assessment (4-way classification) | ⚪ Queued |
-| Phase 8 | Comprehensive literature review & gap report generator | ⚪ Queued |
-| Phase 9 | Experimental evaluation, ablations & benchmark comparisons | ⚪ Queued |
+| **Phase 6** | **Evidence-graph-based claim verification & contradiction analysis** | 🟢 **COMPLETED** |
+| **Phase 7** | **Coverage-aware gap assessment, residual refinement & opportunity ranking** | 🟢 **COMPLETED** |
+| **Phase 8** | **Comprehensive evidence-traceable report generation & PDF/DOCX/MD/HTML export** | 🟢 **COMPLETED** |
+| **Phase 9** | **Experimental evaluation, ablations, MCP overhead & benchmark comparisons** | 🟢 **COMPLETED** |
 
-### Phase 5: Explicit Counterevidence Retrieval & Evidence Traceability
-- **Candidate Gap Decomposition**: Breaks high-level candidate gaps into 3–6 atomic empirical sub-claims (`unexplored_problem`, `missing_methodology`, `missing_dataset_evaluation`, `untested_assumptions`).
-- **Adversarial Multi-Angle Query Formulation**: Formulates targeted queries across 4 categories (Direct Counter, Methodology Application, Synonym Expansion, Newer Publications) designed to retrieve contradictory findings.
-- **Academic Retrieval & Provenance Segregation**: Concurrently queries OpenAlex, Semantic Scholar, Crossref, and arXiv; deduplicates against the existing corpus and isolates newly discovered papers (`discovery_tag="counterevidence_discovered"`).
-- **Strict Evidence Hierarchy & Relevance Classification**: 5-tier classification (`direct_counterevidence`, `partial_counterevidence`, `related_evidence`, `not_relevant`, `insufficient_information`). Enforces Level 1 (Full-Text) ground truth for authoritative direct counterevidence and flags abstract-only evidence.
-- **Traceable Source Passage Anchoring**: Extracts verbatim quotes, page coordinates, and section headings with complete verification status.
-- **Gap Resilience Impact Aggregator**: Evaluates balance of evidence to assign an impact assessment (`strongly_challenged` through `unchallenged`) and list remaining unresolved sub-claims.
-- **Human Auditor Review Workflow**: Complete UI review controls with override capability, reviewer rationale notes, and automatic profile recalculation.
-- **7 New Phase 5 MCP Tools**: Expands multi-agent tool suite to 39 tools total.
-- **Full Phase 1–5 Test Suite**: 67 automated regression tests passing with zero failures.
+#### Phase 5: Explicit Counterevidence Retrieval (7 Tools)
+33. `generate_counterevidence_queries`
+34. `search_counterevidence`
+35. `get_counterevidence_search_status`
+36. `get_counterevidence_publications`
+37. `assess_counterevidence_relevance`
+38. `extract_counterevidence_evidence`
+39. `get_counterevidence_profile`
+
+#### Phase 6: Evidence-Graph-Based Claim Verification (9 Tools)
+40. `decompose_research_gap_into_claims`: Break candidate gaps into atomic, independently verifiable claims.
+41. `retrieve_claim_evidence_from_graph`: Bounded traversal over the Phase 3 Evidence Graph & Phase 5 counterevidence.
+42. `get_claim_evidence_relationships`: Retrieve mapped evidence relationships, source levels, and verbatim passages.
+43. `classify_claim_evidence`: Classify support/contradiction/qualifying/insufficient evidence with strength tiers.
+44. `identify_claim_contradictions`: Identify pairwise contradictions and dataset/methodological context differences.
+45. `compare_cross_paper_findings`: Side-by-side comparison matrix across papers relevant to a claim.
+46. `verify_research_claim`: Verify an atomic claim and store historical verdict assessment.
+47. `get_claim_verification_status`: Inspect current verification outcome, strength, level, and review state.
+48. `get_claim_verification_report`: Retrieve the gap-level claim verification summary report.
 
 ---
 
@@ -90,16 +108,25 @@ This application investigates the following central research hypothesis:
 - **Human Review Workspace**: Full review lifecycle (accept, reject, edit, request evidence) with an immutable audit log (`HumanReviewRecord`) and slide-over gap detail drawer.
 - **12 New Phase 4 Model Context Protocol (MCP) Tools**: Expands multi-agent tool suite to 32 tools total.
 
-### Phase 5: Explicit Counterevidence Retrieval & Evidence Traceability
-- **Candidate Gap Decomposition**: Breaks high-level candidate gaps into 3–6 atomic empirical sub-claims (`unexplored_problem`, `missing_methodology`, `missing_dataset_evaluation`, `untested_assumptions`).
-- **Adversarial Multi-Angle Query Formulation**: Formulates targeted queries across 4 categories (Direct Counter, Methodology Application, Synonym Expansion, Newer Publications) designed to retrieve contradictory findings.
-- **Academic Retrieval & Provenance Segregation**: Concurrently queries OpenAlex, Semantic Scholar, Crossref, and arXiv; deduplicates against the existing corpus and isolates newly discovered papers (`discovery_tag="counterevidence_discovered"`).
-- **Strict Evidence Hierarchy & Relevance Classification**: 5-tier classification (`direct_counterevidence`, `partial_counterevidence`, `related_evidence`, `not_relevant`, `insufficient_information`). Enforces Level 1 (Full-Text) ground truth for authoritative direct counterevidence and flags abstract-only evidence.
-- **Traceable Source Passage Anchoring**: Extracts verbatim quotes, page coordinates, and section headings with complete verification status.
-- **Gap Resilience Impact Aggregator**: Evaluates balance of evidence to assign an impact assessment (`strongly_challenged` through `unchallenged`) and list remaining unresolved sub-claims.
-- **Human Auditor Review Workflow**: Complete UI review controls with override capability, reviewer rationale notes, and automatic profile recalculation.
-- **7 New Phase 5 MCP Tools**: Expands multi-agent tool suite to 39 tools total.
-- **Full Phase 1–5 Test Suite**: 67 automated regression tests passing with zero failures.
+#### Phase 5: Explicit Counterevidence Retrieval (7 Tools)
+33. `generate_counterevidence_queries`
+34. `search_counterevidence`
+35. `get_counterevidence_search_status`
+36. `get_counterevidence_publications`
+37. `assess_counterevidence_relevance`
+38. `extract_counterevidence_evidence`
+39. `get_counterevidence_profile`
+
+#### Phase 6: Evidence-Graph-Based Claim Verification (9 Tools)
+40. `decompose_research_gap_into_claims`: Break candidate gaps into atomic, independently verifiable claims.
+41. `retrieve_claim_evidence_from_graph`: Bounded traversal over the Phase 3 Evidence Graph & Phase 5 counterevidence.
+42. `get_claim_evidence_relationships`: Retrieve mapped evidence relationships, source levels, and verbatim passages.
+43. `classify_claim_evidence`: Classify support/contradiction/qualifying/insufficient evidence with strength tiers.
+44. `identify_claim_contradictions`: Identify pairwise contradictions and dataset/methodological context differences.
+45. `compare_cross_paper_findings`: Side-by-side comparison matrix across papers relevant to a claim.
+46. `verify_research_claim`: Verify an atomic claim and store historical verdict assessment.
+47. `get_claim_verification_status`: Inspect current verification outcome, strength, level, and review state.
+48. `get_claim_verification_report`: Retrieve the gap-level claim verification summary report.
 
 ---
 
@@ -131,16 +158,25 @@ npm run dev
 ```
 Open **http://localhost:5173** (API calls are automatically proxied to port 8000).
 
-### Phase 5: Explicit Counterevidence Retrieval & Evidence Traceability
-- **Candidate Gap Decomposition**: Breaks high-level candidate gaps into 3–6 atomic empirical sub-claims (`unexplored_problem`, `missing_methodology`, `missing_dataset_evaluation`, `untested_assumptions`).
-- **Adversarial Multi-Angle Query Formulation**: Formulates targeted queries across 4 categories (Direct Counter, Methodology Application, Synonym Expansion, Newer Publications) designed to retrieve contradictory findings.
-- **Academic Retrieval & Provenance Segregation**: Concurrently queries OpenAlex, Semantic Scholar, Crossref, and arXiv; deduplicates against the existing corpus and isolates newly discovered papers (`discovery_tag="counterevidence_discovered"`).
-- **Strict Evidence Hierarchy & Relevance Classification**: 5-tier classification (`direct_counterevidence`, `partial_counterevidence`, `related_evidence`, `not_relevant`, `insufficient_information`). Enforces Level 1 (Full-Text) ground truth for authoritative direct counterevidence and flags abstract-only evidence.
-- **Traceable Source Passage Anchoring**: Extracts verbatim quotes, page coordinates, and section headings with complete verification status.
-- **Gap Resilience Impact Aggregator**: Evaluates balance of evidence to assign an impact assessment (`strongly_challenged` through `unchallenged`) and list remaining unresolved sub-claims.
-- **Human Auditor Review Workflow**: Complete UI review controls with override capability, reviewer rationale notes, and automatic profile recalculation.
-- **7 New Phase 5 MCP Tools**: Expands multi-agent tool suite to 39 tools total.
-- **Full Phase 1–5 Test Suite**: 67 automated regression tests passing with zero failures.
+#### Phase 5: Explicit Counterevidence Retrieval (7 Tools)
+33. `generate_counterevidence_queries`
+34. `search_counterevidence`
+35. `get_counterevidence_search_status`
+36. `get_counterevidence_publications`
+37. `assess_counterevidence_relevance`
+38. `extract_counterevidence_evidence`
+39. `get_counterevidence_profile`
+
+#### Phase 6: Evidence-Graph-Based Claim Verification (9 Tools)
+40. `decompose_research_gap_into_claims`: Break candidate gaps into atomic, independently verifiable claims.
+41. `retrieve_claim_evidence_from_graph`: Bounded traversal over the Phase 3 Evidence Graph & Phase 5 counterevidence.
+42. `get_claim_evidence_relationships`: Retrieve mapped evidence relationships, source levels, and verbatim passages.
+43. `classify_claim_evidence`: Classify support/contradiction/qualifying/insufficient evidence with strength tiers.
+44. `identify_claim_contradictions`: Identify pairwise contradictions and dataset/methodological context differences.
+45. `compare_cross_paper_findings`: Side-by-side comparison matrix across papers relevant to a claim.
+46. `verify_research_claim`: Verify an atomic claim and store historical verdict assessment.
+47. `get_claim_verification_status`: Inspect current verification outcome, strength, level, and review state.
+48. `get_claim_verification_report`: Retrieve the gap-level claim verification summary report.
 
 ---
 
@@ -148,19 +184,28 @@ Open **http://localhost:5173** (API calls are automatically proxied to port 8000
 
 ### 4.1 Automated Test Suite
 ```powershell
-backend/env/Scripts/pytest.exe -v
+backend/env/Scripts/pytest.exe backend/tests/ -q --tb=line
 ```
-*Executes all 62 automated test cases across 17 test modules covering research input, query generation, deduplication, mocked academic providers, PDF layout parsing, rule-based evidence extraction, entity normalization, graph construction, graph queries, comparison matrices, theme clustering, pattern analysis, candidate gap generation, and Phase 1-4 REST API & MCP endpoints.*
+*Executes all 114 automated test cases across Phases 1–9 covering research input, query generation, deduplication, mocked academic providers, PDF layout parsing, evidence extraction, entity normalization, graph construction & queries, comparison matrices, theme clustering, pattern analysis, candidate gaps, counterevidence retrieval, atomic claim verification, contradiction analysis, 8-dimension coverage audits, residual gap narrowing, 6-way classification gates, AST-based academic report generation/export, and multi-domain benchmarking, controlled ablations, ECE calibration, MCP overhead telemetry & blinded human Kappa computation.*
 
 ### 4.2 Live End-to-End Verification Scripts
 ```powershell
 # Phase 3 Live Graph Verification:
 backend/env/Scripts/python.exe backend/scripts/phase3_live_test.py
 
-# Phase 4 Live Synthesis & Candidate Gap Verification:
-backend/env/Scripts/python.exe backend/scripts/phase4_live_test.py
+# Phase 6 Live Claim Verification Demonstration:
+backend/env/Scripts/python.exe backend/scripts/phase6_live_test.py
+
+# Phase 7 Live Coverage-Aware Assessment Demonstration:
+backend/env/Scripts/python.exe backend/scripts/phase7_live_test.py
+
+# Phase 8 Live Research Report Generation & Export Demonstration:
+backend/env/Scripts/python.exe backend/scripts/phase8_live_test.py
+
+# Phase 9 Live Experimental Evaluation, Baselines & Ablation Benchmark:
+backend/env/Scripts/python.exe backend/scripts/phase9_live_test.py
 ```
-*Simulates a complete real-world workflow from request creation, paper screening, multi-dimensional evidence extraction, graph construction, comparison matrix generation, theme clustering, trend analysis, narrative review synthesis, candidate gap formulation, and human review acceptance.*
+*Simulates a complete real-world workflow from request creation, paper screening, multi-dimensional evidence extraction, graph construction, comparison matrix generation, theme clustering, trend analysis, narrative review synthesis, candidate gap formulation, counterevidence profiling, atomic claim verification, contradiction analysis, and human review override.*
 
 ### 4.3 Frontend Production Build
 ```powershell
@@ -169,16 +214,25 @@ npm run build
 ```
 *Verifies 100% clean TypeScript compilation and bundles production assets into `dist/` in < 3s.*
 
-### Phase 5: Explicit Counterevidence Retrieval & Evidence Traceability
-- **Candidate Gap Decomposition**: Breaks high-level candidate gaps into 3–6 atomic empirical sub-claims (`unexplored_problem`, `missing_methodology`, `missing_dataset_evaluation`, `untested_assumptions`).
-- **Adversarial Multi-Angle Query Formulation**: Formulates targeted queries across 4 categories (Direct Counter, Methodology Application, Synonym Expansion, Newer Publications) designed to retrieve contradictory findings.
-- **Academic Retrieval & Provenance Segregation**: Concurrently queries OpenAlex, Semantic Scholar, Crossref, and arXiv; deduplicates against the existing corpus and isolates newly discovered papers (`discovery_tag="counterevidence_discovered"`).
-- **Strict Evidence Hierarchy & Relevance Classification**: 5-tier classification (`direct_counterevidence`, `partial_counterevidence`, `related_evidence`, `not_relevant`, `insufficient_information`). Enforces Level 1 (Full-Text) ground truth for authoritative direct counterevidence and flags abstract-only evidence.
-- **Traceable Source Passage Anchoring**: Extracts verbatim quotes, page coordinates, and section headings with complete verification status.
-- **Gap Resilience Impact Aggregator**: Evaluates balance of evidence to assign an impact assessment (`strongly_challenged` through `unchallenged`) and list remaining unresolved sub-claims.
-- **Human Auditor Review Workflow**: Complete UI review controls with override capability, reviewer rationale notes, and automatic profile recalculation.
-- **7 New Phase 5 MCP Tools**: Expands multi-agent tool suite to 39 tools total.
-- **Full Phase 1–5 Test Suite**: 67 automated regression tests passing with zero failures.
+#### Phase 5: Explicit Counterevidence Retrieval (7 Tools)
+33. `generate_counterevidence_queries`
+34. `search_counterevidence`
+35. `get_counterevidence_search_status`
+36. `get_counterevidence_publications`
+37. `assess_counterevidence_relevance`
+38. `extract_counterevidence_evidence`
+39. `get_counterevidence_profile`
+
+#### Phase 6: Evidence-Graph-Based Claim Verification (9 Tools)
+40. `decompose_research_gap_into_claims`: Break candidate gaps into atomic, independently verifiable claims.
+41. `retrieve_claim_evidence_from_graph`: Bounded traversal over the Phase 3 Evidence Graph & Phase 5 counterevidence.
+42. `get_claim_evidence_relationships`: Retrieve mapped evidence relationships, source levels, and verbatim passages.
+43. `classify_claim_evidence`: Classify support/contradiction/qualifying/insufficient evidence with strength tiers.
+44. `identify_claim_contradictions`: Identify pairwise contradictions and dataset/methodological context differences.
+45. `compare_cross_paper_findings`: Side-by-side comparison matrix across papers relevant to a claim.
+46. `verify_research_claim`: Verify an atomic claim and store historical verdict assessment.
+47. `get_claim_verification_status`: Inspect current verification outcome, strength, level, and review state.
+48. `get_claim_verification_report`: Retrieve the gap-level claim verification summary report.
 
 ---
 
@@ -200,7 +254,7 @@ The server provides a native Model Context Protocol (MCP) server compatible with
 }
 ```
 
-### Available Tools (32 Total):
+### Available Tools (78 Total):
 
 #### Phase 1: Retrieval & Strategy (6 Tools)
 1. `search_openalex`: Query OpenAlex for scientific works.
@@ -242,24 +296,141 @@ The server provides a native Model Context Protocol (MCP) server compatible with
 31. `update_candidate_gap_review`: Submit human review decision (accept, reject, edit, request evidence) with audit log.
 32. `get_synthesis_history`: List past versioned synthesis runs for reproducibility and audit comparisons.
 
-### Phase 5: Explicit Counterevidence Retrieval & Evidence Traceability
-- **Candidate Gap Decomposition**: Breaks high-level candidate gaps into 3–6 atomic empirical sub-claims (`unexplored_problem`, `missing_methodology`, `missing_dataset_evaluation`, `untested_assumptions`).
-- **Adversarial Multi-Angle Query Formulation**: Formulates targeted queries across 4 categories (Direct Counter, Methodology Application, Synonym Expansion, Newer Publications) designed to retrieve contradictory findings.
-- **Academic Retrieval & Provenance Segregation**: Concurrently queries OpenAlex, Semantic Scholar, Crossref, and arXiv; deduplicates against the existing corpus and isolates newly discovered papers (`discovery_tag="counterevidence_discovered"`).
-- **Strict Evidence Hierarchy & Relevance Classification**: 5-tier classification (`direct_counterevidence`, `partial_counterevidence`, `related_evidence`, `not_relevant`, `insufficient_information`). Enforces Level 1 (Full-Text) ground truth for authoritative direct counterevidence and flags abstract-only evidence.
-- **Traceable Source Passage Anchoring**: Extracts verbatim quotes, page coordinates, and section headings with complete verification status.
-- **Gap Resilience Impact Aggregator**: Evaluates balance of evidence to assign an impact assessment (`strongly_challenged` through `unchallenged`) and list remaining unresolved sub-claims.
-- **Human Auditor Review Workflow**: Complete UI review controls with override capability, reviewer rationale notes, and automatic profile recalculation.
-- **7 New Phase 5 MCP Tools**: Expands multi-agent tool suite to 39 tools total.
-- **Full Phase 1–5 Test Suite**: 67 automated regression tests passing with zero failures.
+#### Phase 5: Explicit Counterevidence Retrieval (7 Tools)
+33. `generate_counterevidence_queries`
+34. `search_counterevidence`
+35. `get_counterevidence_search_status`
+36. `get_counterevidence_publications`
+37. `assess_counterevidence_relevance`
+38. `extract_counterevidence_evidence`
+39. `get_counterevidence_profile`
+
+#### Phase 6: Evidence-Graph-Based Claim Verification (9 Tools)
+40. `decompose_research_gap_into_claims`: Break candidate gaps into atomic, independently verifiable claims.
+41. `retrieve_claim_evidence_from_graph`: Bounded traversal over the Phase 3 Evidence Graph & Phase 5 counterevidence.
+42. `get_claim_evidence_relationships`: Retrieve mapped evidence relationships, source levels, and verbatim passages.
+43. `classify_claim_evidence`: Classify support/contradiction/qualifying/insufficient evidence with strength tiers.
+44. `identify_claim_contradictions`: Identify pairwise contradictions and dataset/methodological context differences.
+45. `compare_cross_paper_findings`: Side-by-side comparison matrix across papers relevant to a claim.
+46. `verify_research_claim`: Verify an atomic claim and store historical verdict assessment.
+47. `get_claim_verification_status`: Inspect current verification outcome, strength, level, and review state.
+48. `get_claim_verification_report`: Retrieve the gap-level claim verification summary report.
+
+#### Phase 7: Coverage-Aware Gap Assessment & Ranking (13 Tools)
+49. `assess_literature_coverage`: Execute full 8-dimension coverage audit for a request or candidate gap.
+50. `evaluate_database_coverage`: Evaluate academic database coverage and provider failures.
+51. `evaluate_search_query_coverage`: Evaluate query diversity, synonym expansion, and query angles.
+52. `evaluate_temporal_coverage`: Evaluate timeframe alignment separating publication year from search timestamp.
+53. `evaluate_methodological_coverage`: Evaluate diversity of competing methods/models in extracted evidence & graph.
+54. `evaluate_claim_coverage`: Evaluate Phase 6 atomic claim verification completeness.
+55. `assess_candidate_research_gap`: Run complete Phase 7 coverage + residual + 7-dim scoring + classification.
+56. `identify_residual_research_gap`: Identify addressed vs unresolved components non-destructively.
+57. `classify_research_gap`: Evaluate and assign decision-gated 6-category final gap classification.
+58. `score_research_gap_dimensions`: Compute all 7 transparent 0–100 assessment dimension scores.
+59. `rank_research_opportunities`: Generate prioritized research opportunity rankings with dimension sorting.
+60. `generate_research_direction`: Generate evidence-grounded methodology & evaluation recommendations.
+61. `get_gap_assessment_report`: Retrieve complete current Phase 7 coverage & assessment report.
+
+#### Phase 8: Research Report Generation, Provenance & Export (17 Tools)
+62. `prepare_research_report_context`: Prepare normalized Phases 1–7 context prior to report authoring.
+63. `validate_report_prerequisites`: Audit Phases 1–7 data readiness and warnings for a research project.
+64. `generate_research_report_outline`: Create a versioned report draft and editable outline mapped to evidence availability.
+65. `review_research_report_outline`: Update and approve a report outline before full section writing.
+66. `generate_research_report_section`: Generate one evidence-grounded academic report section cleanly.
+67. `generate_complete_research_report`: Generate all sections, citations, provenance links & quality checks.
+68. `regenerate_research_report_section`: Regenerate a section preserving previous revisions cleanly.
+69. `validate_report_citations`: Validate in-text citations and bibliography correspondence.
+70. `validate_report_evidence_grounding`: Validate claim-to-evidence grounding & counterevidence integration.
+71. `validate_report_references`: Check completeness of bibliography metadata & uncited references.
+72. `assess_report_quality`: Evaluate 12 transparent quality dimensions and finalization gates.
+73. `get_report_generation_status`: Retrieve backend stage, staleness & section states.
+74. `get_research_report`: Fetch full structured report sections, citations & validation summary.
+75. `get_research_report_history`: List all historical and current report versions for a project.
+76. `finalize_research_report`: Finalize report strictly after passing evidence & citation gates.
+77. `export_research_report`: Render & store exported report in PDF, DOCX, Markdown, or HTML.
+78. `get_report_export_status`: Retrieve export status, SHA-256 hash, size & safe download URL.
+
+#### Phase 9: Experimental Evaluation, Benchmarking & Ablations (18 Tools — `96` Total)
+79. `create_benchmark_dataset`: Register a frozen benchmark dataset for reproducible Phase 9 evaluation.
+80. `validate_benchmark_dataset`: Validate dataset schema, frozen flag, and reference annotations.
+81. `create_experiment`: Create a reproducible comparative benchmark, ablation, or stress experiment.
+82. `run_benchmark_experiment`: Execute comparative baselines, controlled ablations & statistical suite.
+83. `run_baseline_evaluation`: Run `full_framework` vs Baselines B, C, and D across benchmarks.
+84. `run_ablation_study`: Run controlled component ablations (`no_counterevidence`, `no_claim_verification`, `no_coverage_gates`, `no_evidence_graph`).
+85. `evaluate_literature_discovery`: Evaluate Phase 1 discovery coverage & citation metrics.
+86. `evaluate_evidence_extraction`: Evaluate Phase 2 extraction & passage grounding.
+87. `evaluate_evidence_graph`: Evaluate Phase 3 graph connectivity & provenance grounding.
+88. `evaluate_counterevidence_retrieval`: Evaluate Phase 5 counterevidence precision/recall & safety.
+89. `evaluate_claim_verification`: Evaluate Phase 6 atomic claim verification accuracy.
+90. `evaluate_research_gap_assessment`: Evaluate Phase 7 gap accuracy, Macro-F1, False Gap Rate, nDCG & ECE.
+91. `evaluate_research_report`: Evaluate Phase 8 report grounding, citation precision & unsupported claim rate.
+92. `compare_experiments`: Compare stored `EvaluationResult` rows across multiple experiments.
+93. `perform_statistical_analysis`: Run NumPy bootstrap CIs, Cohen's `d` & paired permutation test.
+94. `benchmark_mcp_orchestration`: Benchmark `mcp_server` discovery, wrapper latency & error recovery.
+95. `get_experiment_status`: Retrieve experiment execution status, runs count & known limitations.
+96. `get_experiment_results`: Retrieve full metrics, statistical comparisons, calibration bins & reports.
 
 ---
 
 ## 6. Phase Documentation Suite
 
-Comprehensive architecture specifications, schemas, and API guides are available in the `docs/` directory:
+Comprehensive architecture specifications, schemas, and API guides are available in the `docs/` directory and `reports/`:
 
+- [Phase 9 Experimental Evaluation Report](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/reports/phase9_experimental_evaluation_report.md) - Full empirical evaluation, baseline/ablation results, ECE & limitations
+- [Pre-Phase 9 Baseline Report](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/pre_phase9_baseline.md) - Pre-Phase 9 system snapshot & 107/107 baseline
+- [Phase 9 Experimental Design](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase9_experimental_design.md) - RQ1–RQ8 research questions & evaluation architecture
+- [Benchmark Dataset Methodology](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase9_dataset_methodology.md) - 4-domain frozen corpus design & leakage prevention
+- [Benchmark Dataset Structure](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/benchmark_dataset_structure.md) - Schema & separation of corpus inputs vs reference annotations
+- [Baseline Systems Specification](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/baseline_systems.md) - Baselines B, C, D & honest hosted Baseline E note
+- [Evaluation Metrics Registry](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/evaluation_metrics.md) - Exact mathematical formulas across Phases 1–9
+- [Ablation Study Methodology](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/ablation_study_methodology.md) - Controlled single-module removal experiments
+- [MCP Architecture Evaluation](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/mcp_architecture_evaluation.md) - RQ6 tool overhead & structured error recovery audit
+- [Robustness Testing Methodology](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/robustness_testing_methodology.md) - Fail-closed stress testing across degraded conditions
+- [Human Evaluation Protocol](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/human_evaluation_protocol.md) - 10-dimension blinded Likert rubric & Kappa computation
+- [Statistical Analysis Methodology](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/statistical_analysis_methodology.md) - Zero-SciPy NumPy bootstrap CIs, Cohen's `d`, McNemar & permutation tests
+- [Experiment Execution Guide](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/experiment_execution_guide.md) - CLI & REST execution commands
+- [Experiment Reproducibility](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/experiment_reproducibility.md) - Seed determinism, StaticPool isolation & JSON/CSV/MD/PDF exports
+- [Phase 9 REST API Docs](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase9_api_documentation.md) - 17 Phase 9 `/api/evaluation/*` endpoints
+- [Phase 9 MCP Tools Reference](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase9_mcp_tools.md) - 18 Phase 9 MCP tools (`96` total system tools)
+- [Phase 9 Dashboard Docs](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase9_dashboard_documentation.md) - React 19 native SVG Evaluation Dashboard guide
+- [Phase 9 Testing Report](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase9_testing_report.md) - `7/7` Phase 9 test results & live benchmark verification
+- [Regression Testing (Phases 1–9)](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/regression_testing_phases_1_to_8.md) - Full Quiet Mode regression results (`114/114` passing)
+- [Phase 9 Limitations & Threats to Validity](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase9_limitations.md) - Honest disclosure of sample size, hosted LLM & pending human panel
 - [Project Progress Tracker](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/project_progress_tracker.md) - Living status of 12-week roadmap milestones
+- [Pre-Phase 8 Baseline Report](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/pre_phase8_baseline.md) - Pre-Phase 8 system snapshot & 91/91 baseline
+- [Phase 8 Implementation Report](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase8_implementation.md) - Phase 8 models, services, APIs, MCP tools & UI
+- [Research Report Architecture](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/research_report_generation_architecture.md) - Unified AST pipeline & non-destructive upstream safeguards
+- [Report Structure & Sections](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/report_structure_and_sections.md) - 17 default sections, 7 scopes, 4 depth levels & mandatory disclosures
+- [Report Generation Workflow](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/report_generation_workflow.md) - 10-step authoring, review, validation & finalization lifecycle
+- [Evidence Traceability in Reports](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/evidence_traceability_in_reports.md) - Claim-to-passage & page coordinate provenance chains
+- [Citation & Reference Validation](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/citation_and_reference_validation.md) - Canonical `[CITE:...]` markers & APA/IEEE/Harvard/Vancouver formatting
+- [Report Quality Assessment](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/report_quality_assessment.md) - 12 transparent quality dimensions & finalization block gates
+- [Report Versioning & Reproducibility](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/report_versioning_and_reproducibility.md) - Report/section revision history & upstream staleness detection
+- [Report Export Formats](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/report_export_formats.md) - Unified AST -> PDF (PyMuPDF), DOCX (OOXML), Markdown & HTML renderers
+- [Phase 8 REST API Docs](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase8_api_documentation.md) - 17 Phase 8 REST endpoints
+- [Phase 8 MCP Tools Reference](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase8_mcp_tools.md) - 17 Phase 8 MCP tools (78 total system tools)
+- [Phase 8 Testing Report](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase8_testing_report.md) - Scenarios 1–20, REST/MCP/export validation & Vite build verification
+- [Regression Testing (Phases 1–8)](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/regression_testing_phases_1_to_7.md) - Full Quiet Mode regression results (107/107 passing)
+- [Pre-Phase 7 Baseline Report](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/pre_phase7_baseline.md) - Pre-Phase 7 system architecture & 74/74 test baseline
+- [Phase 7 Implementation Report](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase7_implementation.md) - Phase 7 models, 4 assessment services, APIs, MCP tools, and UI
+- [Literature Coverage Methodology](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/literature_coverage_methodology.md) - 8 coverage dimensions and `not_assessable` epistemic policy
+- [Coverage Scoring Framework](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/coverage_scoring_framework.md) - Mathematical rules & confidence-vs-completeness decoupling
+- [Research-Gap Assessment Methodology](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/research_gap_assessment_methodology.md) - 7 weighted dimensions & automatic staleness detection
+- [Research-Gap Classification Rules](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/research_gap_classification_rules.md) - Non-compensatory decision gates across 6 final categories
+- [Residual Gap Identification](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/residual_gap_identification.md) - Non-destructive refinement preserving Phase 4–6 records
+- [Research Opportunity Ranking](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/research_opportunity_ranking.md) - Composite + gate ranking formula & grounded direction recommendations
+- [Phase 7 API & MCP Reference](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase7_api_documentation.md) - 18 REST endpoints and 13 MCP tools (61 system total)
+- [Phase 7 Testing Report](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase7_testing_report.md) - 15 edge-case test scenarios, live E2E script, and Vite build verification
+- [Regression Testing (Phases 1–7)](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/regression_testing_phases_1_to_6.md) - Full Quiet Mode regression results (91/91 passing)
+- [Pre-Phase 6 Baseline Report](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/pre_phase6_baseline.md) - Pre-Phase 6 system architecture & baseline test snapshot
+- [Phase 6 Implementation Report](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase6_implementation.md) - Claim verification architecture, 5 agents, and deliverables
+- [Claim Verification Methodology](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/claim_verification_methodology.md) - 9 claim categories, 5 source hierarchy levels, 6 verification outcomes
+- [Evidence Graph Verification Architecture](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/evidence_graph_verification_architecture.md) - Bounded traversal, `RESEARCH_CLAIM` node projection, history preservation
+- [Evidence Relationship Classification](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/evidence_relationship_classification.md) - 7 classification tiers and transparent strength criteria
+- [Contradiction Analysis Methodology](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/contradiction_analysis_methodology.md) - Cross-paper comparison and context-dependent disagreement handling
+- [Claim Verification API & MCP Docs](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/claim_verification_api_documentation.md) - 16 REST endpoints and 9 MCP verification tools
+- [Phase 6 Testing Report](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase6_testing_report.md) - 15 edge-case test results and live end-to-end demonstration
+- [Regression Testing (Phases 1–5)](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/regression_testing_phases_1_to_5.md) - Full Quiet Mode regression results (74/74 passing)
 - [Phase 4 Implementation Report](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/phase4_implementation.md) - Full Phase 4 architectural overview, validation results, and review guide
 - [Literature Synthesis Architecture](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/literature_synthesis_architecture.md) - Pipeline sequence, orchestrator, and 9 academic narrative sections
 - [Paper Comparison Matrix Specification](file:///d:/projects/An-MCP-based-Research-Literature-Review-System/docs/paper_comparison_matrix.md) - 13 comparative dimensions and JSON/CSV/Markdown export formats

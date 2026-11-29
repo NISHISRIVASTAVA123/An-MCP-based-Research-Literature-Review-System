@@ -9,6 +9,22 @@ import {
   SearchExecutionResult,
   SearchExecutionSummary,
 } from '../types';
+import {
+  ReportPrerequisites,
+  ResearchReportSummary,
+  ResearchReportDetail,
+  ReportOutline,
+  ReportSection,
+  ReportClaim,
+  ReportValidationResult,
+  ReportExportItem,
+} from '../types/report';
+import {
+  BenchmarkDataset,
+  ExperimentSummary,
+  ExperimentDetail,
+  HumanEvaluationSummary,
+} from '../types/evaluation';
 
 const API_BASE = '/api';
 
@@ -591,4 +607,481 @@ export async function rebuildGapCounterevidenceProfile(gapId: string): Promise<C
   return res.json();
 }
 
+// ---------------------------------------------------------------------------
+// PHASE 6: Evidence-Graph-Based Claim Verification API
+// ---------------------------------------------------------------------------
 
+import {
+  ClaimVerificationRun,
+  ResearchClaim,
+  ClaimWithVerification,
+  ClaimEvidenceRelationship,
+  ClaimSubgraph,
+  EvidenceContradiction,
+  ClaimVerificationAssessment,
+  ClaimVerificationReport,
+  RequestVerificationSummary,
+} from '../types/claimVerification';
+
+export async function generateAtomicClaimsForGap(
+  requestId: string,
+  gapId: string
+): Promise<ResearchClaim[]> {
+  const res = await fetch(`${API_BASE}/research-requests/${requestId}/gaps/${gapId}/claims/generate`, {
+    method: 'POST',
+  });
+  if (!res.ok) throw new Error('Failed to decompose gap into atomic claims');
+  return res.json();
+}
+
+export async function getGapClaims(gapId: string): Promise<ClaimWithVerification[]> {
+  const res = await fetch(`${API_BASE}/gaps/${gapId}/claims`);
+  if (!res.ok) throw new Error('Failed to load gap claims');
+  return res.json();
+}
+
+export async function startRequestClaimVerification(
+  requestId: string,
+  payload?: { initiated_by?: string; max_traversal_depth?: number; use_llm?: boolean }
+): Promise<ClaimVerificationRun> {
+  const res = await fetch(`${API_BASE}/research-requests/${requestId}/claim-verification/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload || {}),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Claim verification failed' }));
+    throw new Error(err.detail || 'Claim verification failed');
+  }
+  return res.json();
+}
+
+export async function startGapClaimVerification(
+  gapId: string,
+  payload?: { initiated_by?: string; max_traversal_depth?: number; use_llm?: boolean }
+): Promise<ClaimVerificationRun> {
+  const res = await fetch(`${API_BASE}/gaps/${gapId}/claim-verification/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload || {}),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Gap claim verification failed' }));
+    throw new Error(err.detail || 'Gap claim verification failed');
+  }
+  return res.json();
+}
+
+export async function getClaimVerificationRuns(requestId: string): Promise<ClaimVerificationRun[]> {
+  const res = await fetch(`${API_BASE}/research-requests/${requestId}/claim-verification/runs`);
+  if (!res.ok) throw new Error('Failed to load claim verification runs');
+  return res.json();
+}
+
+export async function getClaimDetails(claimId: string): Promise<ClaimWithVerification> {
+  const res = await fetch(`${API_BASE}/claims/${claimId}`);
+  if (!res.ok) throw new Error('Failed to load claim details');
+  return res.json();
+}
+
+export async function getClaimEvidenceSubgraph(claimId: string): Promise<ClaimSubgraph> {
+  const res = await fetch(`${API_BASE}/claims/${claimId}/evidence-graph`);
+  if (!res.ok) throw new Error('Failed to load claim evidence subgraph');
+  return res.json();
+}
+
+export async function getClaimContradictions(claimId: string): Promise<EvidenceContradiction[]> {
+  const res = await fetch(`${API_BASE}/claims/${claimId}/contradictions`);
+  if (!res.ok) throw new Error('Failed to load claim contradictions');
+  return res.json();
+}
+
+export async function reassessClaim(
+  claimId: string,
+  payload?: { revised_claim_text?: string; revised_claim_type?: string; max_traversal_depth?: number }
+): Promise<ClaimVerificationAssessment> {
+  const res = await fetch(`${API_BASE}/claims/${claimId}/verification/reassess`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload || {}),
+  });
+  if (!res.ok) throw new Error('Failed to reassess claim');
+  return res.json();
+}
+
+export async function reviewClaimAssessment(
+  assessmentId: string,
+  payload: {
+    reviewer_id?: string;
+    action: string;
+    revised_outcome?: string;
+    reviewer_comment?: string;
+    rejected_relationship_id?: string;
+    revised_claim_text?: string;
+  }
+): Promise<ClaimVerificationAssessment> {
+  const res = await fetch(`${API_BASE}/claim-verification/assessments/${assessmentId}/review`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to save verification review');
+  return res.json();
+}
+
+export async function reviewClaimEvidenceRelationship(
+  relationshipId: string,
+  payload: { reviewer_id?: string; reject: boolean; reviewer_notes?: string }
+): Promise<ClaimEvidenceRelationship> {
+  const res = await fetch(`${API_BASE}/claim-verification/relationships/${relationshipId}/review`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to update evidence relationship status');
+  return res.json();
+}
+
+export async function getGapVerificationReport(gapId: string): Promise<ClaimVerificationReport | null> {
+  const res = await fetch(`${API_BASE}/gaps/${gapId}/claim-verification/report`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('Failed to load gap verification report');
+  return res.json();
+}
+
+export async function getRequestVerificationReport(requestId: string): Promise<RequestVerificationSummary> {
+  const res = await fetch(`${API_BASE}/research-requests/${requestId}/claim-verification/report`);
+  if (!res.ok) throw new Error('Failed to load request verification report');
+  return res.json();
+}
+
+// ---------------------------------------------------------------------------
+// PHASE 7: Coverage-Aware Research-Gap Assessment & Prioritization API
+// ---------------------------------------------------------------------------
+
+import {
+  LiteratureCoverageAssessment,
+  ResearchGapAssessment,
+  ResidualResearchGap,
+  ResearchOpportunityRanking,
+  ResearchDirectionRecommendation,
+  Phase7ResultsSummary,
+} from '../types/gapAssessment';
+
+export async function startRequestCoverageAssessment(
+  requestId: string
+): Promise<LiteratureCoverageAssessment> {
+  const res = await fetch(`${API_BASE}/research-requests/${requestId}/coverage-assessment/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) throw new Error('Failed to start coverage assessment');
+  return res.json();
+}
+
+export async function startRequestGapAssessment(
+  requestId: string,
+  payload?: { use_llm?: boolean; generate_directions?: boolean; reassess_coverage?: boolean }
+): Promise<ResearchGapAssessment[]> {
+  const res = await fetch(`${API_BASE}/research-requests/${requestId}/gap-assessment/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload || {}),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Gap assessment failed' }));
+    throw new Error(err.detail || 'Gap assessment failed');
+  }
+  return res.json();
+}
+
+export async function startSingleGapAssessment(gapId: string): Promise<ResearchGapAssessment> {
+  const res = await fetch(`${API_BASE}/gaps/${gapId}/gap-assessment/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) throw new Error('Failed to assess candidate gap');
+  return res.json();
+}
+
+export async function reassessGap(gapId: string): Promise<ResearchGapAssessment> {
+  const res = await fetch(`${API_BASE}/gaps/${gapId}/assessment/reassess`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) throw new Error('Failed to reassess candidate gap');
+  return res.json();
+}
+
+export async function getPhase7Results(requestId: string): Promise<Phase7ResultsSummary> {
+  const res = await fetch(`${API_BASE}/research-requests/${requestId}/phase7-results`);
+  if (!res.ok) throw new Error('Failed to load Phase 7 results');
+  return res.json();
+}
+
+export async function generateGapRankings(
+  requestId: string,
+  sortBy?: string
+): Promise<ResearchOpportunityRanking[]> {
+  const res = await fetch(`${API_BASE}/research-requests/${requestId}/gap-ranking/generate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sort_by: sortBy || null }),
+  });
+  if (!res.ok) throw new Error('Failed to generate gap rankings');
+  return res.json();
+}
+
+export async function getGapRankings(
+  requestId: string,
+  sortBy?: string
+): Promise<ResearchOpportunityRanking[]> {
+  const q = sortBy ? `?sort_by=${encodeURIComponent(sortBy)}` : '';
+  const res = await fetch(`${API_BASE}/research-requests/${requestId}/gap-ranking${q}`);
+  if (!res.ok) throw new Error('Failed to load rankings');
+  return res.json();
+}
+
+export async function getResidualGap(gapId: string): Promise<ResidualResearchGap> {
+  const res = await fetch(`${API_BASE}/gaps/${gapId}/residual-gap`);
+  if (!res.ok) throw new Error('Failed to load residual gap');
+  return res.json();
+}
+
+export async function generateResearchDirection(gapId: string): Promise<ResearchDirectionRecommendation> {
+  const res = await fetch(`${API_BASE}/gaps/${gapId}/research-direction/generate`, {
+    method: 'POST',
+  });
+  if (!res.ok) throw new Error('Failed to generate research direction');
+  return res.json();
+}
+
+export async function reviewGapAssessment(
+  assessmentId: string,
+  payload: {
+    reviewer_id?: string;
+    action: string;
+    revised_classification?: string;
+    revised_description?: string;
+    reviewer_comment?: string;
+  }
+): Promise<ResearchGapAssessment> {
+  const res = await fetch(`${API_BASE}/gap-assessments/${assessmentId}/review`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to submit gap assessment review');
+  return res.json();
+}
+
+// ==========================================
+// Phase 8: Research Report Generation & Export
+// ==========================================
+
+export async function getReportPrerequisites(requestId: string): Promise<ReportPrerequisites> {
+  const res = await fetch(`${API_BASE}/research-requests/${requestId}/report-prerequisites`);
+  if (!res.ok) throw new Error('Failed to load report prerequisites');
+  return res.json();
+}
+
+export async function listResearchReports(requestId: string): Promise<ResearchReportSummary[]> {
+  const res = await fetch(`${API_BASE}/research-requests/${requestId}/reports`);
+  if (!res.ok) throw new Error('Failed to list research reports');
+  return res.json();
+}
+
+export async function createResearchReport(
+  requestId: string,
+  payload: Record<string, any> = {}
+): Promise<ResearchReportDetail> {
+  const res = await fetch(`${API_BASE}/research-requests/${requestId}/reports`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to create report');
+  return res.json();
+}
+
+export async function getResearchReport(reportId: string): Promise<ResearchReportDetail> {
+  const res = await fetch(`${API_BASE}/reports/${reportId}`);
+  if (!res.ok) throw new Error('Failed to fetch research report');
+  return res.json();
+}
+
+export async function updateReportOutline(
+  reportId: string,
+  sectionsSpec: any[],
+  approve = false
+): Promise<ReportOutline> {
+  const res = await fetch(`${API_BASE}/reports/${reportId}/outline`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sections_spec: sectionsSpec, approve }),
+  });
+  if (!res.ok) throw new Error('Failed to update outline');
+  return res.json();
+}
+
+export async function generateCompleteReport(
+  reportId: string,
+  payload: Record<string, any> = {}
+): Promise<ResearchReportDetail> {
+  const res = await fetch(`${API_BASE}/reports/${reportId}/generate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to generate report');
+  return res.json();
+}
+
+export async function regenerateReportSection(
+  reportId: string,
+  sectionKey: string
+): Promise<ReportSection> {
+  const res = await fetch(`${API_BASE}/reports/${reportId}/sections/${sectionKey}/regenerate`, {
+    method: 'POST',
+  });
+  if (!res.ok) throw new Error('Failed to regenerate section');
+  return res.json();
+}
+
+export async function editReportSection(
+  reportId: string,
+  sectionId: string,
+  payload: { content_markdown: string; edit_reason?: string }
+): Promise<ReportSection> {
+  const res = await fetch(`${API_BASE}/reports/${reportId}/sections/${sectionId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to save section edit');
+  return res.json();
+}
+
+export async function changeReportCitationStyle(
+  reportId: string,
+  citationStyle: string
+): Promise<ResearchReportDetail> {
+  const res = await fetch(`${API_BASE}/reports/${reportId}/citation-style`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ citation_style: citationStyle }),
+  });
+  if (!res.ok) throw new Error('Failed to switch citation style');
+  return res.json();
+}
+
+export async function validateResearchReport(reportId: string): Promise<ReportValidationResult> {
+  const res = await fetch(`${API_BASE}/reports/${reportId}/validate`, { method: 'POST' });
+  if (!res.ok) throw new Error('Failed to validate report');
+  return res.json();
+}
+
+export async function finalizeResearchReport(reportId: string): Promise<ResearchReportDetail> {
+  const res = await fetch(`${API_BASE}/reports/${reportId}/finalize`, { method: 'POST' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Cannot finalize report' }));
+    throw new Error(err.detail || 'Cannot finalize report');
+  }
+  return res.json();
+}
+
+export async function exportResearchReport(
+  reportId: string,
+  exportFormat: string,
+  citationStyle?: string
+): Promise<ReportExportItem> {
+  const res = await fetch(`${API_BASE}/reports/${reportId}/export`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ export_format: exportFormat, citation_style: citationStyle }),
+  });
+  if (!res.ok) throw new Error('Failed to export report');
+  return res.json();
+}
+
+
+
+
+
+
+
+// ==========================================
+// Phase 9: Experimental Evaluation & Benchmarking
+// ==========================================
+
+export async function listEvaluationDatasets(): Promise<BenchmarkDataset[]> {
+  const res = await fetch(`${API_BASE}/evaluation/datasets`);
+  if (!res.ok) throw new Error('Failed to load benchmark datasets');
+  return res.json();
+}
+
+export async function snapshotRequestToDataset(requestId: string): Promise<BenchmarkDataset> {
+  const res = await fetch(`${API_BASE}/evaluation/datasets/snapshot/${requestId}`, { method: 'POST' });
+  if (!res.ok) throw new Error('Failed to snapshot project dataset');
+  return res.json();
+}
+
+export async function listExperiments(): Promise<ExperimentSummary[]> {
+  const res = await fetch(`${API_BASE}/evaluation/experiments`);
+  if (!res.ok) throw new Error('Failed to list experiments');
+  return res.json();
+}
+
+export async function createExperiment(payload: Record<string, any>): Promise<ExperimentDetail> {
+  const res = await fetch(`${API_BASE}/evaluation/experiments`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to create experiment');
+  return res.json();
+}
+
+export async function runExperiment(experimentId: string): Promise<ExperimentDetail> {
+  const res = await fetch(`${API_BASE}/evaluation/experiments/${experimentId}/run`, { method: 'POST' });
+  if (!res.ok) throw new Error('Failed to execute experiment');
+  return res.json();
+}
+
+export async function getExperimentDetail(experimentId: string): Promise<ExperimentDetail> {
+  const res = await fetch(`${API_BASE}/evaluation/experiments/${experimentId}`);
+  if (!res.ok) throw new Error('Failed to fetch experiment details');
+  return res.json();
+}
+
+export async function runMcpBenchmark(): Promise<Record<string, any>> {
+  const res = await fetch(`${API_BASE}/evaluation/mcp-benchmark`, { method: 'POST' });
+  if (!res.ok) throw new Error('Failed to run MCP benchmark');
+  return res.json();
+}
+
+export async function runRobustnessStress(): Promise<Record<string, any>> {
+  const res = await fetch(`${API_BASE}/evaluation/robustness-stress`, { method: 'POST' });
+  if (!res.ok) throw new Error('Failed to run robustness suite');
+  return res.json();
+}
+
+export async function submitHumanEvaluation(payload: Record<string, any>): Promise<any> {
+  const res = await fetch(`${API_BASE}/evaluation/human-evaluations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to submit human evaluation');
+  return res.json();
+}
+
+export async function getHumanEvaluationSummary(experimentId?: string): Promise<HumanEvaluationSummary> {
+  const q = experimentId ? `?experiment_id=${encodeURIComponent(experimentId)}` : '';
+  const res = await fetch(`${API_BASE}/evaluation/human-evaluations/summary${q}`);
+  if (!res.ok) throw new Error('Failed to fetch human evaluation summary');
+  return res.json();
+}

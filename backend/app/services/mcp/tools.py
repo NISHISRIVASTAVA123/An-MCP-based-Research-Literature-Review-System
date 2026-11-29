@@ -885,6 +885,1333 @@ def tool_get_counterevidence_profile(
             session.close()
 
 
+# ==========================================
+# Phase 6 MCP Tools: Evidence-Graph Claim Verification
+# ==========================================
+
+def tool_decompose_research_gap_into_claims(
+    gap_id: str,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Decomposes a candidate research gap into atomic, independently verifiable claims (Phase 6)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.verification.claim_decomposer import ClaimDecompositionAgent
+
+    session = db or SessionLocal()
+    try:
+        claims = ClaimDecompositionAgent(session).decompose_gap(gap_id)
+        return {
+            "candidate_gap_id": gap_id,
+            "claims_count": len(claims),
+            "claims": [
+                {
+                    "id": c.id,
+                    "claim_text": c.claim_text,
+                    "claim_type": c.claim_type,
+                    "research_domain": c.research_domain,
+                    "related_methodologies": c.related_methodologies,
+                    "supporting_paper_ids": c.supporting_paper_ids,
+                }
+                for c in claims
+            ],
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_retrieve_claim_evidence_from_graph(
+    claim_id: str,
+    max_depth: int = 2,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Retrieves relevant evidence candidates for an atomic claim using bounded Phase 3 evidence graph traversal."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.claim_verification_repository import ClaimVerificationRepository
+    from backend.app.services.verification.graph_traversal_service import EvidenceGraphTraversalService
+
+    session = db or SessionLocal()
+    try:
+        claim = ClaimVerificationRepository(session).get_claim(claim_id)
+        if not claim:
+            return {"error": f"Claim '{claim_id}' not found."}
+        trav = EvidenceGraphTraversalService(session).retrieve_evidence_for_claim(claim, max_depth=max_depth)
+        return {
+            "claim_id": claim.id,
+            "claim_node_id": trav["claim_node_id"],
+            "traversal_strategy": trav["traversal_strategy"],
+            "traversal_summary": trav["traversal_summary"],
+            "candidates": [
+                {
+                    "paper_id": c["paper_id"],
+                    "paper_title": c["paper"].title,
+                    "evidence_level": c["evidence_level"],
+                    "source_quotation": c["source_quotation"],
+                    "page_number": c["page_number"],
+                    "section_heading": c["section_heading"],
+                    "origin_hint": c["origin_hint"],
+                }
+                for c in trav["candidates"]
+            ],
+        }
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_get_claim_evidence_relationships(
+    claim_id: str,
+    classification: Optional[str] = None,
+    db: Optional[Any] = None,
+) -> List[Dict[str, Any]]:
+    """Retrieves persisted evidence relationships, source levels, and quotations for an atomic claim."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.claim_verification_repository import ClaimVerificationRepository
+    from backend.app.models.paper import Paper
+
+    session = db or SessionLocal()
+    try:
+        rels = ClaimVerificationRepository(session).get_relationships_by_claim(claim_id, include_rejected=True)
+        if classification:
+            rels = [r for r in rels if r.evidence_classification == classification]
+        results = []
+        for r in rels:
+            paper = session.get(Paper, r.paper_id)
+            results.append({
+                "id": r.id,
+                "claim_id": r.claim_id,
+                "paper_id": r.paper_id,
+                "paper_title": paper.title if paper else r.paper_id,
+                "graph_relationship_type": r.graph_relationship_type,
+                "evidence_classification": r.evidence_classification,
+                "evidence_strength": r.evidence_strength,
+                "evidence_level": r.evidence_level,
+                "source_quotation": r.source_quotation,
+                "page_number": r.page_number,
+                "section_heading": r.section_heading,
+                "explanation": r.explanation,
+                "is_rejected_by_reviewer": r.is_rejected_by_reviewer,
+            })
+        return results
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_classify_claim_evidence(
+    claim_id: str,
+    max_depth: int = 2,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Classifies evidence candidates against an atomic claim (supporting, contradicting, qualifying, etc.)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.claim_verification_repository import ClaimVerificationRepository
+    from backend.app.services.verification.graph_traversal_service import EvidenceGraphTraversalService
+    from backend.app.services.verification.evidence_classifier import EvidenceClassificationAgent
+
+    session = db or SessionLocal()
+    try:
+        claim = ClaimVerificationRepository(session).get_claim(claim_id)
+        if not claim:
+            return {"error": f"Claim '{claim_id}' not found."}
+        trav = EvidenceGraphTraversalService(session).retrieve_evidence_for_claim(claim, max_depth=max_depth)
+        rels = EvidenceClassificationAgent(session).classify_and_persist_candidates(claim, trav["candidates"])
+        return {
+            "claim_id": claim.id,
+            "classified_count": len(rels),
+            "relationships": [
+                {
+                    "id": r.id,
+                    "paper_id": r.paper_id,
+                    "classification": r.evidence_classification,
+                    "strength": r.evidence_strength,
+                    "evidence_level": r.evidence_level,
+                    "graph_relationship_type": r.graph_relationship_type,
+                }
+                for r in rels
+            ],
+        }
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_identify_claim_contradictions(
+    claim_id: str,
+    db: Optional[Any] = None,
+) -> List[Dict[str, Any]]:
+    """Identifies cross-paper contradictions and methodological/dataset differences for an atomic claim."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.claim_verification_repository import ClaimVerificationRepository
+    from backend.app.services.verification.contradiction_analyzer import ContradictionAnalysisAgent
+    from backend.app.models.paper import Paper
+
+    session = db or SessionLocal()
+    try:
+        repo = ClaimVerificationRepository(session)
+        claim = repo.get_claim(claim_id)
+        if not claim:
+            return [{"error": f"Claim '{claim_id}' not found."}]
+        rels = repo.get_relationships_by_claim(claim_id, include_rejected=False)
+        existing_run = repo.get_runs_by_request(claim.research_request_id)
+        run_id = existing_run[0].id if existing_run else None
+        cons = ContradictionAnalysisAgent(session).analyze_claim_contradictions(claim, rels, verification_run_id=run_id)
+        out = []
+        for c in cons:
+            pa = session.get(Paper, c.publication_a_id)
+            pb = session.get(Paper, c.publication_b_id)
+            out.append({
+                "id": c.id,
+                "contradiction_type": c.contradiction_type,
+                "publication_a": pa.title if pa else c.publication_a_id,
+                "publication_b": pb.title if pb else c.publication_b_id,
+                "methodological_differences": c.methodological_differences,
+                "dataset_differences": c.dataset_differences,
+                "evaluation_differences": c.evaluation_differences,
+                "potential_explanation": c.potential_explanation,
+                "verification_status": c.verification_status,
+            })
+        return out
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_compare_cross_paper_findings(
+    claim_id: str,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Compares findings, methodologies, datasets, and metrics across papers relevant to a claim."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.claim_verification_repository import ClaimVerificationRepository
+    from backend.app.services.verification.contradiction_analyzer import ContradictionAnalysisAgent
+
+    session = db or SessionLocal()
+    try:
+        claim = ClaimVerificationRepository(session).get_claim(claim_id)
+        if not claim:
+            return {"error": f"Claim '{claim_id}' not found."}
+        return ContradictionAnalysisAgent(session).compare_cross_paper_findings(claim)
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_verify_research_claim(
+    claim_id: str,
+    max_depth: int = 2,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Executes full evidence-graph verification for an atomic claim and stores its verdict."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.verification.claim_verifier import ClaimVerificationOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        ass = ClaimVerificationOrchestrator(session).verify_single_claim(claim_id, max_traversal_depth=max_depth)
+        return {
+            "assessment_id": ass.id,
+            "claim_id": ass.claim_id,
+            "verification_outcome": ass.verification_outcome,
+            "evidence_strength": ass.evidence_strength,
+            "highest_evidence_level": ass.highest_evidence_level,
+            "supporting_evidence_count": ass.supporting_evidence_count,
+            "contradicting_evidence_count": ass.contradicting_evidence_count,
+            "qualifying_evidence_count": ass.qualifying_evidence_count,
+            "explanation": ass.explanation,
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_get_claim_verification_status(
+    claim_id: str,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Retrieves current verification outcome, evidence strength, source level, and human review status of a claim."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.claim_verification_repository import ClaimVerificationRepository
+
+    session = db or SessionLocal()
+    try:
+        repo = ClaimVerificationRepository(session)
+        claim = repo.get_claim(claim_id)
+        if not claim:
+            return {"error": f"Claim '{claim_id}' not found."}
+        ass = repo.get_current_assessment(claim_id)
+        if not ass:
+            return {"claim_id": claim.id, "status": "unverified", "claim_text": claim.claim_text}
+        return {
+            "claim_id": claim.id,
+            "claim_text": claim.claim_text,
+            "assessment_id": ass.id,
+            "verification_outcome": ass.verification_outcome,
+            "original_automated_outcome": ass.original_automated_outcome,
+            "evidence_strength": ass.evidence_strength,
+            "highest_evidence_level": ass.highest_evidence_level,
+            "human_review_status": ass.human_review_status,
+            "explanation": ass.explanation,
+        }
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_get_claim_verification_report(
+    gap_id: str,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Retrieves the gap-level claim verification summary report aggregating atomic claim outcomes (Phase 6)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.claim_verification_repository import ClaimVerificationRepository
+
+    session = db or SessionLocal()
+    try:
+        rep = ClaimVerificationRepository(session).get_latest_report_by_gap(gap_id)
+        if not rep:
+            return {"error": f"Claim verification report for gap '{gap_id}' has not been generated yet."}
+        return {
+            "report_id": rep.id,
+            "candidate_gap_id": rep.candidate_gap_id,
+            "total_claims": rep.total_claims,
+            "supported_claims": rep.supported_claims,
+            "contradicted_claims": rep.contradicted_claims,
+            "partially_supported_claims": rep.partially_supported_claims,
+            "qualified_claims": rep.qualified_claims,
+            "insufficient_evidence_claims": rep.insufficient_evidence_claims,
+            "conflicting_evidence_claims": rep.conflicting_evidence_claims,
+            "contradictions_count": rep.contradictions_count,
+            "summary": rep.summary,
+            "limitations": rep.limitations,
+            "generated_at": rep.generated_at.isoformat() if rep.generated_at else None,
+        }
+    finally:
+        if db is None:
+            session.close()
+
+
+# ==========================================
+# Phase 7 MCP Tools: Coverage-Aware Gap Assessment & Prioritization
+# ==========================================
+
+def tool_assess_literature_coverage(
+    request_id: str,
+    gap_id: Optional[str] = None,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Evaluates 8-dimension literature coverage completeness and confidence (Phase 7)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.assessment.coverage_service import LiteratureCoverageService
+
+    session = db or SessionLocal()
+    try:
+        cov = LiteratureCoverageService(session).assess_coverage(
+            request_id=request_id, candidate_gap_id=gap_id, persist=True
+        )
+        return {
+            "coverage_assessment_id": cov.id,
+            "research_request_id": cov.research_request_id,
+            "candidate_gap_id": cov.candidate_gap_id,
+            "coverage_status": cov.coverage_status,
+            "overall_coverage_score": cov.overall_coverage_score,
+            "coverage_confidence": cov.coverage_confidence,
+            "coverage_confidence_label": cov.coverage_confidence_label,
+            "assessable_dimensions_count": cov.assessable_dimensions_count,
+            "missing_dimensions_count": cov.missing_dimensions_count,
+            "limitations": cov.limitations,
+            "dimensions": [
+                {
+                    "dimension_name": d.dimension_name,
+                    "dimension_score": d.dimension_score,
+                    "dimension_status": d.dimension_status,
+                    "confidence_level": d.confidence_level,
+                    "explanation": d.explanation,
+                    "missing_information": d.missing_information,
+                }
+                for d in (cov.dimensions or [])
+            ],
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def _eval_coverage_dim_tool(request_id: str, dim_name: str, gap_id: Optional[str] = None, db: Optional[Any] = None) -> Dict[str, Any]:
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.assessment.coverage_service import LiteratureCoverageService
+
+    session = db or SessionLocal()
+    try:
+        return LiteratureCoverageService(session).evaluate_single_dimension(
+            request_id=request_id, dimension_name=dim_name, candidate_gap_id=gap_id
+        )
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_evaluate_database_coverage(request_id: str, gap_id: Optional[str] = None, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Evaluates academic database breadth and provider failure impacts (Phase 7)."""
+    return _eval_coverage_dim_tool(request_id, "database_coverage", gap_id=gap_id, db=db)
+
+
+def tool_evaluate_search_query_coverage(request_id: str, gap_id: Optional[str] = None, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Evaluates keyword diversity, synonym expansion, and query angle breadth (Phase 7)."""
+    return _eval_coverage_dim_tool(request_id, "search_query_coverage", gap_id=gap_id, db=db)
+
+
+def tool_evaluate_temporal_coverage(request_id: str, gap_id: Optional[str] = None, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Evaluates publication timeframe representation vs search currency (Phase 7)."""
+    return _eval_coverage_dim_tool(request_id, "temporal_coverage", gap_id=gap_id, db=db)
+
+
+def tool_evaluate_methodological_coverage(request_id: str, gap_id: Optional[str] = None, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Evaluates diversity of competing methodologies & models in the graph/corpus (Phase 7)."""
+    return _eval_coverage_dim_tool(request_id, "methodological_coverage", gap_id=gap_id, db=db)
+
+
+def tool_evaluate_claim_coverage(request_id: str, gap_id: Optional[str] = None, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Evaluates Phase 6 claim verification completeness per gap or request (Phase 7)."""
+    return _eval_coverage_dim_tool(request_id, "claim_coverage", gap_id=gap_id, db=db)
+
+
+def tool_assess_candidate_research_gap(gap_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Runs complete coverage-aware assessment, residual gap refinement & direction for a gap (Phase 7)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.assessment.ranking_and_direction_service import GapAssessmentOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        ass = GapAssessmentOrchestrator(session).assess_single_gap(gap_id=gap_id)
+        return {
+            "assessment_id": ass.id,
+            "candidate_gap_id": ass.candidate_gap_id,
+            "final_classification": ass.final_classification,
+            "classification_confidence": ass.classification_confidence,
+            "composite_decision_indicator": ass.composite_decision_indicator,
+            "coverage_gate_applied": ass.coverage_gate_applied,
+            "residual_gap_description": ass.residual_gap_description,
+            "assessment_explanation": ass.assessment_explanation,
+            "decision_rule_trace": ass.decision_rule_trace,
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_identify_residual_research_gap(gap_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Identifies addressed vs unexplored components and produces a refined residual gap description (Phase 7)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.models.synthesis import CandidateResearchGap
+    from backend.app.services.assessment.residual_gap_service import ResidualGapService
+
+    session = db or SessionLocal()
+    try:
+        gap = session.get(CandidateResearchGap, gap_id)
+        if not gap:
+            return {"error": f"CandidateResearchGap '{gap_id}' not found."}
+        return ResidualGapService(session).analyze_residual_gap(gap)
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_classify_research_gap(gap_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Evaluates and returns the decision-gated 6-category final gap classification (Phase 7)."""
+    res = tool_assess_candidate_research_gap(gap_id=gap_id, db=db)
+    if "error" in res:
+        return res
+    return {
+        "candidate_gap_id": gap_id,
+        "assessment_id": res["assessment_id"],
+        "final_classification": res["final_classification"],
+        "classification_confidence": res["classification_confidence"],
+        "coverage_gate_applied": res["coverage_gate_applied"],
+        "decision_rule_trace": res["decision_rule_trace"],
+        "assessment_explanation": res["assessment_explanation"],
+    }
+
+
+def tool_score_research_gap_dimensions(gap_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Returns transparent 0-100 multidimensional assessment scores with calculation rules (Phase 7)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.gap_assessment_repository import GapAssessmentRepository
+    from backend.app.services.assessment.ranking_and_direction_service import GapAssessmentOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        repo = GapAssessmentRepository(session)
+        ass = repo.get_current_gap_assessment(gap_id)
+        if not ass:
+            ass = GapAssessmentOrchestrator(session).assess_single_gap(gap_id)
+        return {
+            "candidate_gap_id": gap_id,
+            "assessment_id": ass.id,
+            "composite_decision_indicator": ass.composite_decision_indicator,
+            "dimensions": [
+                {
+                    "dimension_name": d.dimension_name,
+                    "dimension_score": d.dimension_score,
+                    "dimension_status": d.dimension_status,
+                    "weight": d.weight,
+                    "calculation_rule": d.calculation_rule,
+                    "explanation": d.explanation,
+                }
+                for d in (ass.dimensions or [])
+            ],
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_rank_research_opportunities(
+    request_id: str,
+    sort_by: Optional[str] = None,
+    db: Optional[Any] = None,
+) -> List[Dict[str, Any]]:
+    """Generates prioritized research opportunity rankings with explanations (Phase 7)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.assessment.ranking_and_direction_service import GapAssessmentOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        orch = GapAssessmentOrchestrator(session)
+        if not orch.repo.get_current_assessments_by_request(request_id):
+            orch.assess_request(request_id)
+        ranks = orch.generate_rankings(request_id=request_id, sort_by=sort_by)
+        return [
+            {
+                "ranking_position": r.ranking_position,
+                "candidate_gap_id": r.candidate_gap_id,
+                "ranking_score": r.ranking_score,
+                "final_classification": r.final_classification,
+                "dimension_scores": r.dimension_scores_snapshot,
+                "ranking_explanation": r.ranking_explanation,
+            }
+            for r in ranks
+        ]
+    except Exception as e:
+        return [{"error": str(e)}]
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_generate_research_direction(gap_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Generates evidence-grounded actionable research directions for a candidate gap (Phase 7)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.assessment.ranking_and_direction_service import GapAssessmentOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        rec = GapAssessmentOrchestrator(session).generate_research_direction(gap_id=gap_id)
+        return {
+            "recommendation_id": rec.id,
+            "candidate_gap_id": rec.candidate_gap_id,
+            "research_problem": rec.research_problem,
+            "accomplished_in_existing_work": rec.accomplished_in_existing_work,
+            "remaining_unresolved": rec.remaining_unresolved,
+            "proposed_methodology": rec.proposed_methodology,
+            "evaluation_strategy": rec.evaluation_strategy,
+            "potential_datasets": rec.potential_datasets,
+            "expected_contribution": rec.expected_contribution,
+            "evidence_supported_points": rec.evidence_supported_points,
+            "model_generated_suggestions": rec.model_generated_suggestions,
+            "validation_needed_points": rec.validation_needed_points,
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_get_gap_assessment_report(gap_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Retrieves full current Phase 7 coverage, residual gap, dimensions & classification report for a gap."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.gap_assessment_repository import GapAssessmentRepository
+
+    session = db or SessionLocal()
+    try:
+        ass = GapAssessmentRepository(session).get_current_gap_assessment(gap_id)
+        if not ass:
+            return {"error": f"No Phase 7 assessment found for gap '{gap_id}'."}
+        return {
+            "assessment_id": ass.id,
+            "candidate_gap_id": ass.candidate_gap_id,
+            "final_classification": ass.final_classification,
+            "original_automated_classification": ass.original_automated_classification,
+            "classification_confidence": ass.classification_confidence,
+            "composite_decision_indicator": ass.composite_decision_indicator,
+            "coverage_gate_applied": ass.coverage_gate_applied,
+            "residual_gap_description": ass.residual_gap_description,
+            "is_stale": ass.is_stale,
+            "stale_reason": ass.stale_reason,
+            "human_review_status": ass.human_review_status,
+            "assessment_explanation": ass.assessment_explanation,
+            "limitations": ass.limitations,
+        }
+    finally:
+        if db is None:
+            session.close()
 
 
 
+
+
+
+
+
+
+# ==========================================
+# Phase 8 MCP Tools: Research Report Generation & Export (17 Tools)
+# ==========================================
+
+def tool_prepare_research_report_context(request_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Prepares normalized Phases 1–7 summary context prior to report authoring (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.context_service import ResearchContextService
+
+    session = db or SessionLocal()
+    try:
+        ctx = ResearchContextService(session).prepare_context(request_id)
+        return {
+            "research_request_id": request_id,
+            "topic": ctx["request"].topic,
+            "domain": ctx["request"].domain,
+            "prerequisites": ctx["prerequisites"],
+            "analyzed_papers_count": len(ctx["analyzed_papers"]),
+            "themes_count": len(ctx["themes"]),
+            "gaps_count": len(ctx["gaps"]),
+            "gap_assessments_count": len(ctx["gap_assessments"]),
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_validate_report_prerequisites(request_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Audits Phases 1–7 data readiness and warnings for a research project (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        return ReportOrchestrator(session).check_prerequisites(request_id)
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_generate_research_report_outline(
+    request_id: str,
+    report_scope: str = "complete_report",
+    report_depth: str = "standard",
+    citation_style: str = "APA",
+    title: Optional[str] = None,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Creates a versioned report draft and editable outline mapped to evidence availability (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        orch = ReportOrchestrator(session)
+        rep = orch.create_report(
+            request_id=request_id,
+            title=title,
+            report_scope=report_scope,
+            report_depth=report_depth,
+            citation_style=citation_style,
+        )
+        out = rep.outlines[-1] if rep.outlines else None
+        return {
+            "report_id": rep.id,
+            "report_version": rep.report_version,
+            "title": rep.title,
+            "outline_id": out.id if out else None,
+            "sections_spec": out.sections_spec if out else [],
+            "missing_data_warnings": out.missing_data_warnings if out else [],
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_review_research_report_outline(
+    report_id: str,
+    sections_spec: List[Dict[str, Any]],
+    approve: bool = True,
+    approved_by: str = "mcp_agent",
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Updates and optionally approves a report outline before full section writing (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        out = ReportOrchestrator(session).update_outline(
+            report_id=report_id,
+            sections_spec=sections_spec,
+            approve=approve,
+            approved_by=approved_by,
+        )
+        return {
+            "outline_id": out.id,
+            "report_id": out.report_id,
+            "version": out.version,
+            "is_approved": out.is_approved,
+            "sections_count": len(out.sections_spec or []),
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_generate_research_report_section(
+    report_id: str,
+    section_key: str,
+    use_llm: bool = False,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Generates one evidence-grounded academic report section cleanly (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        orch = ReportOrchestrator(session)
+        sec = orch.generate_single_section(report_id=report_id, section_key=section_key, use_llm=use_llm)
+        rep = orch.repo.get_report(report_id)
+        return {
+            "section_id": sec.id,
+            "section_key": sec.section_key,
+            "title": sec.title,
+            "version_number": sec.current_version_number,
+            "status": sec.status,
+            "rendered_markdown": orch.render_section_markdown(rep, sec) if rep else sec.content_markdown,
+            "claims_count": len(sec.claims or []),
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_generate_complete_research_report(
+    report_id: str,
+    use_llm: bool = False,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Generates all sections, citations, provenance links, and quality checks for a report (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        rep = ReportOrchestrator(session).generate_complete_report(report_id=report_id, use_llm=use_llm)
+        val = rep.validations[-1] if rep.validations else None
+        return {
+            "report_id": rep.id,
+            "report_version": rep.report_version,
+            "status": rep.status,
+            "sections_count": len(rep.sections or []),
+            "citations_count": len(rep.citations or []),
+            "claims_count": len(rep.claims or []),
+            "validation_passed": val.passed if val else False,
+            "can_finalize": val.can_finalize if val else False,
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_regenerate_research_report_section(
+    report_id: str,
+    section_key: str,
+    use_llm: bool = False,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Regenerates a specific report section preserving previous section versions (Phase 8)."""
+    return tool_generate_research_report_section(report_id=report_id, section_key=section_key, use_llm=use_llm, db=db)
+
+
+def tool_validate_report_citations(report_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Validates in-text citations, unresolved markers, and bibliography correspondence (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        orch = ReportOrchestrator(session)
+        val = orch.validate_report(report_id)
+        cit_dim = (val.quality_dimensions or {}).get("citation_integrity", {})
+        return {
+            "report_id": report_id,
+            "passed": cit_dim.get("score", 0) >= 80,
+            "citation_integrity": cit_dim,
+            "critical_failures": val.critical_failures,
+            "warnings": val.warnings,
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_validate_report_evidence_grounding(report_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Validates claim-to-evidence grounding, counterevidence integration, and provenance (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        val = ReportOrchestrator(session).validate_report(report_id)
+        qd = val.quality_dimensions or {}
+        return {
+            "report_id": report_id,
+            "evidence_grounding": qd.get("evidence_grounding", {}),
+            "source_traceability": qd.get("source_traceability", {}),
+            "counterevidence_integration": qd.get("counterevidence_integration", {}),
+            "critical_failures": val.critical_failures,
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_validate_report_references(report_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Checks completeness of bibliography metadata and uncited reference entries (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        orch = ReportOrchestrator(session)
+        val = orch.validate_report(report_id)
+        rep = orch.repo.get_report(report_id)
+        return {
+            "report_id": report_id,
+            "total_citations": len(rep.citations or []) if rep else 0,
+            "incomplete_metadata_count": sum(1 for c in (rep.citations or []) if c.has_incomplete_metadata) if rep else 0,
+            "reference_completeness": (val.quality_dimensions or {}).get("reference_completeness", {}),
+            "warnings": val.warnings,
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_assess_report_quality(report_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Executes all 12 transparent academic quality dimensions and mandatory finalization gates (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        val = ReportOrchestrator(session).validate_report(report_id)
+        return {
+            "validation_id": val.id,
+            "report_id": val.report_id,
+            "passed": val.passed,
+            "can_finalize": val.can_finalize,
+            "critical_failures": val.critical_failures,
+            "warnings": val.warnings,
+            "quality_dimensions": val.quality_dimensions,
+            "dimension_mean_indicator": val.dimension_mean_indicator,
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_get_report_generation_status(report_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Returns real backend report status, active stage, staleness, and section states (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        orch = ReportOrchestrator(session)
+        rep = orch._require_report(report_id)
+        orch.check_and_mark_staleness(rep.research_request_id)
+        session.refresh(rep)
+        return {
+            "report_id": rep.id,
+            "report_version": rep.report_version,
+            "status": rep.status,
+            "generation_stage": rep.generation_stage,
+            "is_partial": rep.is_partial,
+            "is_stale": rep.is_stale,
+            "stale_reason": rep.stale_reason,
+            "sections_status": {s.section_key: s.status for s in (rep.sections or [])},
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_get_research_report(report_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Retrieves full structured Phase 8 report sections, citations & validation summary."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        orch = ReportOrchestrator(session)
+        rep = orch._require_report(report_id)
+        return {
+            "report_id": rep.id,
+            "research_request_id": rep.research_request_id,
+            "report_version": rep.report_version,
+            "title": rep.title,
+            "report_scope": rep.report_scope,
+            "citation_style": rep.citation_style,
+            "status": rep.status,
+            "is_stale": rep.is_stale,
+            "sections": [
+                {
+                    "section_key": s.section_key,
+                    "title": s.title,
+                    "status": s.status,
+                    "version": s.current_version_number,
+                    "rendered_markdown": orch.render_section_markdown(rep, s),
+                }
+                for s in sorted(rep.sections or [], key=lambda x: x.order_index)
+            ],
+            "citations_count": len(rep.citations or []),
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_get_research_report_history(request_id: str, db: Optional[Any] = None) -> List[Dict[str, Any]]:
+    """Lists all historical and current report versions for a research project (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        orch = ReportOrchestrator(session)
+        orch.check_and_mark_staleness(request_id)
+        reps = orch.repo.list_reports(request_id)
+        return [
+            {
+                "report_id": r.id,
+                "report_version": r.report_version,
+                "title": r.title,
+                "status": r.status,
+                "is_current": r.is_current,
+                "is_stale": r.is_stale,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in reps
+        ]
+    except Exception as e:
+        return [{"error": str(e)}]
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_finalize_research_report(
+    report_id: str,
+    reviewer_id: str = "mcp_agent",
+    comment: Optional[str] = None,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Finalizes a report strictly after passing citation, grounding & staleness gates (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        rep = ReportOrchestrator(session).finalize_report(report_id=report_id, reviewer_id=reviewer_id, comment=comment)
+        return {
+            "report_id": rep.id,
+            "status": rep.status,
+            "finalized_at": rep.finalized_at.isoformat() if rep.finalized_at else None,
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_export_research_report(
+    report_id: str,
+    export_format: str = "markdown",
+    citation_style: Optional[str] = None,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Renders & stores an exported report in pdf, docx, markdown, or html format (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+
+    session = db or SessionLocal()
+    try:
+        exp = ReportOrchestrator(session).export_report(report_id=report_id, export_format=export_format, citation_style=citation_style)
+        return {
+            "export_id": exp.id,
+            "report_id": exp.report_id,
+            "export_format": exp.export_format,
+            "citation_style": exp.citation_style,
+            "status": exp.status,
+            "file_name": exp.file_name,
+            "file_size_bytes": exp.file_size_bytes,
+            "download_url": f"/api/report-exports/{exp.id}/download" if exp.status == "completed" else None,
+            "error_message": exp.error_message,
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_get_report_export_status(export_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Retrieves export job status, SHA-256 hash, size, and safe download path (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.report_repository import ReportRepository
+
+    session = db or SessionLocal()
+    try:
+        exp = ReportRepository(session).get_export(export_id)
+        if not exp:
+            return {"error": f"ReportExport '{export_id}' not found."}
+        return {
+            "export_id": exp.id,
+            "report_id": exp.report_id,
+            "export_format": exp.export_format,
+            "status": exp.status,
+            "file_name": exp.file_name,
+            "file_size_bytes": exp.file_size_bytes,
+            "file_hash_sha256": exp.file_hash_sha256,
+            "download_url": f"/api/report-exports/{exp.id}/download" if exp.status == "completed" else None,
+            "error_message": exp.error_message,
+        }
+    finally:
+        if db is None:
+            session.close()
+
+
+# ==========================================
+# Phase 9 MCP Tools: Experimental Evaluation & Benchmarking (18 Tools)
+# ==========================================
+
+def tool_create_benchmark_dataset(
+    name: str,
+    domain: str,
+    research_topic: str,
+    corpus_payload: Optional[Dict[str, Any]] = None,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Registers a new frozen benchmark dataset for reproducible Phase 9 evaluation."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.evaluation_repository import EvaluationRepository
+
+    session = db or SessionLocal()
+    try:
+        ds = EvaluationRepository(session).create_dataset({
+            "name": name,
+            "domain": domain,
+            "version": "v1.0-frozen",
+            "dataset_source": "custom_frozen_corpus",
+            "research_topic": research_topic,
+            "corpus_payload": corpus_payload or {"papers": [], "gaps": []},
+        })
+        return {"dataset_id": ds.id, "name": ds.name, "domain": ds.domain, "is_frozen": ds.is_frozen}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_validate_benchmark_dataset(dataset_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Validates benchmark dataset schema, frozen status, and annotation presence (Phase 9)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.evaluation.dataset_service import BenchmarkDatasetService
+
+    session = db or SessionLocal()
+    try:
+        svc = BenchmarkDatasetService(session)
+        svc.ensure_default_benchmarks()
+        return svc.validate_dataset(dataset_id)
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_create_experiment(
+    name: str,
+    experiment_type: str = "comparative_benchmark",
+    dataset_id: Optional[str] = None,
+    repetitions: int = 1,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Creates a reproducible evaluation experiment configuration (Phase 9)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.evaluation.experiment_runner import ExperimentRunner
+
+    session = db or SessionLocal()
+    try:
+        exp = ExperimentRunner(session).create_experiment(
+            name=name, experiment_type=experiment_type, dataset_id=dataset_id, repetitions=repetitions
+        )
+        return {"experiment_id": exp.id, "name": exp.name, "status": exp.status, "type": exp.experiment_type}
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_run_benchmark_experiment(experiment_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Executes configured benchmark experiment, baselines, ablations & statistics (Phase 9)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.evaluation.experiment_runner import ExperimentRunner
+
+    session = db or SessionLocal()
+    try:
+        exp = ExperimentRunner(session).run_experiment(experiment_id)
+        rep = exp.comparison_reports[-1] if exp.comparison_reports else None
+        return {
+            "experiment_id": exp.id,
+            "status": exp.status,
+            "runs_count": len(exp.runs or []),
+            "results_count": len(exp.results or []),
+            "statistical_summary": rep.statistical_summary if rep else {},
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_run_baseline_evaluation(dataset_id: Optional[str] = None, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Executes full comparative benchmark against Baselines B, C, and D (Phase 9)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.evaluation.experiment_runner import ExperimentRunner
+
+    session = db or SessionLocal()
+    try:
+        runner = ExperimentRunner(session)
+        exp = runner.create_experiment(
+            name="MCP Baseline Comparison Run", experiment_type="comparative_benchmark", dataset_id=dataset_id
+        )
+        exp = runner.run_experiment(exp.id)
+        rep = exp.comparison_reports[-1] if exp.comparison_reports else None
+        return {"experiment_id": exp.id, "status": exp.status, "summary": rep.statistical_summary if rep else {}}
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_run_ablation_study(dataset_id: Optional[str] = None, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Executes controlled component ablation studies isolating CE, Verification, Coverage & Graph (Phase 9)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.evaluation.experiment_runner import ExperimentRunner
+
+    session = db or SessionLocal()
+    try:
+        runner = ExperimentRunner(session)
+        exp = runner.create_experiment(
+            name="MCP Controlled Ablation Study", experiment_type="ablation_study", dataset_id=dataset_id
+        )
+        exp = runner.run_experiment(exp.id)
+        rep = exp.comparison_reports[-1] if exp.comparison_reports else None
+        return {"experiment_id": exp.id, "status": exp.status, "summary": rep.statistical_summary if rep else {}}
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def _eval_phase_scope(dataset_id: str, scope: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.evaluation.dataset_service import BenchmarkDatasetService
+    from backend.app.services.evaluation.baselines_and_ablations import BaselineAndAblationRunner
+
+    session = db or SessionLocal()
+    try:
+        svc = BenchmarkDatasetService(session)
+        svc.ensure_default_benchmarks()
+        ds = svc.repo.get_dataset(dataset_id)
+        if not ds:
+            return {"error": f"Dataset '{dataset_id}' not found."}
+        anns = svc.repo.list_annotations(ds.id)
+        res = BaselineAndAblationRunner(session).execute_configuration(ds, anns, "full_framework")
+        return {"dataset_id": dataset_id, "phase_scope": scope, "metrics": res["metrics"], "duration_ms": res["duration_ms"]}
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_evaluate_literature_discovery(dataset_id: str = "ds-cs-ai-graphs", db: Optional[Any] = None) -> Dict[str, Any]:
+    """Evaluates Phase 1 discovery coverage & citation metrics over a benchmark corpus (Phase 9)."""
+    return _eval_phase_scope(dataset_id, "phase1_discovery", db=db)
+
+
+def tool_evaluate_evidence_extraction(dataset_id: str = "ds-cs-ai-graphs", db: Optional[Any] = None) -> Dict[str, Any]:
+    """Evaluates Phase 2 extraction & full-text passage grounding over a benchmark corpus (Phase 9)."""
+    return _eval_phase_scope(dataset_id, "phase2_extraction", db=db)
+
+
+def tool_evaluate_evidence_graph(dataset_id: str = "ds-cs-ai-graphs", db: Optional[Any] = None) -> Dict[str, Any]:
+    """Evaluates Phase 3 graph connectivity & provenance grounding metrics (Phase 9)."""
+    return _eval_phase_scope(dataset_id, "phase3_graph", db=db)
+
+
+def tool_evaluate_counterevidence_retrieval(dataset_id: str = "ds-cs-ai-graphs", db: Optional[Any] = None) -> Dict[str, Any]:
+    """Evaluates Phase 5 counterevidence precision, recall & omission safety (Phase 9)."""
+    return _eval_phase_scope(dataset_id, "phase5_counterevidence", db=db)
+
+
+def tool_evaluate_claim_verification(dataset_id: str = "ds-cs-ai-graphs", db: Optional[Any] = None) -> Dict[str, Any]:
+    """Evaluates Phase 6 atomic claim verification accuracy & traceability (Phase 9)."""
+    return _eval_phase_scope(dataset_id, "phase6_claim_verification", db=db)
+
+
+def tool_evaluate_research_gap_assessment(dataset_id: str = "ds-cs-ai-graphs", db: Optional[Any] = None) -> Dict[str, Any]:
+    """Evaluates Phase 7 gap accuracy, Macro-F1, False Gap Rate, nDCG & ECE calibration (Phase 9)."""
+    return _eval_phase_scope(dataset_id, "phase7_gap_assessment", db=db)
+
+
+def tool_evaluate_research_report(dataset_id: str = "ds-cs-ai-graphs", db: Optional[Any] = None) -> Dict[str, Any]:
+    """Evaluates Phase 8 report grounding rate, citation precision & unsupported claim rate (Phase 9)."""
+    return _eval_phase_scope(dataset_id, "phase8_report", db=db)
+
+
+def tool_compare_experiments(experiment_ids: List[str], db: Optional[Any] = None) -> Dict[str, Any]:
+    """Compares stored EvaluationResult metrics across multiple experiments (Phase 9)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.evaluation_repository import EvaluationRepository
+
+    session = db or SessionLocal()
+    try:
+        repo = EvaluationRepository(session)
+        out = {}
+        for eid in experiment_ids:
+            exp = repo.get_experiment(eid)
+            if exp:
+                rep = exp.comparison_reports[-1] if exp.comparison_reports else None
+                out[eid] = {
+                    "name": exp.name,
+                    "status": exp.status,
+                    "configurations": (rep.statistical_summary or {}).get("configurations", {}) if rep else {},
+                }
+        return {"compared": out}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_perform_statistical_analysis(values_a: List[float], values_b: List[float]) -> Dict[str, Any]:
+    """Runs descriptive bootstrap CIs, Cohen's d & paired permutation test via NumPy (Phase 9)."""
+    from backend.app.services.evaluation.statistics_service import StatisticalAnalysisService
+
+    svc = StatisticalAnalysisService()
+    return {
+        "group_a": svc.descriptive_stats(values_a),
+        "group_b": svc.descriptive_stats(values_b),
+        "paired_permutation": svc.paired_permutation_test(values_a, values_b),
+        "cohens_d": svc.cohens_d_paired(values_a, values_b),
+    }
+
+
+def tool_benchmark_mcp_orchestration() -> Dict[str, Any]:
+    """Benchmarks FastMCP catalog discovery, serialization latency overhead & error recovery (Phase 9)."""
+    from backend.app.services.evaluation.mcp_and_robustness_service import McpAndRobustnessEvaluator
+    return McpAndRobustnessEvaluator().benchmark_mcp_architecture()
+
+
+def tool_get_experiment_status(experiment_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Returns real execution stage, status, runs count & limitations of an experiment (Phase 9)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.evaluation_repository import EvaluationRepository
+
+    session = db or SessionLocal()
+    try:
+        exp = EvaluationRepository(session).get_experiment(experiment_id)
+        if not exp:
+            return {"error": f"Experiment '{experiment_id}' not found."}
+        return {
+            "experiment_id": exp.id,
+            "name": exp.name,
+            "status": exp.status,
+            "current_stage": exp.current_stage,
+            "runs_count": len(exp.runs or []),
+            "results_count": len(exp.results or []),
+        }
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_get_experiment_results(experiment_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Returns complete Phase 9 evaluation metrics, statistical comparisons & calibration bins."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.evaluation_repository import EvaluationRepository
+
+    session = db or SessionLocal()
+    try:
+        exp = EvaluationRepository(session).get_experiment(experiment_id)
+        if not exp:
+            return {"error": f"Experiment '{experiment_id}' not found."}
+        rep = exp.comparison_reports[-1] if exp.comparison_reports else None
+        return {
+            "experiment_id": exp.id,
+            "status": exp.status,
+            "statistical_summary": rep.statistical_summary if rep else {},
+            "markdown_content": rep.markdown_content if rep else "",
+        }
+    finally:
+        if db is None:
+            session.close()

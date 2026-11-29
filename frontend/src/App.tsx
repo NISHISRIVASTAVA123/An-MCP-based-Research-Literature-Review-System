@@ -26,6 +26,10 @@ import { ScreeningView } from './components/ScreeningView';
 import { EvidenceGraphView } from './components/EvidenceGraphView';
 import { LiteratureSynthesisView } from './components/LiteratureSynthesisView';
 import { CounterevidenceView } from './components/CounterevidenceView';
+import { ClaimVerificationView } from './components/ClaimVerificationView';
+import { GapAssessmentView } from './components/GapAssessmentView';
+import { ReportGenerationView } from './components/ReportGenerationView';
+import { EvaluationDashboardView } from './components/EvaluationDashboardView';
 import { EvidenceViewModal } from './components/EvidenceViewModal';
 import { PaperModal } from './components/PaperModal';
 import { HistoryModal } from './components/HistoryModal';
@@ -33,7 +37,7 @@ import { McpModal } from './components/McpModal';
 import { AlertCircle, FlaskConical } from 'lucide-react';
 
 export function App() {
-  const [activeStep, setActiveStep] = useState<'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence'>('form');
+  const [activeStep, setActiveStep] = useState<'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence' | 'verification' | 'assessment' | 'report' | 'evaluation'>('form');
   const [currentRequest, setCurrentRequest] = useState<ResearchRequest | null>(null);
   const [currentStrategy, setCurrentStrategy] = useState<SearchStrategy | null>(null);
   const [lastExecution, setLastExecution] = useState<SearchExecutionSummary | undefined>(undefined);
@@ -178,7 +182,7 @@ export function App() {
       {/* Main Two-Column Layout (Sidebar + Work Area) */}
       <div className="two-col-layout">
         {/* Left Sidebar: 12-Week 9-Phase Research Roadmap */}
-        <PhaseRoadmap currentActiveStep={activeStep} />
+        <PhaseRoadmap currentActiveStep={activeStep} onSelectStep={setActiveStep} />
 
         {/* Right Work Area */}
         <main style={{ padding: '2rem 2.5rem', background: '#f0f2ff', flex: 1, minWidth: 0 }}>
@@ -239,6 +243,30 @@ export function App() {
           {activeStep === 'counterevidence' && currentRequest && (
             <CounterevidenceView
               requestId={currentRequest.id}
+            />
+          )}
+
+          {activeStep === 'verification' && currentRequest && (
+            <ClaimVerificationView
+              requestId={currentRequest.id}
+            />
+          )}
+
+          {activeStep === 'assessment' && currentRequest && (
+            <GapAssessmentView
+              requestId={currentRequest.id}
+            />
+          )}
+
+          {activeStep === 'report' && currentRequest && (
+            <ReportGenerationView
+              requestId={currentRequest.id}
+            />
+          )}
+
+          {activeStep === 'evaluation' && (
+            <EvaluationDashboardView
+              currentRequestId={currentRequest?.id}
             />
           )}
 

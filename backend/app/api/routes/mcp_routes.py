@@ -332,6 +332,376 @@ def list_mcp_tools():
                     "gap_id": "string (required)",
                 },
             },
+            {
+                "name": "decompose_research_gap_into_claims",
+                "description": "Decomposes a candidate research gap into atomic, independently verifiable claims (Phase 6)",
+                "parameters": {
+                    "gap_id": "string (required)",
+                },
+            },
+            {
+                "name": "retrieve_claim_evidence_from_graph",
+                "description": "Retrieves evidence candidates for an atomic claim via bounded Phase 3 evidence graph traversal (Phase 6)",
+                "parameters": {
+                    "claim_id": "string (required)",
+                    "max_depth": "integer (optional, default 2)",
+                },
+            },
+            {
+                "name": "get_claim_evidence_relationships",
+                "description": "Retrieves persisted evidence relationships, source levels, and verbatim passages for a claim (Phase 6)",
+                "parameters": {
+                    "claim_id": "string (required)",
+                    "classification": "string (optional)",
+                },
+            },
+            {
+                "name": "classify_claim_evidence",
+                "description": "Classifies retrieved evidence items against an atomic claim with transparent strength tiers (Phase 6)",
+                "parameters": {
+                    "claim_id": "string (required)",
+                    "max_depth": "integer (optional, default 2)",
+                },
+            },
+            {
+                "name": "identify_claim_contradictions",
+                "description": "Detects cross-paper contradictions and methodological/dataset context differences for a claim (Phase 6)",
+                "parameters": {
+                    "claim_id": "string (required)",
+                },
+            },
+            {
+                "name": "compare_cross_paper_findings",
+                "description": "Compares methodologies, datasets, metrics, and findings across papers relevant to a claim (Phase 6)",
+                "parameters": {
+                    "claim_id": "string (required)",
+                },
+            },
+            {
+                "name": "verify_research_claim",
+                "description": "Executes full evidence-graph claim verification for an atomic claim and stores its verdict (Phase 6)",
+                "parameters": {
+                    "claim_id": "string (required)",
+                    "max_depth": "integer (optional, default 2)",
+                },
+            },
+            {
+                "name": "get_claim_verification_status",
+                "description": "Retrieves current claim verification outcome, strength, evidence level, and human review status (Phase 6)",
+                "parameters": {
+                    "claim_id": "string (required)",
+                },
+            },
+            {
+                "name": "get_claim_verification_report",
+                "description": "Retrieves the aggregated claim verification report for a candidate research gap (Phase 6)",
+                "parameters": {
+                    "gap_id": "string (required)",
+                },
+            },
+            {
+                "name": "assess_literature_coverage",
+                "description": "Evaluates 8-dimension literature coverage completeness and confidence (Phase 7)",
+                "parameters": {
+                    "request_id": "string (required)",
+                    "gap_id": "string (optional)",
+                },
+            },
+            {
+                "name": "evaluate_database_coverage",
+                "description": "Evaluates academic database breadth and provider failure impacts (Phase 7)",
+                "parameters": {
+                    "request_id": "string (required)",
+                    "gap_id": "string (optional)",
+                },
+            },
+            {
+                "name": "evaluate_search_query_coverage",
+                "description": "Evaluates keyword diversity, synonym expansion, and query angle breadth (Phase 7)",
+                "parameters": {
+                    "request_id": "string (required)",
+                    "gap_id": "string (optional)",
+                },
+            },
+            {
+                "name": "evaluate_temporal_coverage",
+                "description": "Evaluates publication timeframe coverage vs search currency (Phase 7)",
+                "parameters": {
+                    "request_id": "string (required)",
+                    "gap_id": "string (optional)",
+                },
+            },
+            {
+                "name": "evaluate_methodological_coverage",
+                "description": "Evaluates diversity of competing methodologies and models (Phase 7)",
+                "parameters": {
+                    "request_id": "string (required)",
+                    "gap_id": "string (optional)",
+                },
+            },
+            {
+                "name": "evaluate_claim_coverage",
+                "description": "Evaluates Phase 6 claim verification completeness per gap or request (Phase 7)",
+                "parameters": {
+                    "request_id": "string (required)",
+                    "gap_id": "string (optional)",
+                },
+            },
+            {
+                "name": "assess_candidate_research_gap",
+                "description": "Runs full coverage-aware assessment, residual gap refinement & direction generation (Phase 7)",
+                "parameters": {
+                    "gap_id": "string (required)",
+                },
+            },
+            {
+                "name": "identify_residual_research_gap",
+                "description": "Identifies addressed vs unexplored components and produces a refined residual gap (Phase 7)",
+                "parameters": {
+                    "gap_id": "string (required)",
+                },
+            },
+            {
+                "name": "classify_research_gap",
+                "description": "Evaluates and returns the decision-gated 6-category final gap classification (Phase 7)",
+                "parameters": {
+                    "gap_id": "string (required)",
+                },
+            },
+            {
+                "name": "score_research_gap_dimensions",
+                "description": "Returns transparent 0-100 multidimensional assessment scores with calculation rules (Phase 7)",
+                "parameters": {
+                    "gap_id": "string (required)",
+                },
+            },
+            {
+                "name": "rank_research_opportunities",
+                "description": "Generates prioritized research opportunity rankings with explanations (Phase 7)",
+                "parameters": {
+                    "request_id": "string (required)",
+                    "sort_by": "string (optional)",
+                },
+            },
+            {
+                "name": "generate_research_direction",
+                "description": "Generates evidence-grounded actionable research directions for a candidate gap (Phase 7)",
+                "parameters": {
+                    "gap_id": "string (required)",
+                },
+            },
+            {
+                "name": "get_gap_assessment_report",
+                "description": "Retrieves full current Phase 7 coverage, residual gap, dimensions & classification report (Phase 7)",
+                "parameters": {
+                    "gap_id": "string (required)",
+                },
+            },
+            {
+                "name": "prepare_research_report_context",
+                "description": "Prepares normalized Phases 1–7 context prior to report authoring (Phase 8)",
+                "parameters": {"request_id": "string (required)"},
+            },
+            {
+                "name": "validate_report_prerequisites",
+                "description": "Audits Phases 1–7 data readiness and warnings for a research project (Phase 8)",
+                "parameters": {"request_id": "string (required)"},
+            },
+            {
+                "name": "generate_research_report_outline",
+                "description": "Creates a versioned report draft and editable outline mapped to evidence availability (Phase 8)",
+                "parameters": {
+                    "request_id": "string (required)",
+                    "report_scope": "string (optional)",
+                    "report_depth": "string (optional)",
+                    "citation_style": "string (optional)",
+                    "title": "string (optional)",
+                },
+            },
+            {
+                "name": "review_research_report_outline",
+                "description": "Updates and optionally approves a report outline before full section writing (Phase 8)",
+                "parameters": {
+                    "report_id": "string (required)",
+                    "sections_spec": "array of objects (required)",
+                    "approve": "boolean (optional)",
+                    "approved_by": "string (optional)",
+                },
+            },
+            {
+                "name": "generate_research_report_section",
+                "description": "Generates one evidence-grounded academic report section cleanly (Phase 8)",
+                "parameters": {
+                    "report_id": "string (required)",
+                    "section_key": "string (required)",
+                    "use_llm": "boolean (optional)",
+                },
+            },
+            {
+                "name": "generate_complete_research_report",
+                "description": "Generates all sections, citations, provenance links, and quality checks for a report (Phase 8)",
+                "parameters": {
+                    "report_id": "string (required)",
+                    "use_llm": "boolean (optional)",
+                },
+            },
+            {
+                "name": "regenerate_research_report_section",
+                "description": "Regenerates a specific report section preserving previous revisions (Phase 8)",
+                "parameters": {
+                    "report_id": "string (required)",
+                    "section_key": "string (required)",
+                    "use_llm": "boolean (optional)",
+                },
+            },
+            {
+                "name": "validate_report_citations",
+                "description": "Validates in-text citations, unresolved markers, and bibliography correspondence (Phase 8)",
+                "parameters": {"report_id": "string (required)"},
+            },
+            {
+                "name": "validate_report_evidence_grounding",
+                "description": "Validates claim-to-evidence grounding, counterevidence integration, and provenance (Phase 8)",
+                "parameters": {"report_id": "string (required)"},
+            },
+            {
+                "name": "validate_report_references",
+                "description": "Checks completeness of bibliography metadata and uncited reference entries (Phase 8)",
+                "parameters": {"report_id": "string (required)"},
+            },
+            {
+                "name": "assess_report_quality",
+                "description": "Executes all 12 transparent academic quality dimensions and mandatory finalization gates (Phase 8)",
+                "parameters": {"report_id": "string (required)"},
+            },
+            {
+                "name": "get_report_generation_status",
+                "description": "Returns real backend report status, stage, staleness, and section states (Phase 8)",
+                "parameters": {"report_id": "string (required)"},
+            },
+            {
+                "name": "get_research_report",
+                "description": "Retrieves full structured Phase 8 report sections, citations & validation summary (Phase 8)",
+                "parameters": {"report_id": "string (required)"},
+            },
+            {
+                "name": "get_research_report_history",
+                "description": "Lists all historical and current report versions for a research project (Phase 8)",
+                "parameters": {"request_id": "string (required)"},
+            },
+            {
+                "name": "finalize_research_report",
+                "description": "Finalizes a report strictly after passing citation, grounding & staleness gates (Phase 8)",
+                "parameters": {
+                    "report_id": "string (required)",
+                    "reviewer_id": "string (optional)",
+                    "comment": "string (optional)",
+                },
+            },
+            {
+                "name": "export_research_report",
+                "description": "Renders & stores an exported report in pdf, docx, markdown, or html format (Phase 8)",
+                "parameters": {
+                    "report_id": "string (required)",
+                    "export_format": "string (optional: pdf, docx, markdown, html)",
+                    "citation_style": "string (optional)",
+                },
+            },
+            {
+                "name": "get_report_export_status",
+                "description": "Retrieves export job status, SHA-256 hash, size, and safe download URL (Phase 8)",
+                "parameters": {"export_id": "string (required)"},
+            },
+            {
+                "name": "create_benchmark_dataset",
+                "description": "Registers a new frozen benchmark dataset for reproducible Phase 9 evaluation",
+                "parameters": {"name": "string (required)", "domain": "string (required)", "research_topic": "string (required)"},
+            },
+            {
+                "name": "validate_benchmark_dataset",
+                "description": "Validates benchmark dataset schema, frozen status, and annotations (Phase 9)",
+                "parameters": {"dataset_id": "string (required)"},
+            },
+            {
+                "name": "create_experiment",
+                "description": "Creates a reproducible evaluation experiment configuration (Phase 9)",
+                "parameters": {"name": "string (required)", "experiment_type": "string (optional)", "dataset_id": "string (optional)"},
+            },
+            {
+                "name": "run_benchmark_experiment",
+                "description": "Executes configured benchmark experiment, baselines, ablations & statistics (Phase 9)",
+                "parameters": {"experiment_id": "string (required)"},
+            },
+            {
+                "name": "run_baseline_evaluation",
+                "description": "Executes full comparative benchmark against Baselines B, C, and D (Phase 9)",
+                "parameters": {"dataset_id": "string (optional)"},
+            },
+            {
+                "name": "run_ablation_study",
+                "description": "Executes controlled component ablation studies isolating CE, Verification, Coverage & Graph (Phase 9)",
+                "parameters": {"dataset_id": "string (optional)"},
+            },
+            {
+                "name": "evaluate_literature_discovery",
+                "description": "Evaluates Phase 1 discovery coverage & citation metrics over a benchmark corpus (Phase 9)",
+                "parameters": {"dataset_id": "string (optional)"},
+            },
+            {
+                "name": "evaluate_evidence_extraction",
+                "description": "Evaluates Phase 2 extraction & full-text passage grounding over a benchmark corpus (Phase 9)",
+                "parameters": {"dataset_id": "string (optional)"},
+            },
+            {
+                "name": "evaluate_evidence_graph",
+                "description": "Evaluates Phase 3 graph connectivity & provenance grounding metrics (Phase 9)",
+                "parameters": {"dataset_id": "string (optional)"},
+            },
+            {
+                "name": "evaluate_counterevidence_retrieval",
+                "description": "Evaluates Phase 5 counterevidence precision, recall & omission safety (Phase 9)",
+                "parameters": {"dataset_id": "string (optional)"},
+            },
+            {
+                "name": "evaluate_claim_verification",
+                "description": "Evaluates Phase 6 atomic claim verification accuracy & traceability (Phase 9)",
+                "parameters": {"dataset_id": "string (optional)"},
+            },
+            {
+                "name": "evaluate_research_gap_assessment",
+                "description": "Evaluates Phase 7 gap accuracy, Macro-F1, False Gap Rate, nDCG & ECE calibration (Phase 9)",
+                "parameters": {"dataset_id": "string (optional)"},
+            },
+            {
+                "name": "evaluate_research_report",
+                "description": "Evaluates Phase 8 report grounding rate, citation precision & unsupported claim rate (Phase 9)",
+                "parameters": {"dataset_id": "string (optional)"},
+            },
+            {
+                "name": "compare_experiments",
+                "description": "Compares stored EvaluationResult metrics across multiple experiments (Phase 9)",
+                "parameters": {"experiment_ids": "array of strings (required)"},
+            },
+            {
+                "name": "perform_statistical_analysis",
+                "description": "Runs descriptive bootstrap CIs, Cohen's d & paired permutation test via NumPy (Phase 9)",
+                "parameters": {"values_a": "array of floats (required)", "values_b": "array of floats (required)"},
+            },
+            {
+                "name": "benchmark_mcp_orchestration",
+                "description": "Benchmarks FastMCP catalog discovery, serialization latency overhead & error recovery (Phase 9)",
+                "parameters": {},
+            },
+            {
+                "name": "get_experiment_status",
+                "description": "Returns real execution stage, status, runs count & limitations of an experiment (Phase 9)",
+                "parameters": {"experiment_id": "string (required)"},
+            },
+            {
+                "name": "get_experiment_results",
+                "description": "Returns complete Phase 9 evaluation metrics, statistical comparisons & calibration bins",
+                "parameters": {"experiment_id": "string (required)"},
+            },
 
         ],
     }

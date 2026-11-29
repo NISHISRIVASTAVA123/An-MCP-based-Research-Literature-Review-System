@@ -17,7 +17,7 @@
 | **Phase 3** | **Evidence database and evidence graph construction** | **Weeks 5–6** | 🟢 **COMPLETED** | **6 / 6 Modules Done (100%)** |
 | **Phase 4** | **Literature synthesis and baseline candidate research-gap generation** | **Week 7** | 🟢 **COMPLETED** | **8 / 8 Modules Done (100%)** |
 | **Phase 5** | **Explicit counterevidence retrieval & evidence traceability** | **Week 8** | 🟢 **COMPLETED** | **7 / 7 Modules Done (100%)** |
-| Phase 6 | Evidence-graph-based claim verification | Week 9 | ⚪ Queued | 0 / 5 Modules |
+| **Phase 6** | **Evidence-graph-based claim verification & contradiction analysis** | **Week 9** | 🟢 **COMPLETED** | **6 / 6 Modules Done (100%)** |
 | Phase 7 | Coverage-aware research-gap assessment | Week 10 | ⚪ Queued | 0 / 6 Modules |
 | Phase 8 | Autonomous comprehensive report generation | Week 11 | ⚪ Queued | 0 / 7 Modules |
 | Phase 9 | Experimental evaluation, ablations & benchmarking | Week 12 | ⚪ Queued | 0 / 10 Metrics |
@@ -149,10 +149,104 @@
 
 ---
 
-## 7. Next Phase: Phase 6 Scope & Roadmap
-**Phase 6: Evidence-Graph-Based Claim Verification**
-*Deliverables planned for Phase 6 (to begin only after user authorization):*
-1. Integration of counterevidence nodes and edges into the Phase 3 Evidence Graph.
-2. Contradiction detection algorithms and cycle-free claim conflict mapping.
-3. Graph traversal heuristics for automated claim verification and challenge path analysis.
+## 7. Phase 6 Implementation Summary (Completed)
+
+```
+[ Phase 6 Progress: 6 / 6 Modules Completed - 100% ]
+```
+
+- [x] **Module A: Relational Claim Verification Models & Schemas**:
+  - 7 additive tables (`ClaimVerificationRun`, `ResearchClaim`, `ClaimEvidenceRelationship`, `ClaimVerificationAssessment`, `EvidenceContradiction`, `ClaimVerificationReview`, `ClaimVerificationReport`) preserving Phases 1–5 history.
+- [x] **Module B: Claim Decomposition Agent (9 Categories)**:
+  - `ClaimDecompositionAgent` breaking candidate gaps into normalized atomic verifiable claims (`research_novelty`, `methodological_limitation`, `research_coverage`, `performance_limitation`, `dataset_limitation`, `application_domain_limitation`, `evaluation_limitation`, `unexplored_combination`, `research_problem`).
+- [x] **Module C: Evidence-Graph Retrieval & Projection**:
+  - `EvidenceGraphTraversalService` traversing Phase 3 `GraphNode`/`GraphEdge` + Phase 2 passages + Phase 4 `GapEvidenceLink` + Phase 5 counterevidence with bounded 2-hop filtering and projecting `RESEARCH_CLAIM` nodes & typed verification edges onto the existing graph.
+- [x] **Module D: 7-Tier Evidence Classification & 5-Level Hierarchy**:
+  - `EvidenceClassificationAgent` classifying `supporting`, `contradicting`, `qualifying`, `partially_supporting`, `partially_contradicting`, `neutral_or_related`, `insufficient`, assessing transparent `evidence_strength` (`strong`, `moderate`, `weak`, `insufficient`), and enforcing strict Level 1–5 hierarchy rules.
+- [x] **Module E: Cross-Paper Contradiction & Claim Verification Synthesis**:
+  - `ContradictionAnalysisAgent` separating dataset/metric/scope context disagreements from genuine direct contradictions.
+  - `ClaimVerificationOrchestrator` computing 6 transparent verdicts (`supported`, `contradicted`, `partially_supported`, `qualified`, `insufficient_evidence`, `conflicting_evidence`) and pre-Phase-7 reports.
+- [x] **Module F: 16 REST Endpoints, 9 MCP Tools, & React 19 UI**:
+  - Total MCP tool count expanded to 48 tools.
+  - `ClaimVerificationView.tsx` featuring gap selector, claim dashboard, evidence inspector, SVG subgraph viewer, contradiction comparator, and human review history preserving `original_automated_outcome`.
+  - **74 / 74 automated tests passing** across Phases 1–6 (`pytest backend/tests/ -q --tb=line`).
+
+---
+
+## 8. Phase 7 Implementation Summary (Completed)
+
+```
+[ Phase 7 Progress: 7 / 7 Modules Completed - 100% ]
+```
+
+- [x] **Module A: Additive Phase 7 Schema & Repository**:
+  - 8 additive SQLAlchemy models (`LiteratureCoverageAssessment`, `CoverageDimension`, `ResearchGapAssessment`, `GapAssessmentDimension`, `ResidualResearchGap`, `ResearchOpportunityRanking`, `ResearchDirectionRecommendation`, `GapAssessmentReview`) preserving all Phases 1–6 tables.
+- [x] **Module B: 8-Dimension Literature Coverage Engine**:
+  - `LiteratureCoverageService` auditing database breadth, query diversity, temporal span, publication types, methodologies, application domains, full-text/passage evidence, and claim verification with explicit `not_assessable` (`None`) handling and decoupled `coverage_confidence`.
+- [x] **Module C: Non-Destructive Residual Gap Identification**:
+  - `ResidualGapService` partitioning Phase 5 counterevidence and Phase 6 claim outcomes (`contradicted`, `qualified`, `supported`, `unresolved`) while preserving original Phase 4 descriptions verbatim.
+- [x] **Module D: 7-Dimension Scoring & Decision-Gated 6-Way Classification**:
+  - `GapAssessmentEngine` computing transparent 0–100 dimension scores and applying non-compensatory classification gates blocking `strong_research_opportunity` whenever coverage or provider reliability is inadequate.
+- [x] **Module E: Ranking, Actionable Directions & Upstream Staleness**:
+  - `GapAssessmentOrchestrator` generating prioritized opportunity rankings (respecting human overrides and supporting `sort_by` dimension sorting), evidence-grounded methodology/dataset proposals, and automatic upstream staleness detection (`check_and_mark_staleness`).
+- [x] **Module F: 18 REST Endpoints, 13 MCP Tools (61 Total) & React 19 UI**:
+  - 18 endpoints under `/api`, 13 Phase 7 MCP tools (expanding total MCP server tools to `61`), compact scrollable workflow header (`Header.tsx`), clickable roadmap (`PhaseRoadmap.tsx`), and full `GapAssessmentView.tsx` interactive workspace.
+- [x] **Module G: Automated Tests, E2E Demo & Documentation Suite**:
+  - **91 / 91 automated tests passing** across Phases 1–7 (`pytest backend/tests/ -q --tb=line`, including all 17 Phase 7 tests).
+  - Clean `tsc && vite build` frontend bundle (`dist/`) and passing `backend/scripts/phase7_live_test.py`.
+  - Complete Phase 7 specification suite in `docs/`.
+
+---
+
+## 9. Phase 8 Implementation Summary (Completed)
+
+```
+[ Phase 8 Progress: 7 / 7 Modules Completed - 100% ]
+```
+
+- [x] **Module A: Additive Phase 8 Schema & Persistence**:
+  - 9 additive SQLAlchemy models (`ResearchReport`, `ReportOutline`, `ReportSection`, `ReportSectionVersion`, `ReportClaim`, `ReportCitation`, `ReportValidationResult`, `ReportReview`, `ReportExport`) expanding total schema to 55 tables without altering Phases 1–7 records.
+- [x] **Module B: Read-Only Research Context & Editable Outline Service**:
+  - `ResearchContextService` auditing Phases 1–7 prerequisites, included vs excluded studies, and full-text boundaries; `ReportOutlineService` mapping 7 configurable scopes across 17 academic sections.
+- [x] **Module C: Evidence-Grounded Academic Writing Agent & Provenance**:
+  - `AcademicWritingAgent` emitting canonical AST `content_blocks`, style-independent `[CITE:<paper_id>]` markers, explicit missing-data disclosures, and `ReportClaim` records linking every claim to source passages and page coordinates.
+- [x] **Module D: Citation Styling & 12-Dimension Quality Validation**:
+  - `CitationService` supporting APA 7th, IEEE, Harvard, and Vancouver dynamically; `ReportValidationService` auditing 12 individual quality dimensions and blocking finalization on unresolved citations, overclaims, omitted counterevidence, altered Phase 7 classifications, or upstream staleness.
+- [x] **Module E: Unified AST Multi-Format Exporters (PDF, DOCX, Markdown, HTML)**:
+  - `ReportExportService` generating validated multi-page PDFs (built-in PyMuPDF `DocumentWriter`/`Story` with headers & page numbers), zero-dependency OOXML DOCX files, sanitized HTML with clickable `#ref-` citation anchors, and Markdown.
+- [x] **Module F: 17 REST Endpoints, 17 MCP Tools (78 Total) & React 19 UI**:
+  - Mounted under `/api` in `report_routes.py`; registered on `mcp_server` (`78` total tools); added interactive `ReportGenerationView.tsx`, header Step `10: Report`, and clickable Phase 8 roadmap item.
+- [x] **Module G: Automated Tests, E2E Demo & Documentation Suite**:
+  - **107 / 107 automated tests passing** across Phases 1–8 (`pytest backend/tests/ -q --tb=line`, including all 16 Phase 8 tests covering Scenarios 1–20 + REST APIs + 17 MCP tools).
+  - Clean `tsc && vite build` frontend bundle and passing `backend/scripts/phase8_live_test.py`.
+  - Complete 14-document Phase 8 specification suite in `docs/`.
+
+---
+
+## 10. Phase 9 Implementation Summary (Completed)
+
+```
+[ Phase 9 Progress: 7 / 7 Modules Completed - 100% ]
+```
+
+- [x] **Module A: Additive 7-Table Schema & Persistence**:
+  - Added 7 SQLAlchemy models (`BenchmarkDataset`, `BenchmarkAnnotation`, `Experiment`, `ExperimentRun`, `EvaluationResult`, `HumanEvaluationRecord`, `Phase9ComparisonReport`) raising total schema to `62` tables while leaving Phases 1–8 and live `literature_review.db` (`16` requests, `40` papers) completely untouched.
+- [x] **Module B: 4-Domain Frozen Benchmark Suite & Leakage Isolation**:
+  - `BenchmarkDatasetService` curated frozen datasets (`ds-cs-ai-graphs`, `ds-health-clinical-nlp`, `ds-climate-remote-sensing`, `ds-se-program-repair`; `8` gap items across `4` domains) plus `snapshot_existing_request` and schema/freeze validation.
+- [x] **Module C: Metrics, Confidence Calibration & Zero-SciPy NumPy Statistics**:
+  - `MetricsService` (`METRIC_REGISTRY`, Precision/Recall@K, MRR, nDCG@K, Macro-F1, **False Gap Rate**, Grounding/Citation Integrity, Brier Score, ECE bins, Cohen's & Fleiss' kappa) and `StatisticalAnalysisService` (bootstrap CIs, paired Cohen's `d`, exact binomial McNemar with `low_power_warning`, paired permutation test, Bonferroni correction).
+- [x] **Module D: Comparative Baselines, Controlled Ablations, MCP & Robustness Benchmarks**:
+  - `BaselineAndAblationRunner` running `full_framework`, Baselines `B`/`C`/`D`, and 4 controlled ablations (`no_counterevidence`, `no_claim_verification`, `no_coverage_gates`, `no_evidence_graph`) inside isolated `StaticPool` SQLite sandboxes, plus `McpAndRobustnessEvaluator` measuring `96` MCP tools (`1.633 ms` mean wrapper overhead) and `3/3` (`1.0`) stress recovery.
+- [x] **Module E: Experiment Runner, Multi-Format Exports & Genuine Blinded Human Rubric**:
+  - `ExperimentRunner` executing multi-seed repetitions, exporting JSON/CSV/Markdown/PDF (PyMuPDF), and preserving `pending_human_annotation` honestly until blinded reviewer scores are submitted.
+- [x] **Module F: 17 Evaluation REST Endpoints, 18 MCP Tools (96 Total) & React 19 Dashboard**:
+  - Mounted `/api/evaluation/*` in `evaluation_routes.py`, registered 18 Phase 9 MCP tools (`96` total), and added `EvaluationDashboardView.tsx` with native SVG grouped charts, statistical tables, calibration bins, MCP/stress views & blinded human rubric form (header Step `11: Benchmark`).
+- [x] **Module G: Automated Tests, Live Benchmark Report & 19-Doc Specification Suite**:
+  - **114 / 114 automated tests passing** (`pytest backend/tests/ -q --tb=line`, including `7/7` Phase 9 tests), clean `vite build` (`1609` modules), passing `phase9_live_test.py` (`reports/phase9_observed_results.json` & `reports/phase9_experimental_evaluation_report.md`), and complete 19-document Phase 9 specification suite in `docs/`.
+
+---
+
+## 11. Project Completion Status
+- **Phases 1–9 (Final Phase)**: **100% Complete**.
+
 

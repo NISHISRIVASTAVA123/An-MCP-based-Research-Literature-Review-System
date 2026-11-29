@@ -5,18 +5,22 @@ interface HeaderProps {
   onNewReview: () => void;
   onOpenHistory: () => void;
   onOpenMcp: () => void;
-  activeStep: 'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence';
-  onSelectStep?: (step: 'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence') => void;
+  activeStep: 'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence' | 'verification' | 'assessment' | 'report' | 'evaluation';
+  onSelectStep?: (step: 'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence' | 'verification' | 'assessment' | 'report' | 'evaluation') => void;
 }
 
 const STEPS = [
-  { id: 'form',            label: 'Research Input',       num: 1 },
-  { id: 'strategy',        label: 'Search Strategy',      num: 2 },
-  { id: 'dashboard',       label: 'Corpus Results',       num: 3 },
-  { id: 'screening',       label: 'Screening & Evidence', num: 4 },
-  { id: 'graph',           label: 'Evidence Graph',       num: 5 },
-  { id: 'synthesis',       label: 'Literature Synthesis', num: 6 },
-  { id: 'counterevidence', label: 'Counterevidence',      num: 7 },
+  { id: 'form',            label: 'Input',          num: 1 },
+  { id: 'strategy',        label: 'Strategy',       num: 2 },
+  { id: 'dashboard',       label: 'Corpus',         num: 3 },
+  { id: 'screening',       label: 'Screening',      num: 4 },
+  { id: 'graph',           label: 'Graph',          num: 5 },
+  { id: 'synthesis',       label: 'Synthesis',      num: 6 },
+  { id: 'counterevidence', label: 'Counterev.',     num: 7 },
+  { id: 'verification',    label: 'Verify Claims',  num: 8 },
+  { id: 'assessment',      label: 'Gap Assessment', num: 9 },
+  { id: 'report',          label: 'Report',         num: 10 },
+  { id: 'evaluation',      label: 'Benchmark',      num: 11 },
 ] as const;
 
 export const Header: React.FC<HeaderProps> = ({
@@ -57,11 +61,11 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
               <span style={{
                 fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.08em',
-                background: 'rgba(244,63,94,.2)', color: '#fb7185',
+                background: 'rgba(168,85,247,.2)', color: '#d8b4fe',
                 borderRadius: '100px', padding: '0.15rem 0.55rem',
-                border: '1px solid rgba(244,63,94,.35)',
+                border: '1px solid rgba(168,85,247,.4)',
               }}>
-                PHASE 5 ACTIVE
+                PHASE 9 COMPLETE
               </span>
             </div>
             <div style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.45)', marginTop: 1 }}>
@@ -70,8 +74,8 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Step Indicator — center */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 0 }}>
+        {/* Step Indicator — center (compact horizontal scroll safe) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', overflowX: 'auto', scrollbarWidth: 'none' }}>
           {STEPS.map((step, i) => {
             const isDone   = i < activeIdx;
             const isActive = i === activeIdx;
@@ -80,29 +84,29 @@ export const Header: React.FC<HeaderProps> = ({
                 <div
                   onClick={() => onSelectStep && onSelectStep(step.id as any)}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: '0.4rem',
-                    padding: '0.4rem 0.8rem', borderRadius: '0.5rem',
-                    fontSize: '0.78rem', fontWeight: 600,
-                    color: isActive ? '#fff' : isDone ? '#34d399' : 'rgba(255,255,255,0.35)',
-                    background: isActive ? 'rgba(99,102,241,0.3)' : 'transparent',
+                    display: 'flex', alignItems: 'center', gap: '0.3rem',
+                    padding: '0.32rem 0.55rem', borderRadius: '0.45rem',
+                    fontSize: '0.72rem', fontWeight: 600, whiteSpace: 'nowrap',
+                    color: isActive ? '#fff' : isDone ? '#34d399' : 'rgba(255,255,255,0.42)',
+                    background: isActive ? 'rgba(99,102,241,0.34)' : 'transparent',
                     cursor: onSelectStep ? 'pointer' : 'default',
                     transition: 'all 0.2s',
                   }}
                 >
                   <div style={{
-                    width: 22, height: 22, borderRadius: '50%',
+                    width: 18, height: 18, borderRadius: '50%',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: '0.68rem', fontWeight: 700, flexShrink: 0,
+                    fontSize: '0.62rem', fontWeight: 700, flexShrink: 0,
                     background: isActive ? '#6366f1' : isDone ? '#10b981' : 'rgba(255,255,255,0.1)',
-                    color: isActive || isDone ? '#fff' : 'rgba(255,255,255,0.4)',
+                    color: isActive || isDone ? '#fff' : 'rgba(255,255,255,0.45)',
                   }}>
                     {isDone ? '✓' : step.num}
                   </div>
-                  <span style={{ display: 'block' }}>{step.label}</span>
+                  <span>{step.label}</span>
                 </div>
                 {i < STEPS.length - 1 && (
                   <div style={{
-                    width: 32, height: 2,
+                    width: 12, height: 2,
                     background: isDone ? '#10b981' : 'rgba(255,255,255,0.12)',
                     borderRadius: 2, flexShrink: 0,
                     transition: 'background 0.3s',

@@ -26,6 +26,10 @@ from backend.app.api.routes import (
     graph_routes,
     synthesis_routes,
     counterevidence_routes,
+    claim_verification_routes,
+    gap_assessment_routes,
+    report_routes,
+    evaluation_routes,
 )
 
 
@@ -73,6 +77,10 @@ app.include_router(evidence_routes.router)
 app.include_router(graph_routes.router)
 app.include_router(synthesis_routes.router)
 app.include_router(counterevidence_routes.router)
+app.include_router(claim_verification_routes.router)
+app.include_router(gap_assessment_routes.router)
+app.include_router(report_routes.router)
+app.include_router(evaluation_routes.router)
 
 
 @app.get("/api/health", tags=["Health"])
