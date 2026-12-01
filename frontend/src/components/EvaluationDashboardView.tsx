@@ -32,6 +32,7 @@ import {
 
 interface EvaluationDashboardViewProps {
   currentRequestId?: string | null;
+  currentRequestTopic?: string | null;
 }
 
 const HUMAN_RUBRIC_KEYS = [
@@ -47,7 +48,7 @@ const HUMAN_RUBRIC_KEYS = [
   'overall_usefulness',
 ];
 
-export const EvaluationDashboardView: React.FC<EvaluationDashboardViewProps> = ({ currentRequestId }) => {
+export const EvaluationDashboardView: React.FC<EvaluationDashboardViewProps> = ({ currentRequestId, currentRequestTopic }) => {
   const [datasets, setDatasets] = useState<BenchmarkDataset[]>([]);
   const [experiments, setExperiments] = useState<ExperimentSummary[]>([]);
   const [selectedExp, setSelectedExp] = useState<ExperimentDetail | null>(null);
@@ -427,8 +428,8 @@ export const EvaluationDashboardView: React.FC<EvaluationDashboardViewProps> = (
         {activeTab === 'datasets' && (
           <div style={{ padding: '1rem' }}>
             {currentRequestId && (
-              <button onClick={handleSnapshotCurrent} style={{ marginBottom: '0.8rem', background: 'rgba(56,189,248,0.18)', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.4)', borderRadius: '0.4rem', padding: '0.4rem 0.8rem', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}>
-                Snapshot Active Project ({currentRequestId.slice(0, 8)}) as Frozen Dataset
+              <button onClick={handleSnapshotCurrent} style={{ marginBottom: '0.8rem', background: 'rgba(56,189,248,0.18)', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.4)', borderRadius: '0.4rem', padding: '0.45rem 0.85rem', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}>
+                Snapshot {currentRequestTopic ? `"${currentRequestTopic.length > 48 ? `${currentRequestTopic.slice(0, 48)}…` : currentRequestTopic}"` : 'Active Project'} ({currentRequestId.slice(0, 8)}) as Frozen Dataset
               </button>
             )}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '0.7rem' }}>

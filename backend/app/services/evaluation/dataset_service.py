@@ -17,6 +17,10 @@ from sqlalchemy import select
 
 from backend.app.models.research_request import ResearchRequest
 from backend.app.models.paper import Paper
+from backend.app.models.evidence import EvidenceRecord
+from backend.app.models.synthesis import CandidateResearchGap
+from backend.app.models.counterevidence import CounterevidenceProfile, CounterevidenceAssessment
+from backend.app.models.gap_assessment import ResearchGapAssessment
 from backend.app.models.evaluation import BenchmarkDataset, BenchmarkAnnotation
 from backend.app.services.persistence.evaluation_repository import EvaluationRepository
 
@@ -306,6 +310,79 @@ class BenchmarkDatasetService:
         if not req:
             raise ValueError(f"ResearchRequest '{request_id}' not found.")
         papers = list(self.db.scalars(select(Paper).where(Paper.request_id == request_id)).all())
+        paper_ids = [p.id for p in papers]
+
+        # Extract real evidence metadata per paper if Phase 2 ran
+        ev_by_paper: Dict[str, EvidenceRecord] = {}
+        if paper_ids:
+            for rec in self.db.scalars(select(EvidenceRecord).where(EvidenceRecord.paper_id.in_(paper_ids))).all():
+                ev_by_paper[rec.paper_id] = rec
+
+        # Extract real candidate gaps, Phase 5 counterevidence & Phase 7 assessments
+        gaps = list(self.db.scalars(select(CandidateResearchGap).where(CandidateResearchGap.research_request_id == request_id)).all())
+        paper_id_set = set(paper_ids)
+        gap_specs: List[Dict[str, Any]] = []
+        ann_specs: List[Dict[str, Any]] = []
+
+        for idx, g in enumerate(gaps, start=1):
+            sup_refs = [pid for pid in (g.supporting_paper_ids or []) if pid in paper_id_set]
+            if not sup_refs and paper_ids:
+                sup_refs = [paper_ids[0]]
+
+            ce_prof = self.db.scalars(select(CounterevidenceProfile).where(CounterevidenceProfile.candidate_gap_id == g.id)).first()
+            ce_asmts = list(self.db.scalars(select(CounterevidenceAssessment).where(CounterevidenceAssessment.candidate_gap_id == g.id)).all())
+            ce_mode = "none"
+            ce_refs: List[str] = []
+            if ce_prof:
+                if (ce_prof.direct_counterevidence_count or 0) > 0:
+                    ce_mode = "direct_strong"
+                    ce_refs = [a.paper_id for a in ce_asmts if a.relevance_classification == "direct_counterevidence" and a.paper_id in paper_id_set][:2]
+                elif (ce_prof.partial_counterevidence_count or 0) > 0:
+                    ce_mode = "partial"
+                    ce_refs = [a.paper_id for a in ce_asmts if a.relevance_classification == "partial_counterevidence" and a.paper_id in paper_id_set][:2]
+
+            p7_ass = self.db.scalars(
+                select(ResearchGapAssessment).where(
+                    ResearchGapAssessment.candidate_gap_id == g.id,
+                    ResearchGapAssessment.is_current == True,
+                )
+            ).first()
+            exp_cls = p7_ass.final_classification if p7_ass else "promising_requires_further_investigation"
+            exp_is_gap = exp_cls in ("strong_research_opportunity", "partially_addressed_research_gap", "promising_requires_further_investigation")
+
+            gap_specs.append({
+                "ref": g.id,
+                "title": g.title,
+                "category": g.category or "methodological_gap",
+                "supporting_refs": sup_refs,
+                "ce_mode": ce_mode,
+                "ce_paper_refs": ce_refs,
+                "claim_outcomes": [("qualified" if ce_mode != "none" else "supported", g.rationale or g.title)],
+                "expected_classification": exp_cls,
+                "expected_is_gap": exp_is_gap,
+                "expected_rank": idx,
+            })
+            ann_specs.append({
+                "target_entity_type": "gap",
+                "target_ref": g.id,
+                "expected_label": exp_cls,
+                "expected_metadata": {"expected_is_gap": exp_is_gap, "expected_rank": idx},
+                "annotator_id": "live_project_phase7" if p7_ass else "live_project_default",
+                "annotator_type": "live_project_baseline",
+                "notes": "Captured from live project candidate gap and Phase 7 classification.",
+            })
+
+        def _names(items: Any, key: str) -> List[str]:
+            if not isinstance(items, list):
+                return []
+            out = []
+            for it in items:
+                if isinstance(it, dict) and it.get(key):
+                    out.append(str(it[key]))
+                elif isinstance(it, str):
+                    out.append(it)
+            return out
+
         snap_payload = {
             "source_request_id": req.id,
             "years": sorted({p.publication_year for p in papers if p.publication_year}) or [req.start_year, req.end_year],
@@ -320,15 +397,15 @@ class BenchmarkDatasetService:
                     "doi": p.doi,
                     "relevant": True,
                     "ft": p.has_pdf,
-                    "methods": [],
-                    "datasets": [],
-                    "metrics": [],
+                    "methods": _names((ev_by_paper.get(p.id).methodology or {}).get("items", []), "method_name") if p.id in ev_by_paper else [],
+                    "datasets": _names(ev_by_paper.get(p.id).datasets, "dataset_name") if p.id in ev_by_paper else [],
+                    "metrics": _names(ev_by_paper.get(p.id).evaluation_metrics, "metric_name") if p.id in ev_by_paper else [],
                 }
                 for p in papers
             ],
-            "gaps": [],
+            "gaps": gap_specs,
         }
-        return self.repo.create_dataset({
+        ds = self.repo.create_dataset({
             "name": name or f"Project Snapshot: {req.topic[:120]}",
             "domain": req.domain,
             "version": "v1.0-snapshot",
@@ -340,10 +417,13 @@ class BenchmarkDatasetService:
             "corpus_payload": snap_payload,
             "inclusion_criteria": req.inclusion_criteria or [],
             "known_limitations": [
-                f"Snapshot from live request '{req.id}' ({len(papers)} papers); reference labels require human annotation."
+                f"Snapshot from live request '{req.id}' ({len(papers)} papers, {len(gap_specs)} candidate gaps); reference labels reflect live Phase 7 state unless manually reviewed."
             ],
             "source_request_id": req.id,
         })
+        for ann in ann_specs:
+            self.repo.add_annotation(ds.id, ann)
+        return ds
 
     def validate_dataset(self, dataset_id: str) -> Dict[str, Any]:
         ds = self.repo.get_dataset(dataset_id)

@@ -268,6 +268,24 @@ def test_counterevidence_rest_apis_and_lifecycle():
     res_evd = client.get("/api/counterevidence/gaps/gap-ce-test-1/evidence")
     assert res_evd.status_code == 200
 
+    # 9. Batch counterevidence run endpoint used by frontend
+    with patch.object(
+        CounterevidenceRetrievalService,
+        "execute_query",
+        side_effect=mock_exec_query,
+    ):
+        res_batch = client.post(
+            "/api/counterevidence/runs/batch",
+            json={
+                "gap_ids": ["gap-ce-test-1"],
+                "scope_description": "Batch counterevidence search test",
+            },
+        )
+        assert res_batch.status_code == 200
+        batch_data = res_batch.json()
+        assert batch_data["processed_gaps_count"] == 1
+        assert batch_data["gap_ids"] == ["gap-ce-test-1"]
+
     db.close()
 
 
@@ -295,5 +313,65 @@ def test_counterevidence_mcp_tools():
         assert "error" not in relevance_result
         assert "relevance_classification" in relevance_result
         assert "evidence_level" in relevance_result
+    finally:
+        db.close()
+
+
+def test_counterevidence_retrieval_persists_new_paper_with_valid_id():
+    """Ensures CounterevidenceRetrievalService inserts newly discovered papers with a non-null primary key."""
+    import asyncio
+    from backend.app.services.providers.base_provider import RawPaperRecord
+    from backend.app.models.counterevidence import CounterevidenceSearchRun, CounterevidenceSearchQuery
+
+    db = TestingSessionLocal()
+    try:
+        req = db.get(ResearchRequest, "req-ce-test-1")
+        run = CounterevidenceSearchRun(
+            id="run-pk-test",
+            research_request_id=req.id,
+            candidate_gap_id="gap-ce-test-1",
+            status="searching_databases",
+        )
+        db.add(run)
+        db.flush()
+        query_model = CounterevidenceSearchQuery(
+            id="q-pk-test",
+            search_run_id=run.id,
+            candidate_gap_id="gap-ce-test-1",
+            query_text="out-of-distribution generalization",
+            query_type="direct_refutation",
+            search_rationale="Verify non-null Paper.id on counterevidence insert",
+            source_database="openalex",
+        )
+        db.add(query_model)
+        db.commit()
+
+        raw_rec = RawPaperRecord(
+            source_database="openalex",
+            external_id="W99999",
+            title="Assaying Out-Of-Distribution Generalization in Transfer Learning",
+            authors=["Florian Wenzel", "Andrea Dittadi"],
+            abstract="Since out-of-distribution generalization is an ill-posed problem we benchmark large scale shifts.",
+            publication_year=2022,
+            doi="10.52202/068431-0521",
+            url="https://doi.org/10.52202/068431-0521",
+            venue="NeurIPS",
+            publication_type="conference-paper",
+            citation_count=103,
+        )
+
+        svc = CounterevidenceRetrievalService(db)
+
+        async def fake_search(query, limit=10):
+            return [raw_rec]
+
+        with patch.object(svc.providers["openalex"], "search", side_effect=fake_search):
+            res = asyncio.run(svc.execute_query(query_model, req.id, limit=5))
+
+        assert len(res) == 1
+        paper_obj, is_new = res[0]
+        assert is_new is True
+        assert paper_obj.id is not None and len(paper_obj.id) > 0
+        assert paper_obj.doi == "10.52202/068431-0521"
     finally:
         db.close()

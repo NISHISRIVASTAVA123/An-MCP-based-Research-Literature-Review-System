@@ -192,3 +192,16 @@ class SearchRunCreateRequest(BaseModel):
     max_results_per_query: int = 10
     auto_extract_evidence: bool = True
     initiated_by: str = "researcher"
+
+
+class BatchSearchRunCreateRequest(BaseModel):
+    """Request schema for frontend/REST batch counterevidence search across multiple candidate gaps."""
+
+    gap_ids: Optional[List[str]] = None
+    research_request_id: Optional[str] = None
+    scope_description: Optional[str] = None
+    databases: Optional[List[str]] = None
+    max_queries_per_gap: Optional[int] = None
+    max_results_per_query: int = 10
+    auto_extract_evidence: bool = True
+    initiated_by: str = "researcher"

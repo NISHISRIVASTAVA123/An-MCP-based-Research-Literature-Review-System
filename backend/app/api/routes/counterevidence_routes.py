@@ -15,6 +15,7 @@ from backend.app.models.counterevidence import CounterevidenceSearchRun
 from backend.app.schemas.counterevidence import (
     CounterevidenceSearchRunResponse,
     SearchRunCreateRequest,
+    BatchSearchRunCreateRequest,
     CounterevidenceClaimResponse,
     CounterevidenceQueryResponse,
     CounterevidencePublicationResponse,
@@ -103,6 +104,63 @@ def get_counterevidence_runs(
 ):
     repo = CounterevidenceRepository(db)
     return repo.get_runs_by_request(request_id)
+
+
+@router.post(
+    "/counterevidence/runs/batch",
+    summary="Trigger batch counterevidence search across selected or request candidate gaps",
+)
+async def run_batch_counterevidence_search(
+    payload: Optional[BatchSearchRunCreateRequest] = None,
+    db: Session = Depends(get_db),
+):
+    orchestrator = CounterevidenceOrchestrator(db)
+    databases = payload.databases if payload else None
+    max_results = payload.max_results_per_query if payload else 10
+    auto_extract = payload.auto_extract_evidence if payload else True
+
+    target_gaps: List[CandidateResearchGap] = []
+    if payload and payload.gap_ids:
+        seen = set()
+        unique_ids = [gid for gid in payload.gap_ids if not (gid in seen or seen.add(gid))]
+        rows = list(
+            db.execute(
+                select(CandidateResearchGap).where(CandidateResearchGap.id.in_(unique_ids))
+            ).scalars().all()
+        )
+        by_id = {g.id: g for g in rows}
+        target_gaps = [by_id[gid] for gid in unique_ids if gid in by_id]
+        if not target_gaps:
+            raise HTTPException(status_code=404, detail="No matching candidate gaps found.")
+    elif payload and payload.research_request_id:
+        target_gaps = list(
+            db.execute(
+                select(CandidateResearchGap)
+                .where(CandidateResearchGap.research_request_id == payload.research_request_id)
+                .order_by(CandidateResearchGap.created_at)
+            ).scalars().all()
+        )
+
+    try:
+        results = []
+        for gap in target_gaps:
+            res = await orchestrator.execute_search_for_gap(
+                candidate_gap_id=gap.id,
+                research_request_id=gap.research_request_id,
+                databases=databases,
+                max_results_per_query=max_results,
+                auto_extract_evidence=auto_extract,
+            )
+            results.append(res)
+        return {
+            "processed_gaps_count": len(results),
+            "gap_ids": [g.id for g in target_gaps],
+            "results": results,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Batch counterevidence search failed: {str(e)}")
 
 
 @router.get(

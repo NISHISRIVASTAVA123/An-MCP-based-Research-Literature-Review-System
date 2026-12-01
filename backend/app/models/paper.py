@@ -12,7 +12,7 @@ class Paper(Base):
 
     __tablename__ = "papers"
 
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)  # Hash or UUID
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=generate_uuid)  # Hash or UUID
     request_id: Mapped[str] = mapped_column(String(36), ForeignKey("research_requests.id", ondelete="CASCADE"), nullable=False)
 
     title: Mapped[str] = mapped_column(Text, nullable=False)

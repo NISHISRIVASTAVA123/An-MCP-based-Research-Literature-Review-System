@@ -267,6 +267,7 @@ export function App() {
           {activeStep === 'evaluation' && (
             <EvaluationDashboardView
               currentRequestId={currentRequest?.id}
+              currentRequestTopic={currentRequest?.topic}
             />
           )}
 

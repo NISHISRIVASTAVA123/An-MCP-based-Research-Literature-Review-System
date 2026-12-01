@@ -198,6 +198,7 @@ class CounterevidenceOrchestrator:
 
         except Exception as e:
             logger.error(f"Error in counterevidence pipeline for gap {candidate_gap_id}: {e}", exc_info=True)
+            self.db.rollback()
             self.repo.update_run_status(run_id, "failed", error_message=str(e))
             raise
 

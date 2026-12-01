@@ -111,6 +111,17 @@ def test_four_domain_benchmarks_and_snapshot_isolation():
         snap = svc.snapshot_existing_request("live-snap-src")
         assert snap.dataset_source == "project_snapshot"
         assert snap.source_request_id == "live-snap-src"
+
+        # Snapshot with 0 gaps runs gracefully without crashing
+        runner = ExperimentRunner(db)
+        snap_exp = runner.create_experiment(
+            name="Snapshot Graceful Run",
+            experiment_type="comparative_benchmark",
+            dataset_id=snap.id,
+            repetitions=1,
+        )
+        snap_exp = runner.run_experiment(snap_exp.id)
+        assert snap_exp.status == "completed"
     finally:
         db.close()
 

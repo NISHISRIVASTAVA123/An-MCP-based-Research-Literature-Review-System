@@ -132,6 +132,12 @@ class BaselineAndAblationRunner:
                 citation_prec = 0.90
                 unsupported_rate = 0.28
 
+            elif not gap_ref_to_id:
+                # Snapshot/dataset has 0 annotated candidate gaps; return cleanly without crashing
+                grounding_rate = 0.0
+                citation_prec = 0.0
+                unsupported_rate = 0.0
+
             else:
                 # Full Framework OR Real Ablations using genuine Phase 7 + Phase 8 Engines!
                 if use_mcp_dispatch:

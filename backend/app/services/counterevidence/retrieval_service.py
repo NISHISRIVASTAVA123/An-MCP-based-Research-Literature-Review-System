@@ -5,6 +5,7 @@ from typing import List, Dict, Any, Optional, Tuple
 from sqlalchemy.orm import Session
 from sqlalchemy import select, or_
 
+from backend.app.models.base import generate_uuid
 from backend.app.models.paper import Paper, PaperSource
 from backend.app.models.counterevidence import (
     CounterevidenceSearchQuery,
@@ -70,7 +71,9 @@ class CounterevidenceRetrievalService:
                 continue
 
             # Check if paper already exists in our database
-            existing_paper = self._find_existing_paper(normalized.doi, normalized.normalized_title)
+            existing_paper = self._find_existing_paper(
+                normalized.doi, normalized.normalized_title, normalized.id
+            )
             is_new = False
 
             if existing_paper:
@@ -102,8 +105,15 @@ class CounterevidenceRetrievalService:
 
         return saved_papers
 
-    def _find_existing_paper(self, doi: Optional[str], normalized_title: str) -> Optional[Paper]:
-        """Deduplicates against the existing database by DOI or normalized title."""
+    def _find_existing_paper(
+        self, doi: Optional[str], normalized_title: str, paper_id: Optional[str] = None
+    ) -> Optional[Paper]:
+        """Deduplicates against the existing database by ID, DOI, or normalized title."""
+        if paper_id:
+            found = self.db.execute(select(Paper).where(Paper.id == paper_id)).scalar_one_or_none()
+            if found:
+                return found
+
         if doi:
             stmt = select(Paper).where(Paper.doi == doi.lower().strip())
             found = self.db.execute(stmt).scalar_one_or_none()
@@ -119,7 +129,12 @@ class CounterevidenceRetrievalService:
         return None
 
     def _create_paper_record(self, norm, request_id: str) -> Paper:
+        paper_id = getattr(norm, "id", None) or generate_uuid()
+        if self.db.execute(select(Paper.id).where(Paper.id == paper_id)).scalar_one_or_none():
+            paper_id = generate_uuid()
+
         paper = Paper(
+            id=paper_id,
             request_id=request_id,
             title=norm.title,
             normalized_title=norm.normalized_title,
