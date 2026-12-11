@@ -286,7 +286,7 @@ export const EvidenceGraphView: React.FC<EvidenceGraphViewProps> = ({
 
           {/* Action Buttons */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <button
+            <button title="Construct the scientific evidence knowledge graph from extracted records"
               onClick={() => handleBuildGraph(false)}
               disabled={isBuilding}
               style={{
@@ -331,7 +331,7 @@ export const EvidenceGraphView: React.FC<EvidenceGraphViewProps> = ({
             </button>
 
             {onProceedToSynthesis && (
-              <button
+              <button title="Proceed to Phase 4: Literature Synthesis & Gap Discovery"
                 onClick={onProceedToSynthesis}
                 style={{
                   display: 'flex',
@@ -353,7 +353,7 @@ export const EvidenceGraphView: React.FC<EvidenceGraphViewProps> = ({
               </button>
             )}
 
-            <button
+            <button title="Inspect graph integrity audit, validation checks, and build history"
               onClick={() => setIsBuildModalOpen(true)}
               style={{
                 display: 'flex',
@@ -373,7 +373,7 @@ export const EvidenceGraphView: React.FC<EvidenceGraphViewProps> = ({
               <span>Audit Report</span>
             </button>
 
-            <button
+            <button title="Export"
               onClick={exportGraphJson}
               disabled={!graphData || graphData.nodes.length === 0}
               style={{
@@ -491,7 +491,7 @@ export const EvidenceGraphView: React.FC<EvidenceGraphViewProps> = ({
             { id: 'LIMITATION', label: 'Limitations' },
             { id: 'EVIDENCE_PASSAGE', label: 'Evidence Passages' },
           ].map((pill) => (
-            <button
+            <button title="Filter displayed items by this category"
               key={pill.id}
               onClick={() => setSelectedType(pill.id)}
               style={{
@@ -567,7 +567,7 @@ export const EvidenceGraphView: React.FC<EvidenceGraphViewProps> = ({
               <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '0.25rem', marginBottom: '1.5rem' }}>
                 Construct knowledge graph nodes and edges from Phase 2 eligible screening decisions.
               </div>
-              <button
+              <button title="Construct the scientific evidence knowledge graph from extracted records"
                 onClick={() => handleBuildGraph(false)}
                 disabled={isBuilding}
                 style={{
@@ -756,7 +756,7 @@ export const EvidenceGraphView: React.FC<EvidenceGraphViewProps> = ({
                 </span>
                 <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748b' }}>Entity Inspector</span>
               </div>
-              <button
+              <button title="Deselect node and close the node inspector panel"
                 onClick={() => setSelectedNode(null)}
                 style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8' }}
               >
@@ -777,7 +777,7 @@ export const EvidenceGraphView: React.FC<EvidenceGraphViewProps> = ({
 
               {/* Provenance Trace Action for Claims & Findings */}
               {['CLAIM', 'FINDING'].includes(selectedNode.node_type) && (
-                <button
+                <button title="Trace this graph node back to its exact source papers and passages"
                   onClick={() => handleTraceProvenance(selectedNode.id)}
                   style={{
                     width: '100%',
@@ -863,7 +863,7 @@ export const EvidenceGraphView: React.FC<EvidenceGraphViewProps> = ({
                 <ShieldCheck size={22} color="#059669" />
                 <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>Scientific Claim Provenance Chain</h3>
               </div>
-              <button onClick={() => setProvenanceModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8' }}>
+              <button title="Close the provenance trace modal" onClick={() => setProvenanceModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8' }}>
                 <X size={20} />
               </button>
             </div>
@@ -899,7 +899,7 @@ export const EvidenceGraphView: React.FC<EvidenceGraphViewProps> = ({
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid #e2e8f0', paddingTop: '0.75rem' }}>
-              <button
+              <button title="Close the provenance trace modal"
                 onClick={() => setProvenanceModal(null)}
                 style={{ padding: '0.45rem 1rem', borderRadius: '0.375rem', background: '#6366f1', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', fontSize: '0.82rem' }}
               >

@@ -52,7 +52,7 @@ export const PaperModal: React.FC<PaperModalProps> = ({ paper, onClose }) => {
               {paper.title}
             </h2>
           </div>
-          <button
+          <button title="Close this dialog"
             onClick={onClose}
             className="btn btn-ghost"
             style={{ borderRadius: '0.4rem', padding: '0.4rem', color: '#64748b' }}
@@ -71,7 +71,7 @@ export const PaperModal: React.FC<PaperModalProps> = ({ paper, onClose }) => {
             };
             const isActive = activeTab === tab;
             return (
-              <button
+              <button title="Switch to this tab view"
                 key={tab}
                 onClick={() => setActiveTab(tab)}
                 style={{
@@ -261,14 +261,14 @@ export const PaperModal: React.FC<PaperModalProps> = ({ paper, onClose }) => {
 
         {/* Footer actions */}
         <div style={{ padding: '1rem 1.75rem', borderTop: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <button
+          <button title="Copy formatted citation to clipboard"
             onClick={handleCopyCitation}
             className="btn btn-secondary btn-sm"
           >
             {copied ? <Check size={13} color="#10b981" /> : <Copy size={13} />}
             <span>{copied ? 'Citation Copied!' : 'Copy Formatted Citation'}</span>
           </button>
-          <button onClick={onClose} className="btn btn-primary btn-sm">
+          <button title="Close this dialog" onClick={onClose} className="btn btn-primary btn-sm">
             Close
           </button>
         </div>

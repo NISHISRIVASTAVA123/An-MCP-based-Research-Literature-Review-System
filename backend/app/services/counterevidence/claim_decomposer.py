@@ -10,22 +10,26 @@ class GapClaimDecomposer:
 
     def decompose_gap(self, gap: CandidateResearchGap) -> List[Dict[str, Any]]:
         """Extracts 3 to 6 distinct, searchable claims from a candidate gap."""
-        title = gap.title.strip()
-        description = gap.description.strip()
+        title = re.sub(r"\s+", " ", (gap.title or "")).strip()
+        description = re.sub(r"\s+", " ", (gap.description or "")).strip()
         category = gap.category or "unclassified"
         assumptions = gap.assumptions or []
         unresolved = gap.unresolved_questions or []
         observed_pattern = gap.observed_pattern or ""
+        domain_ctx = getattr(gap, "research_domain", None) or "the target domain"
 
         claims: List[Dict[str, Any]] = []
 
-        # Claim 1: Primary Unexplored Problem Claim
+        # Claim 1: Domain- and scope-specific empirical assertion (avoid boilerplate templates)
         claims.append({
-            "claim_text": f"The problem '{title}' remains unaddressed or insufficiently explored in published scientific literature.",
+            "claim_text": (
+                f"Within {domain_ctx}, published evaluations have not resolved '{title}' "
+                f"under the constraints identified in {gap.scope or 'the analyzed corpus'}."
+            ),
             "claim_type": "unexplored_problem",
             "original_gap_statement": title,
             "generated_keywords": self._extract_key_phrases(title),
-            "assumptions_investigated": [f"Assumes lack of published solutions for {title}."],
+            "assumptions_investigated": [f"Assumes lack of resolved evaluations for '{title}' within {domain_ctx}."],
             "order_index": 1,
         })
 
@@ -34,20 +38,20 @@ class GapClaimDecomposer:
         if method_phrases:
             method_str = " and ".join(method_phrases[:2])
             claims.append({
-                "claim_text": f"Existing studies have not implemented or evaluated {method_str} for this specific domain/task.",
+                "claim_text": f"Existing studies in {domain_ctx} have not adequately benchmarked {method_str} for '{title}'.",
                 "claim_type": "missing_methodology",
                 "original_gap_statement": description[:200],
                 "generated_keywords": method_phrases,
-                "assumptions_investigated": [f"Assumes {method_str} has not been adapted or benchmarked here."],
+                "assumptions_investigated": [f"Assumes {method_str} lacks comparative evaluation within {domain_ctx}."],
                 "order_index": 2,
             })
         else:
             claims.append({
-                "claim_text": f"Methodological solutions targeting {title} have not been proposed or benchmarked.",
+                "claim_text": f"Targeted empirical protocols addressing '{title}' in {domain_ctx} remain insufficiently benchmarked.",
                 "claim_type": "missing_methodology",
                 "original_gap_statement": description[:200],
                 "generated_keywords": self._extract_key_phrases(description[:150]),
-                "assumptions_investigated": ["Assumes absence of specific methodological implementations."],
+                "assumptions_investigated": [f"Assumes absence of benchmarked solutions for '{title}' in {domain_ctx}."],
                 "order_index": 2,
             })
 

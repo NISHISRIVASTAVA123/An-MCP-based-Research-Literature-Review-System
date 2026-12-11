@@ -2,7 +2,7 @@
 
 from typing import List, Optional, Dict, Any
 from sqlalchemy.orm import Session
-from sqlalchemy import select, desc
+from sqlalchemy import select, desc, update
 
 from backend.app.models.base import utc_now
 from backend.app.models.gap_assessment import (
@@ -240,6 +240,17 @@ class GapAssessmentRepository:
         return list(self.db.scalars(stmt).all())
 
     def save_recommendation(self, rec_data: Dict[str, Any]) -> ResearchDirectionRecommendation:
+        gap_id = rec_data.get("candidate_gap_id")
+        if gap_id:
+            self.db.execute(
+                update(ResearchDirectionRecommendation)
+                .where(
+                    ResearchDirectionRecommendation.candidate_gap_id == gap_id,
+                    ResearchDirectionRecommendation.is_current == True,
+                )
+                .values(is_current=False)
+            )
+        rec_data.setdefault("is_current", True)
         rec = ResearchDirectionRecommendation(**rec_data)
         self.db.add(rec)
         self.db.commit()

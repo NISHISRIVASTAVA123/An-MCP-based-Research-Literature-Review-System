@@ -260,7 +260,7 @@ export const ScreeningView: React.FC<ScreeningViewProps> = ({
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.4rem' }}>
-              <button
+              <button title="Return to Step 1 to edit the research topic, questions, or filters"
                 onClick={onBackToCorpus}
                 className="btn btn-sm"
                 style={{
@@ -291,7 +291,7 @@ export const ScreeningView: React.FC<ScreeningViewProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <button
+            <button title=")}"
               onClick={handleRunScreening}
               disabled={isScreening || papers.length === 0}
               className="btn btn-primary"
@@ -311,7 +311,7 @@ export const ScreeningView: React.FC<ScreeningViewProps> = ({
             </button>
 
             {onProceedToGraph && (
-              <button
+              <button title="Proceed to Phase 3: Build & Explore the Evidence Knowledge Graph"
                 onClick={onProceedToGraph}
                 className="btn"
                 style={{
@@ -424,7 +424,7 @@ export const ScreeningView: React.FC<ScreeningViewProps> = ({
             { id: 'has_doc', label: 'Full Text Ready', count: fullTextCount },
             { id: 'has_evidence', label: 'Evidence Ready', count: evidenceCount },
           ].map((tab) => (
-            <button
+            <button title="Switch to the ( ) view"
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
               style={{
@@ -468,7 +468,7 @@ export const ScreeningView: React.FC<ScreeningViewProps> = ({
       ) : filteredPapers.length === 0 ? (
         <div className="card" style={{ padding: '3rem 1.5rem', textAlign: 'center' }}>
           <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: '0.5rem' }}>No papers match the selected filter criteria.</p>
-          <button
+          <button title="Switch to the Reset Filters view"
             onClick={() => { setActiveTab('all'); setSearchFilter(''); }}
             className="btn btn-sm btn-secondary"
           >
@@ -632,7 +632,7 @@ export const ScreeningView: React.FC<ScreeningViewProps> = ({
                       <span style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
                         Evaluated Screening Criteria
                       </span>
-                      <button
+                      <button title="Show or hide detailed screening criteria evaluation"
                         onClick={() => setExpandedReasons((prev) => ({ ...prev, [paper.id]: !isExpandedReason }))}
                         style={{ background: 'none', border: 'none', color: '#4f46e5', fontSize: '0.72rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
                       >
@@ -695,7 +695,7 @@ export const ScreeningView: React.FC<ScreeningViewProps> = ({
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingTop: '0.35rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       {!isEditing ? (
-                        <button
+                        <button title="Toggle manual screening decision override controls"
                           onClick={() => {
                             setEditingOverride((prev) => ({ ...prev, [paper.id]: true }));
                             setOverrideSelection((prev) => ({ ...prev, [paper.id]: dec.decision }));
@@ -726,14 +726,14 @@ export const ScreeningView: React.FC<ScreeningViewProps> = ({
                             style={{ height: 28, fontSize: '0.74rem', padding: '0 0.5rem', borderRadius: '0.3rem', border: '1px solid #cbd5e1', width: 180 }}
                           />
 
-                          <button
+                          <button title="Save manual screening decision override"
                             onClick={() => handleSaveOverride(paper.id)}
                             className="btn btn-sm btn-primary"
                             style={{ fontSize: '0.72rem', padding: '0.25rem 0.6rem' }}
                           >
                             Save
                           </button>
-                          <button
+                          <button title="Toggle manual screening decision override controls"
                             onClick={() => setEditingOverride((prev) => ({ ...prev, [paper.id]: false }))}
                             className="btn btn-sm btn-secondary"
                             style={{ fontSize: '0.72rem', padding: '0.25rem 0.6rem' }}
@@ -812,7 +812,7 @@ export const ScreeningView: React.FC<ScreeningViewProps> = ({
 
                       {/* Evidence Extraction / Inspection Buttons */}
                       {ev ? (
-                        <button
+                        <button title="Inspect extracted findings, limitations, and verbatim passages"
                           onClick={() => onInspectEvidence(ev, paper.title)}
                           className="btn btn-sm"
                           style={{
@@ -830,7 +830,7 @@ export const ScreeningView: React.FC<ScreeningViewProps> = ({
                           <span>Inspect Evidence ({ev.findings?.length || 0}F / {ev.limitations?.length || 0}L)</span>
                         </button>
                       ) : (
-                        <button
+                        <button title="Extract structured claims, methods, and limitations from this paper"
                           onClick={() => handleExtractEvidence(paper.id)}
                           disabled={isExtracting}
                           className="btn btn-sm btn-primary"

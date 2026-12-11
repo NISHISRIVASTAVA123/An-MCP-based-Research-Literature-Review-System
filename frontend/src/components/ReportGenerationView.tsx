@@ -45,6 +45,113 @@ interface ReportGenerationViewProps {
   requestId: string;
 }
 
+const renderInlineBoldCode = (text: string): React.ReactNode => {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={idx} style={{ color: '#f8fafc' }}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return <code key={idx} style={{ background: 'rgba(15,23,42,0.7)', padding: '0.1rem 0.3rem', borderRadius: '0.25rem', fontSize: '0.78rem', color: '#7dd3fc' }}>{part.slice(1, -1)}</code>;
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+};
+
+const FormattedSectionMarkdown: React.FC<{ markdown: string }> = ({ markdown }) => {
+  const cleaned = markdown.replace(/<!--[\s\S]*?-->/g, '').trim();
+  const lines = cleaned.split(/\r?\n/);
+  const blocks: React.ReactNode[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i].trimEnd();
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+    if (line.startsWith('|') && i + 1 < lines.length && lines[i + 1].trim().startsWith('|')) {
+      const tableLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        tableLines.push(lines[i].trim());
+        i++;
+      }
+      const rows = tableLines
+        .filter((l, idx) => idx !== 1 || !/^\|[\s:-]+\|/.test(l))
+        .map((r) => r.slice(1, -1).split('|').map((c) => c.trim()));
+      if (rows.length > 0) {
+        const [header, ...body] = rows;
+        blocks.push(
+          <div key={`tbl-${i}`} style={{ overflowX: 'auto', margin: '0.75rem 0', borderRadius: '0.45rem', border: '1px solid rgba(255,255,255,0.1)' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.76rem' }}>
+              <thead>
+                <tr style={{ background: 'rgba(30,41,59,0.95)' }}>
+                  {header.map((h, ci) => (
+                    <th key={ci} style={{ padding: '0.45rem 0.6rem', textAlign: 'left', color: '#e2e8f0', borderBottom: '1px solid rgba(255,255,255,0.12)', fontWeight: 700 }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {body.map((row, ri) => (
+                  <tr key={ri} style={{ background: ri % 2 === 0 ? 'rgba(15,23,42,0.45)' : 'rgba(30,41,59,0.35)' }}>
+                    {row.map((cell, ci) => (
+                      <td key={ci} style={{ padding: '0.42rem 0.6rem', color: '#cbd5e1', borderBottom: '1px solid rgba(255,255,255,0.06)', verticalAlign: 'top', wordBreak: 'break-word' }}>
+                        {renderInlineBoldCode(cell)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      }
+      continue;
+    }
+    if (/^#{1,4}\s+/.test(line)) {
+      const level = (line.match(/^#+/) || ['##'])[0].length;
+      const text = line.replace(/^#+\s+/, '');
+      blocks.push(
+        <div key={`h-${i}`} style={{ fontSize: level <= 2 ? '0.98rem' : '0.88rem', fontWeight: 800, color: level <= 2 ? '#f8fafc' : '#cbd5e1', marginTop: '0.9rem', marginBottom: '0.4rem' }}>
+          {text}
+        </div>
+      );
+      i++;
+      continue;
+    }
+    if (line.startsWith('>')) {
+      blocks.push(
+        <div key={`bq-${i}`} style={{ borderLeft: '3px solid #38bdf8', padding: '0.45rem 0.75rem', margin: '0.5rem 0', background: 'rgba(56,189,248,0.08)', borderRadius: '0 0.35rem 0.35rem 0', fontSize: '0.8rem', color: '#cbd5e1' }}>
+          {renderInlineBoldCode(line.replace(/^>\s*/, ''))}
+        </div>
+      );
+      i++;
+      continue;
+    }
+    if (/^[-*]\s+/.test(line) || /^\d+\.\s+/.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && (/^[-*]\s+/.test(lines[i].trim()) || /^\d+\.\s+/.test(lines[i].trim()))) {
+        items.push(lines[i].trim().replace(/^([-*]|\d+\.)\s+/, ''));
+        i++;
+      }
+      blocks.push(
+        <ul key={`ul-${i}`} style={{ margin: '0.4rem 0 0.65rem', paddingLeft: '1.25rem', color: '#e2e8f0', fontSize: '0.82rem', lineHeight: 1.6 }}>
+          {items.map((it, idx) => <li key={idx} style={{ marginBottom: '0.25rem' }}>{renderInlineBoldCode(it)}</li>)}
+        </ul>
+      );
+      continue;
+    }
+    blocks.push(
+      <p key={`p-${i}`} style={{ margin: '0 0 0.65rem', fontSize: '0.83rem', lineHeight: 1.65, color: '#e2e8f0' }}>
+        {renderInlineBoldCode(line)}
+      </p>
+    );
+    i++;
+  }
+
+  return <div>{blocks}</div>;
+};
+
 export const ReportGenerationView: React.FC<ReportGenerationViewProps> = ({ requestId }) => {
   const [prereq, setPrereq] = useState<ReportPrerequisites | null>(null);
   const [reports, setReports] = useState<ResearchReportSummary[]>([]);
@@ -282,10 +389,10 @@ export const ReportGenerationView: React.FC<ReportGenerationViewProps> = ({ requ
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             {activeReport && (
               <>
-                <button onClick={handleValidate} disabled={isLoading} style={{ background: 'rgba(99,102,241,0.22)', color: '#c7d2fe', border: '1px solid rgba(99,102,241,0.45)', borderRadius: '0.5rem', padding: '0.45rem 0.85rem', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <button title="Run Quality Audit" onClick={handleValidate} disabled={isLoading} style={{ background: 'rgba(99,102,241,0.22)', color: '#c7d2fe', border: '1px solid rgba(99,102,241,0.45)', borderRadius: '0.5rem', padding: '0.45rem 0.85rem', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                   <ShieldCheck size={14} /> Run Quality Audit
                 </button>
-                <button onClick={handleFinalize} disabled={isLoading} style={{ background: 'rgba(16,185,129,0.22)', color: '#6ee7b7', border: '1px solid rgba(16,185,129,0.45)', borderRadius: '0.5rem', padding: '0.45rem 0.85rem', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <button title="Finalize Report" onClick={handleFinalize} disabled={isLoading} style={{ background: 'rgba(16,185,129,0.22)', color: '#6ee7b7', border: '1px solid rgba(16,185,129,0.45)', borderRadius: '0.5rem', padding: '0.45rem 0.85rem', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                   <CheckCircle2 size={14} /> Finalize Report
                 </button>
               </>
@@ -293,23 +400,42 @@ export const ReportGenerationView: React.FC<ReportGenerationViewProps> = ({ requ
           </div>
         </div>
 
-        {/* Upstream Prerequisites Row */}
+        {/* Upstream Prerequisites & Readiness Row */}
         {prereq && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.6rem', marginTop: '1rem' }}>
-            {[
-              { label: 'Corpus Papers', val: `${prereq.papers_count} (${prereq.included_papers_count} incl.)` },
-              { label: 'Evidence Records', val: `${prereq.evidence_records_count}` },
-              { label: 'Graph Nodes', val: `${prereq.graph_nodes_count}` },
-              { label: 'Candidate Gaps', val: `${prereq.candidate_gaps_count}` },
-              { label: 'CE Profiles', val: `${prereq.counterevidence_profiles_count}` },
-              { label: 'Verified Claims', val: `${prereq.claim_assessments_count}` },
-              { label: 'Phase 7 Assessments', val: `${prereq.gap_assessments_count}` },
-            ].map((kpi) => (
-              <div key={kpi.label} style={{ background: 'rgba(15,23,42,0.6)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '0.5rem', padding: '0.5rem 0.65rem' }}>
-                <div style={{ fontSize: '0.65rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{kpi.label}</div>
-                <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#f8fafc' }}>{kpi.val}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginTop: '1rem' }}>
+            {prereq.readiness_status && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', fontSize: '0.74rem' }}>
+                <span style={{ background: 'rgba(56,189,248,0.16)', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.4)', borderRadius: '100px', padding: '0.2rem 0.65rem', fontWeight: 700 }}>
+                  Readiness: {prereq.readiness_status.replace(/_/g, ' ')}
+                </span>
+                {prereq.evidence_adequacy_status && (
+                  <span style={{ background: 'rgba(168,85,247,0.16)', color: '#d8b4fe', border: '1px solid rgba(168,85,247,0.4)', borderRadius: '100px', padding: '0.2rem 0.65rem', fontWeight: 700 }}>
+                    Evidence Adequacy: {prereq.evidence_adequacy_status.replace(/_/g, ' ')}
+                  </span>
+                )}
+                {prereq.single_study_mode && (
+                  <span style={{ background: 'rgba(245,158,11,0.16)', color: '#fcd34d', border: '1px solid rgba(245,158,11,0.4)', borderRadius: '100px', padding: '0.2rem 0.65rem', fontWeight: 700 }}>
+                    Single-Study Baseline Mode
+                  </span>
+                )}
               </div>
-            ))}
+            )}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '0.6rem' }}>
+              {[
+                { label: 'Initial Corpus', val: `${prereq.papers_count} (${prereq.included_papers_count} incl.)` },
+                { label: 'CE Audit Papers', val: `${prereq.counterevidence_only_papers_count ?? 0}` },
+                { label: 'Evidence Records', val: `${prereq.evidence_records_count}` },
+                { label: 'Graph Nodes', val: `${prereq.graph_nodes_count}` },
+                { label: 'Canonical Gaps', val: `${prereq.candidate_gaps_count}${prereq.duplicate_gaps_superseded ? ` (-${prereq.duplicate_gaps_superseded} dup)` : ''}` },
+                { label: 'Verified Claims', val: `${prereq.claim_assessments_count}` },
+                { label: 'Phase 7 Assessments', val: `${prereq.gap_assessments_count}` },
+              ].map((kpi) => (
+                <div key={kpi.label} style={{ background: 'rgba(15,23,42,0.6)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '0.5rem', padding: '0.5rem 0.65rem' }}>
+                  <div style={{ fontSize: '0.65rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{kpi.label}</div>
+                  <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#f8fafc' }}>{kpi.val}</div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -377,10 +503,10 @@ export const ReportGenerationView: React.FC<ReportGenerationViewProps> = ({ requ
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.85rem', flexWrap: 'wrap', gap: '0.6rem' }}>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button onClick={() => handleCreateAndGenerate(false)} disabled={isLoading} style={{ background: 'rgba(56,189,248,0.16)', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.4)', borderRadius: '0.45rem', padding: '0.45rem 0.85rem', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <button title="Draft and inspect the customizable report outline before generating full prose" onClick={() => handleCreateAndGenerate(false)} disabled={isLoading} style={{ background: 'rgba(56,189,248,0.16)', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.4)', borderRadius: '0.45rem', padding: '0.45rem 0.85rem', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
               <ListChecks size={14} /> 1. Draft Outline First
             </button>
-            <button onClick={() => handleCreateAndGenerate(true)} disabled={isLoading} style={{ background: 'linear-gradient(135deg, #6366f1, #38bdf8)', color: '#fff', border: 'none', borderRadius: '0.45rem', padding: '0.45rem 1rem', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <button title="Generate a complete 17-section literature review report with verified citations" onClick={() => handleCreateAndGenerate(true)} disabled={isLoading} style={{ background: 'linear-gradient(135deg, #6366f1, #38bdf8)', color: '#fff', border: 'none', borderRadius: '0.45rem', padding: '0.45rem 1rem', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
               <Play size={14} /> Generate Complete Report
             </button>
           </div>
@@ -389,7 +515,7 @@ export const ReportGenerationView: React.FC<ReportGenerationViewProps> = ({ requ
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.75rem' }}>
               <span style={{ color: '#94a3b8' }}>Versions:</span>
               {reports.map((r) => (
-                <button
+                <button title="Load this report version into the workspace"
                   key={r.id}
                   onClick={() => loadWorkspace(r.id)}
                   style={{
@@ -427,7 +553,7 @@ export const ReportGenerationView: React.FC<ReportGenerationViewProps> = ({ requ
                 const Icon = t.icon;
                 const active = activeTab === t.id;
                 return (
-                  <button
+                  <button title="Switch to this tab view"
                     key={t.id}
                     onClick={() => setActiveTab(t.id as any)}
                     style={{
@@ -460,7 +586,7 @@ export const ReportGenerationView: React.FC<ReportGenerationViewProps> = ({ requ
                 <div style={{ fontSize: '0.85rem', fontWeight: 700 }}>
                   Proposed Outline (v{activeReport.outline.version}) {activeReport.outline.is_approved ? '· APPROVED' : '· Pending Review'}
                 </div>
-                <button onClick={handleApproveAndGenerate} disabled={isLoading} style={{ background: '#10b981', color: '#022c22', border: 'none', borderRadius: '0.45rem', padding: '0.4rem 0.9rem', fontSize: '0.76rem', fontWeight: 800, cursor: 'pointer' }}>
+                <button title="Approve the report outline and generate all report sections" onClick={handleApproveAndGenerate} disabled={isLoading} style={{ background: '#10b981', color: '#022c22', border: 'none', borderRadius: '0.45rem', padding: '0.4rem 0.9rem', fontSize: '0.76rem', fontWeight: 800, cursor: 'pointer' }}>
                   Approve Outline & Generate All Sections
                 </button>
               </div>
@@ -494,7 +620,7 @@ export const ReportGenerationView: React.FC<ReportGenerationViewProps> = ({ requ
             <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', minHeight: 480 }}>
               <div style={{ borderRight: '1px solid rgba(255,255,255,0.08)', padding: '0.65rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                 {activeReport.sections.map((sec) => (
-                  <button
+                  <button title={`Open ${sec.title} for preview or editing`}
                     key={sec.id}
                     onClick={() => { setSelectedSectionKey(sec.section_key); setEditingSectionId(null); }}
                     style={{
@@ -521,10 +647,10 @@ export const ReportGenerationView: React.FC<ReportGenerationViewProps> = ({ requ
                         </span>
                       </div>
                       <div style={{ display: 'flex', gap: '0.45rem' }}>
-                        <button onClick={() => { setEditingSectionId(currentSection.id); setEditDraft(currentSection.content_markdown); }} style={{ background: 'rgba(245,158,11,0.18)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.4)', borderRadius: '0.4rem', padding: '0.35rem 0.65rem', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <button title="Edit Text" onClick={() => { setEditingSectionId(currentSection.id); setEditDraft(currentSection.content_markdown); }} style={{ background: 'rgba(245,158,11,0.18)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.4)', borderRadius: '0.4rem', padding: '0.35rem 0.65rem', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                           <Edit3 size={12} /> Edit Text
                         </button>
-                        <button onClick={() => handleRegenerateSection(currentSection.section_key)} disabled={isLoading} style={{ background: 'rgba(99,102,241,0.2)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.4)', borderRadius: '0.4rem', padding: '0.35rem 0.65rem', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <button title="Regenerate this report section from verified evidence and citations" onClick={() => handleRegenerateSection(currentSection.section_key)} disabled={isLoading} style={{ background: 'rgba(99,102,241,0.2)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.4)', borderRadius: '0.4rem', padding: '0.35rem 0.65rem', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                           <RefreshCw size={12} /> Regenerate
                         </button>
                       </div>
@@ -535,14 +661,12 @@ export const ReportGenerationView: React.FC<ReportGenerationViewProps> = ({ requ
                         <textarea value={editDraft} onChange={(e) => setEditDraft(e.target.value)} rows={14} style={{ width: '100%', background: '#1e293b', color: '#f8fafc', border: '1px solid rgba(56,189,248,0.4)', borderRadius: '0.5rem', padding: '0.75rem', fontFamily: 'JetBrains Mono, monospace', fontSize: '0.78rem' }} />
                         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                           <input value={editReason} onChange={(e) => setEditReason(e.target.value)} placeholder="Edit reason..." style={{ flex: 1, background: '#1e293b', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '0.4rem', padding: '0.4rem 0.6rem', fontSize: '0.76rem' }} />
-                          <button onClick={() => handleSaveEdit(currentSection)} style={{ background: '#10b981', color: '#022c22', border: 'none', borderRadius: '0.4rem', padding: '0.4rem 0.85rem', fontWeight: 800, fontSize: '0.75rem', cursor: 'pointer' }}>Save Revision</button>
-                          <button onClick={() => setEditingSectionId(null)} style={{ background: '#334155', color: '#e2e8f0', border: 'none', borderRadius: '0.4rem', padding: '0.4rem 0.75rem', fontSize: '0.75rem', cursor: 'pointer' }}>Cancel</button>
+                          <button title="Save manual edits as a new immutable section revision" onClick={() => handleSaveEdit(currentSection)} style={{ background: '#10b981', color: '#022c22', border: 'none', borderRadius: '0.4rem', padding: '0.4rem 0.85rem', fontWeight: 800, fontSize: '0.75rem', cursor: 'pointer' }}>Save Revision</button>
+                          <button title="Discard edits and exit section edit mode" onClick={() => setEditingSectionId(null)} style={{ background: '#334155', color: '#e2e8f0', border: 'none', borderRadius: '0.4rem', padding: '0.4rem 0.75rem', fontSize: '0.75rem', cursor: 'pointer' }}>Cancel</button>
                         </div>
                       </div>
                     ) : (
-                      <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'Inter, system-ui, sans-serif', fontSize: '0.84rem', lineHeight: 1.65, color: '#e2e8f0', margin: 0 }}>
-                        {currentSection.rendered_markdown || currentSection.content_markdown}
-                      </pre>
+                      <FormattedSectionMarkdown markdown={currentSection.rendered_markdown || currentSection.content_markdown} />
                     )}
                   </>
                 ) : (
@@ -634,9 +758,12 @@ export const ReportGenerationView: React.FC<ReportGenerationViewProps> = ({ requ
           {/* Tab 5: Multi-Format Exports */}
           {activeTab === 'exports' && (
             <div style={{ padding: '1rem' }}>
-              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+              <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.45rem' }}>
+                Publication Manuscript Exports
+              </div>
+              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
                 {(['pdf', 'docx', 'markdown', 'html'] as ExportFormat[]).map((fmt) => (
-                  <button
+                  <button title={`Export publication manuscript as ${fmt.toUpperCase()}`}
                     key={fmt}
                     onClick={() => handleExport(fmt)}
                     disabled={isLoading}
@@ -647,6 +774,26 @@ export const ReportGenerationView: React.FC<ReportGenerationViewProps> = ({ requ
                     }}
                   >
                     <Download size={14} /> Export {fmt}
+                  </button>
+                ))}
+              </div>
+
+              <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.45rem' }}>
+                Supplementary Evidence Audit & Reproducibility Exports
+              </div>
+              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                {(['audit_pdf', 'audit_markdown', 'audit_json'] as ExportFormat[]).map((fmt) => (
+                  <button title={`Export complete supplementary evidence & screening audit (${fmt.replace('audit_', '').toUpperCase()})`}
+                    key={fmt}
+                    onClick={() => handleExport(fmt)}
+                    disabled={isLoading}
+                    style={{
+                      background: 'rgba(168,85,247,0.16)', color: '#d8b4fe', border: '1px solid rgba(168,85,247,0.4)',
+                      borderRadius: '0.45rem', padding: '0.45rem 0.85rem', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer',
+                      display: 'flex', alignItems: 'center', gap: '0.4rem', textTransform: 'uppercase',
+                    }}
+                  >
+                    <Download size={13} /> {fmt.replace('audit_', 'Audit ')}
                   </button>
                 ))}
               </div>

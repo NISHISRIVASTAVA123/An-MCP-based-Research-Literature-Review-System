@@ -1,7 +1,7 @@
 """Pydantic v2 Schemas for Phase 9 Experimental Evaluation, Benchmarking & Statistical Analysis."""
 
 from datetime import datetime
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from pydantic import BaseModel, Field, ConfigDict
 
 
@@ -28,11 +28,59 @@ class BenchmarkAnnotationCreateRequest(BaseModel):
     notes: Optional[str] = None
 
 
+class LiveLLMConfigRequest(BaseModel):
+    """Optional configuration for Live LLM baselines (API key is transient and never stored)."""
+
+    provider: str = Field(..., min_length=2, max_length=40)
+    model: str = Field(..., min_length=1, max_length=150)
+    api_key: Optional[str] = Field(None, repr=False)
+    base_url: Optional[str] = Field(None, max_length=300)
+    temperature: float = Field(0.0, ge=0.0, le=1.0)
+    max_output_tokens: int = Field(1200, ge=64, le=4096)
+    max_requests_per_experiment: Optional[int] = Field(None, ge=1, le=500)
+    max_requests_per_minute: Optional[int] = Field(None, ge=1, le=120)
+    max_requests_per_day: Optional[int] = Field(None, ge=1, le=2000)
+    allow_paid_usage: bool = False
+    confirm_free_tier_or_authorized: bool = False
+    confirm_data_sharing: bool = False
+    use_cache: bool = False
+    execution_mode: Literal["fresh", "replay"] = "fresh"
+    execution_profile: Literal["connectivity_test", "economical_pilot", "research_evaluation", "custom"] = "economical_pilot"
+
+
+class LiveLLMTestConnectionRequest(BaseModel):
+    provider: str = Field(..., min_length=2, max_length=40)
+    model: str = Field(..., min_length=1, max_length=150)
+    api_key: Optional[str] = Field(None, repr=False)
+    base_url: Optional[str] = Field(None, max_length=300)
+    allow_paid_usage: bool = False
+
+
+class ExperimentEstimateRequest(BaseModel):
+    dataset_id: Optional[str] = None
+    dataset_ids: Optional[List[str]] = None
+    selected_configurations: List[str] = Field(default_factory=lambda: ["full_framework", "live_llm_single_pass", "live_llm_structured"])
+    repetitions: int = Field(1, ge=1, le=20)
+    execution_profile: Literal["connectivity_test", "economical_pilot", "research_evaluation", "custom"] = "economical_pilot"
+    max_output_tokens: int = Field(1200, ge=64, le=4096)
+    max_requests_per_experiment: Optional[int] = Field(None, ge=1, le=500)
+
+
+class ExperimentRunActionRequest(BaseModel):
+    api_key: Optional[str] = Field(None, repr=False)
+
+
 class ExperimentCreateRequest(BaseModel):
     name: str = Field(..., min_length=3, max_length=250)
     experiment_type: str = Field("comparative_benchmark")
     research_question: str = Field("RQ1-RQ8")
     dataset_id: Optional[str] = None
+    dataset_ids: Optional[List[str]] = None
+    evaluation_mode: str = Field("fixed_corpus")
+    execution_profile: str = Field("custom")
+    selected_configurations: Optional[List[str]] = None
+    include_live_llm: bool = False
+    llm_config: Optional[LiveLLMConfigRequest] = None
     system_configuration: Dict[str, Any] = Field(default_factory=dict)
     baseline_configurations: List[str] = Field(
         default_factory=lambda: ["baseline_d_summary", "baseline_c_sequential", "baseline_b_single_pass"]

@@ -628,10 +628,10 @@ class GapAssessmentEngine:
             )
 
         # Gate 6: Promising but Requires Further Investigation
-        if len(sig["retrieval_failures"]) > 0 or cov.coverage_confidence < 0.65:
-            gate_msg = "blocked_by_retrieval_failures_or_low_confidence"
-        elif cov_status == "low_coverage":
+        if cov_status in ("low_coverage", "insufficient_coverage") and len(sig["retrieval_failures"]) == 0:
             gate_msg = "capped_by_low_or_moderate_coverage"
+        elif len(sig["retrieval_failures"]) > 0 or cov.coverage_confidence < 0.65:
+            gate_msg = "blocked_by_retrieval_failures_or_low_confidence"
         else:
             gate_msg = None
         trace.append(

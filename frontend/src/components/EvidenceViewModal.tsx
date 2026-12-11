@@ -69,7 +69,7 @@ export const EvidenceViewModal: React.FC<EvidenceViewModalProps> = ({
               {paperTitle}
             </h2>
           </div>
-          <button onClick={onClose} className="btn btn-ghost" style={{ borderRadius: '0.4rem', padding: '0.4rem', color: '#cbd5e1' }}>
+          <button title="Close this dialog" onClick={onClose} className="btn btn-ghost" style={{ borderRadius: '0.4rem', padding: '0.4rem', color: '#cbd5e1' }}>
             <X size={18} />
           </button>
         </div>
@@ -84,7 +84,7 @@ export const EvidenceViewModal: React.FC<EvidenceViewModalProps> = ({
             { id: 'limitations', label: `Limitations (${evidence.limitations.length})` },
             { id: 'passages', label: `Verifiable Passages (${evidence.passages.length})` },
           ].map((tab) => (
-            <button
+            <button title="Switch to this tab view"
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
               style={{
@@ -337,7 +337,7 @@ export const EvidenceViewModal: React.FC<EvidenceViewModalProps> = ({
                     )}
 
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.5rem', paddingTop: '0.4rem', borderTop: '1px solid #f1f5f9' }}>
-                      <button
+                      <button title="Mark this extracted passage as verified or flagged"
                         onClick={() => handleVerifyPassage(p.id, 'user_verified')}
                         disabled={isUpdatingPassage === p.id}
                         className="btn btn-secondary btn-sm"
@@ -345,7 +345,7 @@ export const EvidenceViewModal: React.FC<EvidenceViewModalProps> = ({
                       >
                         <CheckCircle2 size={12} /> Verify Passage
                       </button>
-                      <button
+                      <button title="Mark this extracted passage as verified or flagged"
                         onClick={() => handleVerifyPassage(p.id, 'flagged_incorrect')}
                         disabled={isUpdatingPassage === p.id}
                         className="btn btn-secondary btn-sm"
@@ -363,7 +363,7 @@ export const EvidenceViewModal: React.FC<EvidenceViewModalProps> = ({
 
         {/* Footer */}
         <div style={{ padding: '0.85rem 1.75rem', borderTop: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'flex-end' }}>
-          <button onClick={onClose} className="btn btn-primary btn-sm">
+          <button title="Close the evidence inspector modal" onClick={onClose} className="btn btn-primary btn-sm">
             Close Inspector
           </button>
         </div>

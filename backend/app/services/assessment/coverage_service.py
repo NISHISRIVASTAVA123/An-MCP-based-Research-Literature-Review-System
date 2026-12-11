@@ -113,11 +113,17 @@ class LiteratureCoverageService:
         # Separate Coverage Confidence computation based on telemetry completeness & failures
         conf_score = len(assessable) / len(dimensions)
         if ctx["provider_failures"] > 0:
-            conf_score = max(0.15, conf_score - 0.12 * min(ctx["provider_failures"], 3))
+            conf_score = max(0.10, conf_score - 0.12 * min(ctx["provider_failures"], 4))
+        ce_q_total = len(ctx.get("ce_queries", []))
         if ctx["ce_query_failures"] > 0:
-            conf_score = max(0.15, conf_score - 0.08 * min(ctx["ce_query_failures"], 3))
+            ce_fail_ratio = (ctx["ce_query_failures"] / ce_q_total) if ce_q_total > 0 else 0.25
+            conf_score = max(0.10, conf_score - max(0.08 * min(ctx["ce_query_failures"], 3), 0.30 * ce_fail_ratio))
         if ctx["failed_fulltext_count"] > 0:
-            conf_score = max(0.15, conf_score - 0.05 * min(ctx["failed_fulltext_count"], 3))
+            conf_score = max(0.10, conf_score - 0.05 * min(ctx["failed_fulltext_count"], 4))
+        # Penalize single-study or tiny included corpora honestly
+        inc_cnt = ctx.get("included_papers_count", len(ctx["eligible_papers"]))
+        if inc_cnt <= 1:
+            conf_score = min(conf_score, 0.42)
         conf_score = round(min(1.0, max(0.0, conf_score)), 2)
         conf_label = "high" if conf_score >= 0.75 else "moderate" if conf_score >= 0.45 else "low"
 
@@ -214,22 +220,28 @@ class LiteratureCoverageService:
                 .order_by(SearchExecution.executed_at.desc())
             ).all()
         )
-        papers = list(
+        all_papers = list(
             self.db.scalars(select(Paper).where(Paper.request_id == req.id)).all()
         )
+        # Keep initial corpus separate from counterevidence-only discoveries
+        papers = [p for p in all_papers if getattr(p, "paper_origin", "initial_search") != "counterevidence"]
+        if not papers:
+            papers = all_papers
         paper_ids = [p.id for p in papers]
         paper_sources = list(
             self.db.scalars(select(PaperSource).where(PaperSource.paper_id.in_(paper_ids))).all()
         ) if paper_ids else []
 
-        # Excluded IDs from latest screening run
+        # Excluded & included IDs from latest screening run
         latest_sr = self.db.scalars(
             select(ScreeningRun).where(ScreeningRun.request_id == req.id).order_by(ScreeningRun.executed_at.desc()).limit(1)
         ).first()
         excluded_ids: Set[str] = set()
+        included_ids: Set[str] = set()
         if latest_sr:
             decs = list(self.db.scalars(select(ScreeningDecision).where(ScreeningDecision.run_id == latest_sr.id)).all())
             excluded_ids = {d.paper_id for d in decs if d.decision == "excluded"}
+            included_ids = {d.paper_id for d in decs if d.decision == "included"}
         eligible_papers = [p for p in papers if p.id not in excluded_ids]
 
         ft_docs = list(
@@ -245,21 +257,24 @@ class LiteratureCoverageService:
             self.db.scalars(select(GraphNode).where(GraphNode.request_id == req.id, GraphNode.is_active == True)).all()
         )
 
-        # Phase 5 Counterevidence
+        # Phase 5 Counterevidence (strictly scoped to this request_id)
         ce_runs: List[CounterevidenceSearchRun] = []
         ce_queries: List[CounterevidenceSearchQuery] = []
         ce_pubs: List[CounterevidencePublication] = []
         if include_ce:
             r_stmt = select(CounterevidenceSearchRun).where(CounterevidenceSearchRun.research_request_id == req.id)
-            q_stmt = select(CounterevidenceSearchQuery)
-            p_stmt = select(CounterevidencePublication)
             if gap:
                 r_stmt = r_stmt.where(CounterevidenceSearchRun.candidate_gap_id == gap.id)
-                q_stmt = q_stmt.where(CounterevidenceSearchQuery.candidate_gap_id == gap.id)
-                p_stmt = p_stmt.where(CounterevidencePublication.candidate_gap_id == gap.id)
             ce_runs = list(self.db.scalars(r_stmt).all())
-            ce_queries = list(self.db.scalars(q_stmt).all())
-            ce_pubs = list(self.db.scalars(p_stmt).all())
+            run_ids = [r.id for r in ce_runs]
+            if run_ids:
+                q_stmt = select(CounterevidenceSearchQuery).where(CounterevidenceSearchQuery.search_run_id.in_(run_ids))
+                p_stmt = select(CounterevidencePublication).where(CounterevidencePublication.search_run_id.in_(run_ids))
+                if gap:
+                    q_stmt = q_stmt.where(CounterevidenceSearchQuery.candidate_gap_id == gap.id)
+                    p_stmt = p_stmt.where(CounterevidencePublication.candidate_gap_id == gap.id)
+                ce_queries = list(self.db.scalars(q_stmt).all())
+                ce_pubs = list(self.db.scalars(p_stmt).all())
 
         # Phase 6 Claim Verification
         claims: List[ResearchClaim] = []
@@ -567,6 +582,7 @@ class LiteratureCoverageService:
         if not has_peer_reviewed:
             lims.append("Corpus consists solely of preprints/non-peer-reviewed types; lower evidentiary authority.")
 
+        types_summary = ", ".join(f"{k} ({v})" for k, v in sorted(types_seen.items()))
         return {
             "dimension_name": "publication_type_coverage",
             "observed_data": {"observed_types": types_seen, "has_peer_reviewed": has_peer_reviewed},
@@ -577,7 +593,7 @@ class LiteratureCoverageService:
             "data_source": "Paper.publication_type, Paper.venue",
             "missing_information": [] if has_peer_reviewed else ["Peer-reviewed journal/conference articles missing."],
             "calculation_method": "Peer-reviewed presence (45) + distinct publication types bonus (up to 55)",
-            "explanation": f"Observed {distinct} publication type(s): {types_seen}.",
+            "explanation": f"Observed {distinct} publication type(s): {types_summary}.",
             "limitations": lims,
         }
 

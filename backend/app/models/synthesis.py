@@ -43,6 +43,7 @@ class SynthesisRun(Base):
     prompt_version: Mapped[Optional[str]] = mapped_column(String(50), default="v1.0-academic", nullable=True)
     model_provider: Mapped[Optional[str]] = mapped_column(String(50), default="rule_deterministic", nullable=True)
     model_name: Mapped[Optional[str]] = mapped_column(String(100), default="deterministic-engine", nullable=True)
+    is_current: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     summary_narrative: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
 
@@ -184,6 +185,9 @@ class CandidateResearchGap(Base):
     human_review_status: Mapped[str] = mapped_column(
         String(50), default="pending_review", nullable=False
     )  # pending_review, accepted_for_further_investigation, rejected, requires_more_evidence, edited_by_reviewer
+    canonical_gap_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    merged_aliases: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    is_current: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now)

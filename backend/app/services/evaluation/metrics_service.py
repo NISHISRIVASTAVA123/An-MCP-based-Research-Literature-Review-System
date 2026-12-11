@@ -49,6 +49,26 @@ METRIC_REGISTRY: Dict[str, Dict[str, str]] = {
         "range": "0.0 - 1.0 (lower is better)",
         "interpretation": "Central hypothesis metric: rate at which already-addressed or inconclusive items are falsely promoted as valid gaps.",
     },
+    "genuine_gap_recall": {
+        "formula": "TP_strong_or_promising / total_reference_opportunities",
+        "range": "0.0 - 1.0",
+        "interpretation": "Recall over genuine research opportunities ensuring low FGR is not achieved by rejecting everything.",
+    },
+    "genuine_gap_precision": {
+        "formula": "TP_strong_or_promising / total_predicted_opportunities",
+        "range": "0.0 - 1.0",
+        "interpretation": "Precision among predicted research opportunities.",
+    },
+    "citation_validity": {
+        "formula": "valid_cited_paper_ids / total_cited_paper_ids",
+        "range": "0.0 - 1.0",
+        "interpretation": "Fraction of cited paper IDs that actually exist in the permitted benchmark corpus.",
+    },
+    "passage_validity": {
+        "formula": "valid_attributed_quotations / total_supplied_quotations",
+        "range": "0.0 - 1.0",
+        "interpretation": "Fraction of supplied quotes matching normalized text inside their attributed paper.",
+    },
     "evidence_grounding_rate": {
         "formula": "verified_substantive_claims / total_substantive_claims",
         "range": "0.0 - 1.0",
@@ -149,6 +169,24 @@ class MetricsService:
             "false_gap_rate": round(fps / len(non_gaps), 4),
             "false_positives": fps,
             "non_gap_cases": len(non_gaps),
+        }
+
+    def genuine_gap_recall_and_precision(
+        self, expected_is_gap: List[bool], predicted_classes: List[str]
+    ) -> Dict[str, Any]:
+        """Measures recall and precision over genuine reference research opportunities."""
+        positive_labels = {"strong_research_opportunity", "promising_requires_further_investigation"}
+        true_pos_idx = [i for i, flag in enumerate(expected_is_gap) if flag]
+        pred_pos_idx = [i for i, cls in enumerate(predicted_classes) if cls in positive_labels]
+        tp = sum(1 for i in true_pos_idx if predicted_classes[i] in positive_labels)
+        recall = round(tp / len(true_pos_idx), 4) if true_pos_idx else None
+        precision = round(tp / len(pred_pos_idx), 4) if pred_pos_idx else None
+        return {
+            "genuine_gap_recall": recall,
+            "genuine_gap_precision": precision,
+            "true_positives": tp,
+            "total_reference_opportunities": len(true_pos_idx),
+            "total_predicted_opportunities": len(pred_pos_idx),
         }
 
     def calibration_metrics(self, confidences: List[float], correctness: List[int], n_bins: int = 5) -> Dict[str, Any]:

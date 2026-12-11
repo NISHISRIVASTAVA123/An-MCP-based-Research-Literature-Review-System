@@ -5,11 +5,14 @@ Claim Decomposition -> Query Generation -> Multi-Provider Retrieval ->
 Relevance Classification -> Verifiable Passage Extraction -> Profile Synthesis.
 """
 
+import asyncio
+import inspect
 from typing import List, Dict, Any, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from backend.app.models.synthesis import CandidateResearchGap
+from backend.app.models.research_request import ResearchRequest
 from backend.app.models.counterevidence import CounterevidenceSearchRun
 from backend.app.models.document import FulltextDocument
 from backend.app.services.persistence.counterevidence_repository import CounterevidenceRepository
@@ -104,17 +107,35 @@ class CounterevidenceOrchestrator:
                 )
                 saved_queries.append(q)
 
-            # 3. Multi-Provider Retrieval
+            # 3. Multi-Provider Retrieval (bounded pacing to prevent 429 cascades)
             self.repo.update_run_status(run_id, "searching_databases", queries_count=len(saved_queries))
+            req_obj = self.db.get(ResearchRequest, research_request_id)
+            start_y = req_obj.start_year if req_obj else None
+            end_y = req_obj.end_year if req_obj else None
+            req_topic = req_obj.topic if req_obj else ""
+            req_domain = req_obj.domain if req_obj else ""
+
             all_papers = []
             new_pubs_count = 0
 
-            for q_model in saved_queries:
-                papers_and_status = await self.retrieval.execute_query(
-                    query_model=q_model,
-                    research_request_id=research_request_id,
-                    limit=max_results_per_query,
-                )
+            for q_idx, q_model in enumerate(saved_queries):
+                if q_idx > 0:
+                    await asyncio.sleep(0.15)
+                exec_sig = inspect.signature(self.retrieval.execute_query)
+                if "start_year" in exec_sig.parameters:
+                    papers_and_status = await self.retrieval.execute_query(
+                        query_model=q_model,
+                        research_request_id=research_request_id,
+                        limit=max_results_per_query,
+                        start_year=start_y,
+                        end_year=end_y,
+                    )
+                else:
+                    papers_and_status = await self.retrieval.execute_query(
+                        query_model=q_model,
+                        research_request_id=research_request_id,
+                        limit=max_results_per_query,
+                    )
                 for paper, is_new in papers_and_status:
                     all_papers.append(paper)
                     if is_new:
@@ -143,6 +164,8 @@ class CounterevidenceOrchestrator:
                     paper=paper,
                     gap=gap,
                     fulltext_doc=ft_doc,
+                    request_topic=req_topic,
+                    request_domain=req_domain,
                 )
 
                 # Save assessment record

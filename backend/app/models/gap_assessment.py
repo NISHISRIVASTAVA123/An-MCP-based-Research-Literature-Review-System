@@ -341,6 +341,10 @@ class ResearchDirectionRecommendation(Base):
     further_literature_to_investigate: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     limitations: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
 
+    is_eligible: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    eligibility_status: Mapped[str] = mapped_column(String(60), default="eligible", nullable=False)
+    is_current: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
     generated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
     # Relationships

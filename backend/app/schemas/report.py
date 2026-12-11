@@ -70,16 +70,25 @@ class ReportExportRequest(BaseModel):
 class ReportPrerequisitesResponse(BaseModel):
     research_request_id: str
     ready_for_complete_report: bool
+    ready_for_strict_finalization: bool = False
+    readiness_status: str = "ready_with_limitations"
+    evidence_adequacy_status: str = "adequate"
+    single_study_mode: bool = False
     has_research_request: bool
     papers_count: int
+    total_db_paper_rows: int = 0
+    counterevidence_only_papers_count: int = 0
     included_papers_count: int
     excluded_papers_count: int
+    needs_review_papers_count: int = 0
+    unscreened_initial_papers_count: int = 0
     fulltext_documents_count: int
     evidence_records_count: int
     evidence_passages_count: int
     graph_nodes_count: int
     synthesis_runs_count: int
     candidate_gaps_count: int
+    duplicate_gaps_superseded: int = 0
     counterevidence_profiles_count: int
     claims_count: int
     claim_assessments_count: int
@@ -88,6 +97,9 @@ class ReportPrerequisitesResponse(BaseModel):
     stale_gap_assessments_count: int
     missing_phases: List[str] = Field(default_factory=list)
     warnings: List[str] = Field(default_factory=list)
+    actionable_recovery_steps: List[str] = Field(default_factory=list)
+    checks: Dict[str, Any] = Field(default_factory=dict)
+    snapshot_hash: Optional[str] = None
 
 
 class ReportOutlineResponse(BaseModel):
@@ -244,6 +256,9 @@ class ResearchReportSummaryResponse(BaseModel):
     is_current: bool
     is_stale: bool
     stale_reason: Optional[str] = None
+    readiness_status: str = "ready_with_limitations"
+    evidence_adequacy_status: str = "adequate"
+    snapshot_id: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     finalized_at: Optional[datetime] = None

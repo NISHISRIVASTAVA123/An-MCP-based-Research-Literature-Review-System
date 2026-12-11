@@ -104,3 +104,42 @@ export interface HumanEvaluationSummary {
   };
   records: HumanEvaluationItem[];
 }
+
+export interface LiveLLMProviderInfo {
+  id: string;
+  label: string;
+  requires_api_key: boolean;
+  is_local: boolean;
+  note: string;
+}
+
+export interface LiveLLMStatus {
+  llm_enabled: boolean;
+  default_credentials_configured: boolean;
+  configured_provider: string;
+  configured_model: string;
+  local_inference_configured: boolean;
+  allow_paid_usage: boolean;
+  supported_providers: LiveLLMProviderInfo[];
+  quota_limits: Record<string, number>;
+  quota_usage: Record<string, any>;
+  billing_notice: string;
+}
+
+export interface LiveLLMBudgetEstimate {
+  num_gaps: number;
+  num_live_baselines: number;
+  repetitions: number;
+  nominal_requests: number;
+  worst_case_requests_with_retries: number;
+  estimated_input_tokens_per_request: number;
+  estimated_total_input_tokens: number;
+  configured_max_output_tokens_per_request: number;
+  estimated_max_total_tokens: number;
+  configured_max_requests_per_experiment: number;
+  remaining_daily_application_budget: number;
+  configured_max_total_tokens_per_experiment: number;
+  within_application_budget: boolean;
+  budget_warnings: string[];
+  billing_warning: string;
+}

@@ -103,6 +103,12 @@ from backend.app.services.mcp.tools import (
     tool_benchmark_mcp_orchestration,
     tool_get_experiment_status,
     tool_get_experiment_results,
+    tool_get_live_llm_status,
+    tool_estimate_live_llm_experiment,
+    tool_validate_live_llm_configuration,
+    tool_run_live_llm_benchmark,
+    tool_get_live_llm_experiment_results,
+    tool_resume_live_llm_experiment,
 )
 
 # Initialize MCP server
@@ -830,7 +836,7 @@ def export_research_report(
     export_format: str = "markdown",
     citation_style: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Renders & stores an exported report in pdf, docx, markdown, or html format (Phase 8)."""
+    """Renders & stores an exported report in pdf, docx, markdown, html, audit_pdf, audit_markdown, or audit_json format (Phase 8)."""
     return tool_export_research_report(report_id, export_format, citation_style)
 
 
@@ -838,6 +844,12 @@ def export_research_report(
 def get_report_export_status(export_id: str) -> Dict[str, Any]:
     """Retrieves export job status, SHA-256 checksum, size, and safe download path (Phase 8)."""
     return tool_get_report_export_status(export_id)
+
+
+@mcp_server.tool()
+def get_canonical_report_snapshot(request_id: str) -> Dict[str, Any]:
+    """Returns canonical Phase 1-7 population counts, readiness status, and evidence adequacy snapshot (Phase 8)."""
+    return tool_get_canonical_report_snapshot(request_id)
 
 
 @mcp_server.tool()
@@ -956,6 +968,65 @@ def get_experiment_status(experiment_id: str) -> Dict[str, Any]:
 def get_experiment_results(experiment_id: str) -> Dict[str, Any]:
     """Returns complete Phase 9 evaluation metrics, statistical comparisons & calibration bins."""
     return tool_get_experiment_results(experiment_id)
+
+
+@mcp_server.tool()
+def get_live_llm_status() -> Dict[str, Any]:
+    """Returns non-secret Live LLM configuration status and application request budgets (Phase 9)."""
+    return tool_get_live_llm_status()
+
+
+@mcp_server.tool()
+def estimate_live_llm_experiment(
+    dataset_id: Optional[str] = None,
+    selected_configurations: Optional[List[str]] = None,
+    repetitions: int = 1,
+    execution_profile: str = "economical_pilot",
+) -> Dict[str, Any]:
+    """Estimates Live LLM request and token consumption before authorizing execution (Phase 9)."""
+    return tool_estimate_live_llm_experiment(dataset_id, selected_configurations, repetitions, execution_profile)
+
+
+@mcp_server.tool()
+def validate_live_llm_configuration(
+    provider: str,
+    model: str,
+    allow_paid_usage: bool = False,
+    base_url: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Validates Live LLM endpoint safety and free-usage billing policy without external calls (Phase 9)."""
+    return tool_validate_live_llm_configuration(provider, model, allow_paid_usage, base_url)
+
+
+@mcp_server.tool()
+def run_live_llm_benchmark(
+    name: str,
+    provider: str,
+    model: str,
+    dataset_id: Optional[str] = None,
+    selected_configurations: Optional[List[str]] = None,
+    execution_profile: str = "economical_pilot",
+    repetitions: int = 1,
+    confirm_free_tier_or_authorized: bool = False,
+    confirm_data_sharing: bool = False,
+) -> Dict[str, Any]:
+    """Executes an explicitly authorized Live LLM benchmark experiment subject to request budgets (Phase 9)."""
+    return tool_run_live_llm_benchmark(
+        name, provider, model, dataset_id, selected_configurations, execution_profile,
+        repetitions, confirm_free_tier_or_authorized, confirm_data_sharing,
+    )
+
+
+@mcp_server.tool()
+def get_live_llm_experiment_results(experiment_id: str) -> Dict[str, Any]:
+    """Returns Live LLM summary metrics and case-by-case comparison details (Phase 9)."""
+    return tool_get_live_llm_experiment_results(experiment_id)
+
+
+@mcp_server.tool()
+def resume_live_llm_experiment(experiment_id: str) -> Dict[str, Any]:
+    """Resumes an interrupted or quota-paused Live LLM experiment preserving completed cases (Phase 9)."""
+    return tool_resume_live_llm_experiment(experiment_id)
 
 
 if __name__ == "__main__":

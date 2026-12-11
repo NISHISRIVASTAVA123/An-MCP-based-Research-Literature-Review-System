@@ -393,7 +393,7 @@ def review_evidence_relationship(
 
 @router.get(
     "/gaps/{gap_id}/claim-verification/report",
-    response_model=ClaimVerificationReportResponse,
+    response_model=Optional[ClaimVerificationReportResponse],
     summary="Retrieve the structured claim verification report for a candidate research gap",
 )
 def get_gap_verification_report(
@@ -403,7 +403,7 @@ def get_gap_verification_report(
     repo = ClaimVerificationRepository(db)
     report = repo.get_latest_report_by_gap(gap_id)
     if not report:
-        raise HTTPException(status_code=404, detail=f"No claim verification report found for gap '{gap_id}'.")
+        return None
 
     gap = db.get(CandidateResearchGap, gap_id)
     claims = repo.get_claims_by_gap(gap_id)

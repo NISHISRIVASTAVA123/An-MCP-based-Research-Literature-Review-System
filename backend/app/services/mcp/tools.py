@@ -1884,7 +1884,7 @@ def tool_export_research_report(
     citation_style: Optional[str] = None,
     db: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    """Renders & stores an exported report in pdf, docx, markdown, or html format (Phase 8)."""
+    """Renders & stores an exported report in pdf, docx, markdown, html, audit_pdf, audit_markdown, or audit_json format (Phase 8)."""
     from backend.app.services.persistence.database import SessionLocal
     from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
 
@@ -1930,6 +1930,33 @@ def tool_get_report_export_status(export_id: str, db: Optional[Any] = None) -> D
             "download_url": f"/api/report-exports/{exp.id}/download" if exp.status == "completed" else None,
             "error_message": exp.error_message,
         }
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_get_canonical_report_snapshot(request_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Builds and returns the canonical immutable population, readiness, and evidence-adequacy snapshot for a project (Phase 8)."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.reporting.snapshot_and_readiness_service import CanonicalSnapshotAndReadinessService
+
+    session = db or SessionLocal()
+    try:
+        svc = CanonicalSnapshotAndReadinessService(session)
+        snap = svc.build_snapshot_and_readiness(request_id)
+        pop = snap.get("population_counts", {})
+        return {
+            "research_request_id": request_id,
+            "readiness_status": snap.get("readiness", {}).get("readiness_status"),
+            "evidence_adequacy_status": snap.get("readiness", {}).get("evidence_adequacy_status"),
+            "snapshot_hash": snap.get("snapshot_hash"),
+            "population_counts": pop,
+            "provider_summary": snap.get("provider_summary", {}),
+            "gap_classification_distribution": pop.get("gap_classification_distribution", {}),
+            "readiness": snap.get("readiness", {}),
+        }
+    except Exception as e:
+        return {"error": str(e)}
     finally:
         if db is None:
             session.close()
@@ -2212,6 +2239,165 @@ def tool_get_experiment_results(experiment_id: str, db: Optional[Any] = None) ->
             "statistical_summary": rep.statistical_summary if rep else {},
             "markdown_content": rep.markdown_content if rep else "",
         }
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_get_live_llm_status() -> Dict[str, Any]:
+    """Returns non-secret Live LLM evaluation availability, supported providers & application quota usage."""
+    from backend.app.core.config import settings
+    from backend.app.services.evaluation.live_llm.provider_registry import list_supported_providers
+    from backend.app.services.evaluation.live_llm.quota_manager import RequestQuotaManager
+
+    quota = RequestQuotaManager()
+    return {
+        "llm_enabled": settings.LLM_ENABLED,
+        "default_credentials_configured": bool(settings.LLM_API_KEY and settings.LLM_API_KEY.strip()),
+        "configured_provider": settings.LLM_PROVIDER or "",
+        "configured_model": settings.LLM_MODEL or "",
+        "allow_paid_usage": settings.LLM_ALLOW_PAID_USAGE,
+        "supported_providers": list_supported_providers(),
+        "quota_usage": quota.get_status(),
+    }
+
+
+def tool_estimate_live_llm_experiment(
+    dataset_id: Optional[str] = None,
+    selected_configurations: Optional[List[str]] = None,
+    repetitions: int = 1,
+    execution_profile: str = "economical_pilot",
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Estimates Live LLM request counts and token consumption before any external call."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.evaluation.experiment_runner import ExperimentRunner
+
+    session = db or SessionLocal()
+    try:
+        return ExperimentRunner(session).estimate_experiment(
+            dataset_id=dataset_id,
+            selected_configurations=selected_configurations or ["full_framework", "live_llm_single_pass", "live_llm_structured"],
+            repetitions=repetitions,
+            execution_profile=execution_profile,
+        )
+    except ValueError as e:
+        return {"error": str(e)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_validate_live_llm_configuration(
+    provider: str,
+    model: str,
+    allow_paid_usage: bool = False,
+    base_url: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Validates provider endpoint safety, model pricing policy & non-secret configuration without external calls."""
+    from backend.app.services.evaluation.live_llm.provider_registry import validate_safe_endpoint
+    from backend.app.services.evaluation.live_llm.quota_manager import RequestQuotaManager
+    from backend.app.services.evaluation.live_llm.exceptions import LiveLLMError
+
+    try:
+        endpoint = validate_safe_endpoint(provider, base_url)
+        pricing_status = RequestQuotaManager().check_model_pricing_policy(
+            provider, model, allow_paid_usage=allow_paid_usage
+        )
+        return {
+            "valid": True,
+            "provider": provider,
+            "model": model,
+            "approved_endpoint": endpoint,
+            "pricing_status": pricing_status,
+        }
+    except LiveLLMError as exc:
+        return {"valid": False, "error": exc.to_dict()}
+
+
+def tool_run_live_llm_benchmark(
+    name: str,
+    provider: str,
+    model: str,
+    dataset_id: Optional[str] = None,
+    selected_configurations: Optional[List[str]] = None,
+    execution_profile: str = "economical_pilot",
+    repetitions: int = 1,
+    confirm_free_tier_or_authorized: bool = False,
+    confirm_data_sharing: bool = False,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Executes an explicitly authorized Live LLM benchmark experiment subject to request budgets."""
+    if not (confirm_free_tier_or_authorized and confirm_data_sharing):
+        return {
+            "error": "Explicit authorization required: set confirm_free_tier_or_authorized=True and confirm_data_sharing=True."
+        }
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.evaluation.experiment_runner import ExperimentRunner
+
+    session = db or SessionLocal()
+    try:
+        runner = ExperimentRunner(session)
+        exp = runner.create_experiment(
+            name=name,
+            dataset_id=dataset_id,
+            include_live_llm=True,
+            execution_profile=execution_profile,
+            selected_configurations=selected_configurations or ["full_framework", "live_llm_single_pass", "live_llm_structured"],
+            repetitions=repetitions,
+            llm_config={
+                "provider": provider,
+                "model": model,
+                "confirm_free_tier_or_authorized": confirm_free_tier_or_authorized,
+                "confirm_data_sharing": confirm_data_sharing,
+                "execution_profile": execution_profile,
+            },
+        )
+        done = runner.run_experiment(exp.id)
+        return {"experiment_id": done.id, "status": done.status, "runs_count": len(done.runs or [])}
+    except Exception as exc:
+        return {"error": str(exc)}
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_get_live_llm_experiment_results(experiment_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Returns summary metrics and case-by-case Live LLM comparison details without exposing secrets."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.persistence.evaluation_repository import EvaluationRepository
+
+    session = db or SessionLocal()
+    try:
+        repo = EvaluationRepository(session)
+        exp = repo.get_experiment(experiment_id)
+        if not exp:
+            return {"error": f"Experiment '{experiment_id}' not found."}
+        rep = exp.comparison_reports[-1] if exp.comparison_reports else None
+        summary = rep.statistical_summary if rep else {}
+        return {
+            "experiment_id": exp.id,
+            "status": exp.status,
+            "configurations": summary.get("configurations", {}),
+            "case_comparisons": summary.get("case_comparisons", []),
+            "quota_status": summary.get("quota_status"),
+        }
+    finally:
+        if db is None:
+            session.close()
+
+
+def tool_resume_live_llm_experiment(experiment_id: str, db: Optional[Any] = None) -> Dict[str, Any]:
+    """Resumes an interrupted or quota-paused Live LLM experiment preserving completed predictions."""
+    from backend.app.services.persistence.database import SessionLocal
+    from backend.app.services.evaluation.experiment_runner import ExperimentRunner
+
+    session = db or SessionLocal()
+    try:
+        done = ExperimentRunner(session).resume_experiment(experiment_id)
+        return {"experiment_id": done.id, "status": done.status, "runs_count": len(done.runs or [])}
+    except Exception as exc:
+        return {"error": str(exc)}
     finally:
         if db is None:
             session.close()

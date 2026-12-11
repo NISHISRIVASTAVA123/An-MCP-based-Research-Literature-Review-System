@@ -86,6 +86,17 @@ def get_report_prerequisites(request_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail=str(e))
 
 
+@router.get(
+    "/research-requests/{request_id}/report-snapshot",
+    summary="Inspect immutable canonical report snapshot, population counts, and readiness",
+)
+def get_report_snapshot(request_id: str, db: Session = Depends(get_db)):
+    try:
+        return ReportOrchestrator(db).snapshot_svc.build_snapshot_and_readiness(request_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
 @router.post(
     "/research-requests/{request_id}/reports",
     response_model=ResearchReportDetailResponse,
@@ -200,12 +211,19 @@ def generate_complete_report(
     cfg = payload or ReportGenerateRequest()
     if cfg.report_scope:
         rep.report_scope = cfg.report_scope
+        rep.is_partial = cfg.report_scope != "complete_report"
     if cfg.report_depth:
         rep.report_depth = cfg.report_depth
     if cfg.citation_style:
         rep.citation_style = cfg.citation_style
+    if cfg.language:
+        rep.language = cfg.language
+    if cfg.included_sections is not None:
+        rep.included_sections = cfg.included_sections
     if cfg.title:
         rep.title = cfg.title
+    if cfg.subtitle is not None:
+        rep.subtitle = cfg.subtitle
     if cfg.author_metadata is not None:
         rep.author_metadata = cfg.author_metadata
     db.commit()
@@ -245,6 +263,11 @@ def regenerate_section(
     orch = ReportOrchestrator(db)
     cfg = payload or ReportSectionRegenerateRequest()
     try:
+        if cfg.report_depth:
+            rep_obj = orch.repo.get_report(report_id)
+            if rep_obj:
+                rep_obj.report_depth = cfg.report_depth
+                db.commit()
         sec = orch.generate_single_section(report_id=report_id, section_key=section_key, use_llm=cfg.use_llm)
         rep = orch.repo.get_report(report_id)
         sr = ReportSectionResponse.model_validate(sec)

@@ -24,6 +24,8 @@ class CounterevidenceRelevanceAssessor:
         gap: CandidateResearchGap,
         claim: Optional[CounterevidenceClaim] = None,
         fulltext_doc: Optional[FulltextDocument] = None,
+        request_topic: Optional[str] = None,
+        request_domain: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Evaluates actual scientific contribution and assigns relevance and evidence-level tiers."""
         title = (paper.title or "").strip()
@@ -64,10 +66,15 @@ class CounterevidenceRelevanceAssessor:
         text_to_examine = fulltext_corpus if has_fulltext else abstract
         text_lower = text_to_examine.lower()
 
-        # Extract core domain terms and method terms from gap
+        # Extract core domain terms and method terms from gap + topic/domain context
         gap_terms = self._extract_substantive_terms(gap_title + " " + gap_desc)
-        term_matches = [t for t in gap_terms if t in text_lower]
+        domain_ctx_terms = self._extract_substantive_terms(
+            f"{request_topic or ''} {request_domain or ''} {gap.research_domain or ''}"
+        )
+        term_matches = [t for t in gap_terms if re.search(rf"\b{re.escape(t)}\b", text_lower)]
+        domain_matches = [t for t in domain_ctx_terms if re.search(rf"\b{re.escape(t)}\b", text_lower)]
         overlap_ratio = len(term_matches) / max(len(gap_terms), 1)
+        domain_overlap_ratio = (len(domain_matches) / max(len(domain_ctx_terms), 1)) if domain_ctx_terms else 1.0
 
         # Detect contribution verbs (implemented, evaluated, demonstrated, benchmarked, proposed)
         has_implementation = any(
@@ -92,45 +99,48 @@ class CounterevidenceRelevanceAssessor:
         evidence_level = "level_1_fulltext_passage" if has_fulltext else "level_2_abstract_supported"
         is_abstract = not has_fulltext
 
-        # 4. Assess Relevance Category
-        # Direct Counterevidence Rule: High overlap + concrete implementation + Level 1 full text (or strong abstract implementation statement)
-        if overlap_ratio >= 0.55 and has_implementation:
+        # 4. Context-Aware Relevance Classification:
+        # Cross-domain papers sharing generic words ("complexity", "domain", "resource") without
+        # domain/topic alignment cannot be treated as direct or partial counterevidence.
+        domain_aligned = (len(domain_matches) >= 1 and domain_overlap_ratio >= 0.12) or not domain_ctx_terms
+
+        if overlap_ratio >= 0.55 and has_implementation and domain_aligned:
             if has_fulltext:
                 relevance = "direct_counterevidence"
                 impact = "strongly_challenged"
                 explanation = (
                     f"Full-text analysis confirms publication '{title}' directly implements and experimentally evaluates "
-                    f"solutions addressing the claimed gap '{gap_title}'. Verified against document sections."
+                    f"solutions addressing the claimed gap '{gap_title}' within aligned domain context."
                 )
                 conf = 0.90
                 v_status = "source_supported"
             else:
-                # Abstract only cannot be claimed as definitive full-text direct counterevidence
                 relevance = "partial_counterevidence"
                 impact = "partially_challenged"
                 explanation = (
-                    f"Abstract indicates publication '{title}' claims to address aspects of '{gap_title}'. "
+                    f"Abstract indicates publication '{title}' claims to address aspects of '{gap_title}' in an aligned domain. "
                     f"However, assessment is restricted to abstract text only and requires full-text passage verification."
                 )
                 conf = 0.65
                 v_status = "abstract_supported"
 
-        elif overlap_ratio >= 0.35 or (overlap_ratio >= 0.25 and has_implementation):
+        elif domain_aligned and (overlap_ratio >= 0.35 or (overlap_ratio >= 0.25 and has_implementation)):
             relevance = "partial_counterevidence"
             impact = "partially_challenged"
             explanation = (
-                f"Publication '{title}' addresses related components or alternative methodologies for '{gap_title}', "
+                f"Publication '{title}' addresses related components or methodologies for '{gap_title}' in an aligned domain, "
                 f"but acknowledges unresolved aspects or does not completely resolve all sub-claims."
             )
             conf = 0.70 if has_fulltext else 0.55
             v_status = "source_supported" if has_fulltext else "abstract_supported"
 
-        elif overlap_ratio >= 0.15:
+        elif (domain_aligned and overlap_ratio >= 0.15) or (overlap_ratio >= 0.30 and not domain_aligned):
             relevance = "related_evidence"
             impact = "weakly_challenged"
+            mismatch_note = "" if domain_aligned else " (Cross-domain transfer context; does not resolve target domain gap.)"
             explanation = (
-                f"Publication '{title}' shares domain vocabulary with '{gap_title}', but does not implement or "
-                f"evaluate solutions that disprove the claimed research gap."
+                f"Publication '{title}' shares domain vocabulary with '{gap_title}', but does not directly resolve "
+                f"the claimed gap within the target scope.{mismatch_note}"
             )
             conf = 0.60
             v_status = "source_supported" if has_fulltext else "abstract_supported"
@@ -139,7 +149,7 @@ class CounterevidenceRelevanceAssessor:
             relevance = "not_relevant"
             impact = "no_counterevidence_retrieved"
             explanation = (
-                f"Publication '{title}' does not meaningfully intersect with the specific research problem in '{gap_title}'."
+                f"Publication '{title}' does not meaningfully intersect with the scientific domain or problem in '{gap_title}'."
             )
             conf = 0.80
             v_status = "source_supported" if has_fulltext else "abstract_supported"
@@ -169,6 +179,11 @@ class CounterevidenceRelevanceAssessor:
             "when", "where", "which", "study", "paper", "research", "limited",
             "exists", "lack", "missing", "unexplored", "literature", "existing",
             "investigates", "evaluation", "across", "between", "their", "there",
+            "model", "models", "method", "methods", "approach", "approaches",
+            "system", "systems", "framework", "problem", "domain", "computational",
+            "complexity", "resource", "resources", "implementation", "network",
+            "networks", "analysis", "results", "performance", "learning", "data",
+            "based", "using", "towards", "recent", "advances", "future",
         }
         return [w for w in set(words) if w not in stop]
 

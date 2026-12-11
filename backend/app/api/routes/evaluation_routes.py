@@ -1,19 +1,29 @@
 """FastAPI REST Endpoints for Phase 9 Experimental Evaluation, Benchmarking & Ablations."""
 
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status, Body
 from sqlalchemy.orm import Session
 
+from backend.app.core.config import settings
 from backend.app.services.persistence.database import get_db
 from backend.app.services.persistence.evaluation_repository import EvaluationRepository
 from backend.app.services.evaluation.dataset_service import BenchmarkDatasetService
 from backend.app.services.evaluation.metrics_service import METRIC_REGISTRY
 from backend.app.services.evaluation.experiment_runner import ExperimentRunner, HUMAN_EVAL_DIMENSIONS
 from backend.app.services.evaluation.mcp_and_robustness_service import McpAndRobustnessEvaluator
+from backend.app.services.evaluation.live_llm.provider_registry import (
+    get_provider_adapter,
+    list_supported_providers,
+)
+from backend.app.services.evaluation.live_llm.quota_manager import RequestQuotaManager
+from backend.app.services.evaluation.live_llm.exceptions import LiveLLMError
 from backend.app.schemas.evaluation import (
     BenchmarkDatasetCreateRequest,
     BenchmarkAnnotationCreateRequest,
     ExperimentCreateRequest,
+    ExperimentEstimateRequest,
+    ExperimentRunActionRequest,
+    LiveLLMTestConnectionRequest,
     HumanEvaluationSubmitRequest,
     BenchmarkDatasetResponse,
     BenchmarkAnnotationResponse,
@@ -112,19 +122,117 @@ def get_metric_registry():
 @router.post("/experiments", response_model=ExperimentDetailResponse, status_code=status.HTTP_201_CREATED, summary="Create a reproducible evaluation experiment")
 def create_experiment(payload: ExperimentCreateRequest, db: Session = Depends(get_db)):
     try:
-        exp = ExperimentRunner(db).create_experiment(**payload.model_dump())
+        data = payload.model_dump()
+        if payload.llm_config is not None:
+            data["llm_config"] = payload.llm_config.model_dump(exclude={"api_key"})
+        exp = ExperimentRunner(db).create_experiment(**data)
         return _serialize_exp_detail(exp)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.get("/llm-status", summary="Get non-secret Live LLM evaluation availability, providers & local budget status")
+def get_llm_status():
+    quota = RequestQuotaManager()
+    return {
+        "llm_enabled": settings.LLM_ENABLED,
+        "default_credentials_configured": bool(settings.LLM_API_KEY and settings.LLM_API_KEY.strip()),
+        "configured_provider": settings.LLM_PROVIDER or "",
+        "configured_model": settings.LLM_MODEL or "",
+        "local_inference_configured": (settings.LLM_PROVIDER or "").lower() == "ollama",
+        "allow_paid_usage": settings.LLM_ALLOW_PAID_USAGE,
+        "supported_providers": list_supported_providers(),
+        "quota_limits": {
+            "max_requests_per_minute": settings.LLM_MAX_REQUESTS_PER_MINUTE,
+            "max_requests_per_experiment": settings.LLM_MAX_REQUESTS_PER_EXPERIMENT,
+            "max_requests_per_day": settings.LLM_MAX_REQUESTS_PER_DAY,
+            "max_input_tokens_per_request": settings.LLM_MAX_INPUT_TOKENS_PER_REQUEST,
+            "max_total_tokens_per_experiment": settings.LLM_MAX_TOTAL_TOKENS_PER_EXPERIMENT,
+        },
+        "quota_usage": quota.get_status(),
+        "billing_notice": "Application request limits cannot guarantee zero provider billing; verify your provider tier and caps.",
+    }
+
+
+@router.post("/llm/test-connection", summary="Explicitly test connectivity with a selected Live LLM provider/model")
+async def test_llm_connection(payload: LiveLLMTestConnectionRequest):
+    quota = RequestQuotaManager()
+    api_key = payload.api_key or (settings.LLM_API_KEY or None)
+    try:
+        pricing_status = quota.check_model_pricing_policy(
+            payload.provider, payload.model, allow_paid_usage=payload.allow_paid_usage
+        )
+        quota.check_pre_request_budget(estimated_input_tokens=32)
+        adapter = get_provider_adapter(payload.provider)
+        res = await adapter.test_connection(
+            model=payload.model,
+            api_key=api_key,
+            base_url=payload.base_url,
+        )
+        quota.record_attempt(
+            succeeded=True,
+            input_tokens=res.get("input_tokens"),
+            output_tokens=res.get("output_tokens"),
+        )
+        return {**res, "pricing_status": pricing_status, "quota_usage": quota.get_status()}
+    except LiveLLMError as exc:
+        if exc.category not in ("invalid_configuration", "quota_exhausted"):
+            quota.record_attempt(succeeded=False)
+        raise HTTPException(status_code=400, detail=exc.to_dict())
+
+
+@router.post("/experiments/estimate", summary="Estimate Live LLM request counts & token usage before execution")
+def estimate_experiment(payload: ExperimentEstimateRequest, db: Session = Depends(get_db)):
+    try:
+        return ExperimentRunner(db).estimate_experiment(**payload.model_dump())
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
 
 @router.post("/experiments/{experiment_id}/run", response_model=ExperimentDetailResponse, summary="Execute configured experiment, baselines, ablations & statistical analysis")
-def run_experiment(experiment_id: str, db: Session = Depends(get_db)):
+def run_experiment(
+    experiment_id: str,
+    payload: Optional[ExperimentRunActionRequest] = Body(default=None),
+    db: Session = Depends(get_db),
+):
     try:
-        exp = ExperimentRunner(db).run_experiment(experiment_id)
+        api_key = payload.api_key if payload else None
+        exp = ExperimentRunner(db).run_experiment(experiment_id, transient_api_key=api_key)
         return _serialize_exp_detail(exp)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        code = 404 if "not found" in str(e).lower() else 400
+        raise HTTPException(status_code=code, detail=str(e))
+
+
+@router.post("/experiments/{experiment_id}/resume", response_model=ExperimentDetailResponse, summary="Resume a paused or partially completed experiment without duplicating finished cases")
+def resume_experiment(
+    experiment_id: str,
+    payload: Optional[ExperimentRunActionRequest] = Body(default=None),
+    db: Session = Depends(get_db),
+):
+    try:
+        api_key = payload.api_key if payload else None
+        exp = ExperimentRunner(db).resume_experiment(experiment_id, transient_api_key=api_key)
+        return _serialize_exp_detail(exp)
+    except ValueError as e:
+        code = 404 if "not found" in str(e).lower() else 400
+        raise HTTPException(status_code=code, detail=str(e))
+
+
+@router.get("/experiments/{experiment_id}/cases", summary="Retrieve case-by-case Framework vs Live LLM comparison details")
+def get_experiment_cases(experiment_id: str, db: Session = Depends(get_db)):
+    repo = EvaluationRepository(db)
+    exp = repo.get_experiment(experiment_id)
+    if not exp:
+        raise HTTPException(status_code=404, detail=f"Experiment '{experiment_id}' not found.")
+    rep = exp.comparison_reports[-1] if exp.comparison_reports else None
+    summary = rep.statistical_summary if rep else {}
+    return {
+        "experiment_id": exp.id,
+        "status": exp.status,
+        "case_comparisons": summary.get("case_comparisons", []),
+        "live_predictions_count": len(repo.list_live_predictions(exp.id)),
+    }
 
 
 @router.post("/experiments/{experiment_id}/cancel", response_model=ExperimentSummaryResponse, summary="Cancel an experiment safely preserving completed runs")

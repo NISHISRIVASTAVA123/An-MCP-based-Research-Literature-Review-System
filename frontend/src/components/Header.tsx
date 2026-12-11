@@ -69,7 +69,7 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
             </div>
             <div style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.45)', marginTop: 1 }}>
-              MCP Multi-Agent Research Gap Assessment · B.Tech Capstone
+              MCP Multi-Agent Research Gap Assessment
             </div>
           </div>
         </div>
@@ -127,7 +127,7 @@ export const Header: React.FC<HeaderProps> = ({
             <span>MCP Tools</span>
           </button>
 
-          <button onClick={onOpenHistory} className="btn btn-sm" style={{
+          <button title="Open saved literature reviews and session history" onClick={onOpenHistory} className="btn btn-sm" style={{
             background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.75)',
             border: '1px solid rgba(255,255,255,0.12)',
           }}>
@@ -135,7 +135,7 @@ export const Header: React.FC<HeaderProps> = ({
             <span>History</span>
           </button>
 
-          <button onClick={onNewReview} className="btn btn-sm btn-primary" style={{ padding: '0.45rem 1rem' }}>
+          <button title="Start a brand-new research review from Step 1" onClick={onNewReview} className="btn btn-sm btn-primary" style={{ padding: '0.45rem 1rem' }}>
             <Sparkles size={14} />
             <span>New Review</span>
           </button>

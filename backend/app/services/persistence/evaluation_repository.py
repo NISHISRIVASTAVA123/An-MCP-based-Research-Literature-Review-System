@@ -12,6 +12,7 @@ from backend.app.models.evaluation import (
     EvaluationResult,
     HumanEvaluationRecord,
     Phase9ComparisonReport,
+    LiveLLMPrediction,
 )
 
 
@@ -102,3 +103,12 @@ class EvaluationRepository:
         if experiment_id:
             stmt = stmt.where(HumanEvaluationRecord.experiment_id == experiment_id)
         return list(self.db.scalars(stmt).all())
+
+    def list_live_predictions(self, experiment_id: str) -> List[LiveLLMPrediction]:
+        return list(
+            self.db.scalars(
+                select(LiveLLMPrediction)
+                .where(LiveLLMPrediction.experiment_id == experiment_id)
+                .order_by(LiveLLMPrediction.repetition_number.asc(), LiveLLMPrediction.created_at.asc())
+            ).all()
+        )

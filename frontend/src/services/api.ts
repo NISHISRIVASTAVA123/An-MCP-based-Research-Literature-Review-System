@@ -1045,9 +1045,71 @@ export async function createExperiment(payload: Record<string, any>): Promise<Ex
   return res.json();
 }
 
-export async function runExperiment(experimentId: string): Promise<ExperimentDetail> {
-  const res = await fetch(`${API_BASE}/evaluation/experiments/${experimentId}/run`, { method: 'POST' });
-  if (!res.ok) throw new Error('Failed to execute experiment');
+export async function runExperiment(experimentId: string, apiKey?: string): Promise<ExperimentDetail> {
+  const res = await fetch(`${API_BASE}/evaluation/experiments/${experimentId}/run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(apiKey ? { api_key: apiKey } : {}),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Failed to execute experiment' }));
+    throw new Error(typeof err.detail === 'string' ? err.detail : JSON.stringify(err.detail));
+  }
+  return res.json();
+}
+
+export async function resumeExperiment(experimentId: string, apiKey?: string): Promise<ExperimentDetail> {
+  const res = await fetch(`${API_BASE}/evaluation/experiments/${experimentId}/resume`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(apiKey ? { api_key: apiKey } : {}),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Failed to resume experiment' }));
+    throw new Error(typeof err.detail === 'string' ? err.detail : JSON.stringify(err.detail));
+  }
+  return res.json();
+}
+
+export async function cancelExperiment(experimentId: string): Promise<ExperimentSummary> {
+  const res = await fetch(`${API_BASE}/evaluation/experiments/${experimentId}/cancel`, { method: 'POST' });
+  if (!res.ok) throw new Error('Failed to cancel experiment');
+  return res.json();
+}
+
+export async function getLiveLlmStatus(): Promise<any> {
+  const res = await fetch(`${API_BASE}/evaluation/llm-status`);
+  if (!res.ok) throw new Error('Failed to fetch Live LLM status');
+  return res.json();
+}
+
+export async function testLiveLlmConnection(payload: {
+  provider: string;
+  model: string;
+  api_key?: string;
+  base_url?: string;
+  allow_paid_usage?: boolean;
+}): Promise<any> {
+  const res = await fetch(`${API_BASE}/evaluation/llm/test-connection`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = data?.detail?.message || data?.detail || 'Connection test failed';
+    throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
+  }
+  return data;
+}
+
+export async function estimateLiveLlmExperiment(payload: Record<string, any>): Promise<any> {
+  const res = await fetch(`${API_BASE}/evaluation/experiments/estimate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to estimate experiment budget');
   return res.json();
 }
 

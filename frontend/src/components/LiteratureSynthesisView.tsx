@@ -236,7 +236,7 @@ export const LiteratureSynthesisView: React.FC<LiteratureSynthesisViewProps> = (
 
         {/* Action Button */}
         <div style={{ display: 'flex', gap: '0.75rem' }}>
-          <button
+          <button title="Perform this action"
             onClick={handleTriggerRun}
             disabled={isExecutingRun}
             style={{
@@ -283,7 +283,7 @@ export const LiteratureSynthesisView: React.FC<LiteratureSynthesisViewProps> = (
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
-            <button
+            <button title="Switch to the )} view"
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
               style={{
@@ -417,7 +417,7 @@ export const LiteratureSynthesisView: React.FC<LiteratureSynthesisViewProps> = (
                 Run the synthesis engine to construct the multi-paper comparison matrix, extract themes and patterns,
                 and generate evidence-backed candidate research gaps.
               </div>
-              <button
+              <button title="Run initial cross-paper synthesis to identify themes and candidate gaps"
                 onClick={handleTriggerRun}
                 disabled={isExecutingRun}
                 style={{
@@ -846,7 +846,7 @@ export const LiteratureSynthesisView: React.FC<LiteratureSynthesisViewProps> = (
                 </div>
 
                 <div style={{ flexShrink: 0 }}>
-                  <button
+                  <button title="Inspect gap evidence and submit human review decision"
                     onClick={() => handleOpenGapModal(gap.id)}
                     style={{
                       display: 'flex', alignItems: 'center', gap: '0.35rem',
@@ -907,7 +907,7 @@ export const LiteratureSynthesisView: React.FC<LiteratureSynthesisViewProps> = (
                 ))}
               </select>
 
-              <button
+              <button title="Compare candidate gaps and metrics across synthesis runs"
                 onClick={handleCompareRuns}
                 disabled={!compareRunA || !compareRunB}
                 style={{
@@ -1005,7 +1005,7 @@ export const LiteratureSynthesisView: React.FC<LiteratureSynthesisViewProps> = (
                   {selectedGap.title}
                 </h2>
               </div>
-              <button
+              <button title="Close the gap details and review modal"
                 onClick={() => setSelectedGap(null)}
                 style={{
                   background: 'transparent', border: 'none', color: '#94a3b8',
@@ -1099,7 +1099,7 @@ export const LiteratureSynthesisView: React.FC<LiteratureSynthesisViewProps> = (
                     { id: 'edit',             label: 'Edit Gap Details',          color: '#6366f1' },
                     { id: 'reject',           label: 'Reject Hypothesis',         color: '#ef4444' },
                   ].map((btn) => (
-                    <button
+                    <button title="Select this review decision option"
                       key={btn.id}
                       onClick={() => setReviewAction(btn.id)}
                       style={{
@@ -1151,7 +1151,7 @@ export const LiteratureSynthesisView: React.FC<LiteratureSynthesisViewProps> = (
                       borderRadius: '0.4rem', padding: '0.5rem 0.75rem', color: '#fff', fontSize: '0.8rem',
                     }}
                   />
-                  <button
+                  <button title="Submit human review decision for this candidate gap"
                     onClick={handleSubmitReview}
                     style={{
                       padding: '0.5rem 1.25rem', borderRadius: '0.4rem', background: '#f59e0b',

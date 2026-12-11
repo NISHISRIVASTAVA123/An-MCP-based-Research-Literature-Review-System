@@ -9,21 +9,30 @@ export type ReportScope =
 
 export type ReportDepth = 'concise' | 'standard' | 'detailed' | 'comprehensive';
 export type CitationStyle = 'APA' | 'IEEE' | 'Harvard' | 'Vancouver';
-export type ExportFormat = 'pdf' | 'docx' | 'markdown' | 'html';
+export type ExportFormat = 'pdf' | 'docx' | 'markdown' | 'html' | 'audit_pdf' | 'audit_markdown' | 'audit_json';
 
 export interface ReportPrerequisites {
   research_request_id: string;
   ready_for_complete_report: boolean;
+  ready_for_strict_finalization?: boolean;
+  readiness_status?: string;
+  evidence_adequacy_status?: string;
+  single_study_mode?: boolean;
   has_research_request: boolean;
   papers_count: number;
+  total_db_paper_rows?: number;
+  counterevidence_only_papers_count?: number;
   included_papers_count: number;
   excluded_papers_count: number;
+  needs_review_papers_count?: number;
+  unscreened_initial_papers_count?: number;
   fulltext_documents_count: number;
   evidence_records_count: number;
   evidence_passages_count: number;
   graph_nodes_count: number;
   synthesis_runs_count: number;
   candidate_gaps_count: number;
+  duplicate_gaps_superseded?: number;
   counterevidence_profiles_count: number;
   claims_count: number;
   claim_assessments_count: number;
@@ -32,6 +41,8 @@ export interface ReportPrerequisites {
   stale_gap_assessments_count: number;
   missing_phases: string[];
   warnings: string[];
+  actionable_recovery_steps?: string[];
+  snapshot_hash?: string;
 }
 
 export interface OutlineSectionSpec {

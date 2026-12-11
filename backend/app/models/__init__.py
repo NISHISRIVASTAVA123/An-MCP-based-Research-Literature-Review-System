@@ -61,6 +61,7 @@ from backend.app.models.report import (
     ReportValidationResult,
     ReportReview,
     ReportExport,
+    ReportDataSnapshot,
 )
 from backend.app.models.evaluation import (
     BenchmarkDataset,
@@ -70,6 +71,8 @@ from backend.app.models.evaluation import (
     EvaluationResult,
     HumanEvaluationRecord,
     Phase9ComparisonReport,
+    LiveLLMPrediction,
+    LLMResponseCache,
 )
 
 __all__ = [

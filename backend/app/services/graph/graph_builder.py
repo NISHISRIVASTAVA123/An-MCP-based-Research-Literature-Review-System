@@ -66,9 +66,11 @@ class EvidenceGraphBuilder:
         decisions = self.screening_repo.get_decisions_for_run(latest_screening_run.id)
         decisions_by_paper = {d.paper_id: d for d in decisions}
 
-        # Filter: Excluded papers MUST NOT enter the active graph
+        # Filter: Excluded papers and counterevidence-only papers MUST NOT pollute the active corpus graph
         eligible_papers: List[Tuple[Paper, ScreeningDecision]] = []
         for p in req.papers:
+            if getattr(p, "paper_origin", "initial_search") == "counterevidence":
+                continue
             dec = decisions_by_paper.get(p.id)
             if dec and dec.decision != "excluded":
                 eligible_papers.append((p, dec))

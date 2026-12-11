@@ -117,7 +117,7 @@ export const GraphBuildModal: React.FC<GraphBuildModalProps> = ({
               </div>
             </div>
           </div>
-          <button
+          <button title="Close this dialog"
             onClick={onClose}
             style={{
               background: 'none',
@@ -142,7 +142,7 @@ export const GraphBuildModal: React.FC<GraphBuildModalProps> = ({
             background: '#f8fafc',
           }}
         >
-          <button
+          <button title="Switch to the Integrity & Provenance Report view"
             onClick={() => setActiveTab('validation')}
             style={{
               padding: '0.45rem 0.9rem',
@@ -161,7 +161,7 @@ export const GraphBuildModal: React.FC<GraphBuildModalProps> = ({
             <ShieldCheck size={16} />
             <span>Integrity & Provenance Report</span>
           </button>
-          <button
+          <button title="Switch to the Build Batches ( ) view"
             onClick={() => setActiveTab('history')}
             style={{
               padding: '0.45rem 0.9rem',
@@ -380,7 +380,7 @@ export const GraphBuildModal: React.FC<GraphBuildModalProps> = ({
             gap: '0.75rem',
           }}
         >
-          <button
+          <button title="Close this dialog"
             onClick={onClose}
             style={{
               padding: '0.5rem 1rem',

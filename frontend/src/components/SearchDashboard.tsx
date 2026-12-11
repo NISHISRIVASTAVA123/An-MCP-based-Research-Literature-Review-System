@@ -141,7 +141,7 @@ export const SearchDashboard: React.FC<SearchDashboardProps> = ({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
             {onProceedToScreening && (
-              <button
+              <button title="Proceed to Phase 2: Automated Paper Screening & Evidence Extraction"
                 onClick={onProceedToScreening}
                 className="btn btn-sm"
                 style={{
@@ -160,7 +160,7 @@ export const SearchDashboard: React.FC<SearchDashboardProps> = ({
               </button>
             )}
 
-            <button
+            <button title="Return to Step 2 to modify or re-run search queries"
               onClick={onModifyStrategy}
               className="btn btn-sm"
               style={{
@@ -542,7 +542,7 @@ export const SearchDashboard: React.FC<SearchDashboardProps> = ({
                     <p className={isExpanded ? '' : 'line-clamp-2'}>
                       {paper.abstract}
                     </p>
-                    <button
+                    <button title="Expand or collapse the full paper abstract"
                       onClick={() => toggleAbstract(paper.id)}
                       style={{
                         background: 'none',
@@ -575,7 +575,7 @@ export const SearchDashboard: React.FC<SearchDashboardProps> = ({
       {/* Pagination Bar */}
       {papersData && papersData.total_pages > 1 && (
         <div className="card" style={{ padding: '0.9rem 1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.82rem' }}>
-          <button
+          <button title="Go to the previous page of retrieved papers"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page === 1}
             className="btn btn-secondary btn-sm"
@@ -585,7 +585,7 @@ export const SearchDashboard: React.FC<SearchDashboardProps> = ({
           <span style={{ fontFamily: 'JetBrains Mono, monospace', color: '#64748b', fontWeight: 600 }}>
             Page {page} of {papersData.total_pages}
           </span>
-          <button
+          <button title="Go to the next page of retrieved papers"
             onClick={() => setPage((p) => Math.min(papersData.total_pages, p + 1))}
             disabled={page === papersData.total_pages}
             className="btn btn-secondary btn-sm"

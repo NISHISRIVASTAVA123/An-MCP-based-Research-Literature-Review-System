@@ -36,6 +36,14 @@ class Paper(Base):
     has_doi: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_open_access: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
+    # Corpus isolation & scope indicators (additive Phase 8 enhancement)
+    paper_origin: Mapped[str] = mapped_column(
+        String(40), default="initial_search", nullable=False
+    )  # initial_search, counterevidence, manual
+    in_timeframe: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_research_article: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    publication_scope_note: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
     # Relationships

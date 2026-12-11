@@ -25,6 +25,7 @@ from backend.app.services.reporting.writing_agent import AcademicWritingAgent
 from backend.app.services.reporting.citation_service import CitationService, SUPPORTED_CITATION_STYLES
 from backend.app.services.reporting.validation_and_quality_service import ReportValidationService
 from backend.app.services.reporting.export_service import ReportExportService
+from backend.app.services.reporting.snapshot_and_readiness_service import CanonicalSnapshotAndReadinessService
 
 
 class ReportOrchestrator:
@@ -39,6 +40,7 @@ class ReportOrchestrator:
         self.citation_svc = CitationService(db)
         self.validator = ReportValidationService(db)
         self.exporter = ReportExportService(self.citation_svc)
+        self.snapshot_svc = CanonicalSnapshotAndReadinessService(db)
 
     def check_prerequisites(self, request_id: str) -> Dict[str, Any]:
         return self.ctx_svc.inspect_prerequisites(request_id)
@@ -61,8 +63,14 @@ class ReportOrchestrator:
         style = citation_style if citation_style in SUPPORTED_CITATION_STYLES else "APA"
 
         rep_title = title or f"Autonomous Literature Review & Research Gap Assessment: {req.topic}"
+        raw_snap = ctx.get("snapshot") or self.snapshot_svc.build_snapshot_and_readiness(request_id)
+        rd = raw_snap["readiness"]
         snap = {
             "latest_upstream_ts": ctx["latest_upstream_ts"].isoformat() if ctx["latest_upstream_ts"] else None,
+            "snapshot_hash": raw_snap["snapshot_hash"],
+            "population_counts": raw_snap["population_counts"],
+            "provider_summary": raw_snap["provider_summary"],
+            "upstream_versions": raw_snap["upstream_versions"],
             "papers_count": prereq["papers_count"],
             "included_papers_count": prereq["included_papers_count"],
             "gaps_count": prereq["candidate_gaps_count"],
@@ -88,10 +96,15 @@ class ReportOrchestrator:
                 "language": language,
             },
             "source_snapshot": snap,
+            "readiness_status": rd["readiness_status"],
+            "evidence_adequacy_status": rd["evidence_adequacy_status"],
             "status": "draft",
             "generation_stage": "prerequisites_checked",
             "is_partial": report_scope != "complete_report",
         })
+        persisted_snap = self.snapshot_svc.persist_snapshot(request_id, report_id=report.id, snapshot_dict=raw_snap)
+        report.snapshot_id = persisted_snap.id
+        self.db.commit()
 
         # Pre-generate initial editable outline immediately
         outline_data = self.outline_svc.build_outline(ctx, report_scope, included_sections)
@@ -143,6 +156,11 @@ class ReportOrchestrator:
         outline = self.repo.get_latest_outline(rep.id)
         if not outline:
             outline = self.generate_outline(rep.id)
+        elif not outline.is_approved:
+            # Keep outline synchronized if report_scope changed before explicit approval
+            expected = self.outline_svc.build_outline(ctx, rep.report_scope, rep.included_sections or None)["sections_spec"]
+            if [s["section_key"] for s in expected] != [s["section_key"] for s in (outline.sections_spec or [])]:
+                outline = self.generate_outline(rep.id)
 
         specs = [s for s in (outline.sections_spec or []) if s.get("included", True)]
         rep.status = "generating_sections"
@@ -405,7 +423,8 @@ class ReportOrchestrator:
         citation_style: Optional[str] = None,
     ) -> ReportExport:
         rep = self._require_report(report_id)
-        result = self.exporter.export_report(rep, export_format=export_format, citation_style=citation_style)
+        ctx = self.ctx_svc.prepare_context(rep.research_request_id) if str(export_format).lower().startswith("audit_") else None
+        result = self.exporter.export_report(rep, export_format=export_format, citation_style=citation_style, ctx=ctx)
         saved = self.repo.save_export({
             "report_id": rep.id,
             "report_version": rep.report_version,

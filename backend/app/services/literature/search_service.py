@@ -95,43 +95,67 @@ class LiteratureSearchService:
 
         for (target, query_str), res in zip(task_metadata, results):
             executed_queries_list.append(f"[{target.upper()}] {query_str}")
+            st = provider_statuses.setdefault(
+                target,
+                {
+                    "status": "success",
+                    "retrieved_count": 0,
+                    "queries_total": 0,
+                    "queries_succeeded": 0,
+                    "queries_failed": 0,
+                    "error": None,
+                },
+            )
+            st["queries_total"] += 1
             if isinstance(res, Exception):
                 logger.error(f"Provider '{target}' query failed: {res}")
-                provider_statuses[target] = {
-                    "status": "failed",
-                    "retrieved_count": 0,
-                    "error": str(res),
-                }
+                st["queries_failed"] += 1
+                st["error"] = str(res)
             else:
                 count = len(res)
-                logger.info(f"Provider '{target}' successfully returned {count} records.")
+                logger.info(f"Provider '{target}' returned {count} records.")
                 raw_records.extend(res)
-                existing = provider_statuses.get(target, {"status": "success", "retrieved_count": 0, "error": None})
-                existing["retrieved_count"] += count
-                provider_statuses[target] = existing
+                st["queries_succeeded"] += 1
+                st["retrieved_count"] += count
+
+        for st in provider_statuses.values():
+            if st["queries_failed"] > 0 and st["queries_succeeded"] == 0 and st["retrieved_count"] == 0:
+                st["status"] = "failed"
+            elif st["queries_failed"] > 0:
+                st["status"] = "partial_failure"
+            else:
+                st["status"] = "success"
 
         total_raw = len(raw_records)
 
-        # Step 1: Normalize all raw records
-        normalized_papers = self.normalizer.normalize_records(raw_records)
+        # Step 1: Normalize all raw records with timeframe & research-article checks
+        normalized_papers = self.normalizer.normalize_records(
+            raw_records,
+            start_year=request.start_year,
+            end_year=request.end_year,
+            paper_origin="initial_search",
+        )
+        # Filter non-research paratext front matter while keeping audit count
+        research_papers = [p for p in normalized_papers if p.is_research_article]
 
         # Step 2: Deduplicate
-        unique_papers, duplicates_removed = self.deduplicator.deduplicate(normalized_papers)
+        unique_papers, duplicates_removed = self.deduplicator.deduplicate(research_papers)
         total_unique = len(unique_papers)
 
         logger.info(
-            f"Retrieval summary: Raw={total_raw}, Unique={total_unique}, Duplicates={duplicates_removed}"
+            f"Retrieval summary: Raw={total_raw}, NonResearchFiltered={len(normalized_papers)-len(research_papers)}, "
+            f"Unique={total_unique}, Duplicates={duplicates_removed}"
         )
 
         # Step 3: Persist to Database
         new_saved, updated = paper_repo.save_normalized_papers(request.id, unique_papers)
 
         overall_status = "completed"
-        if any(s.get("status") == "failed" for s in provider_statuses.values()):
-            if all(s.get("status") == "failed" for s in provider_statuses.values()):
-                overall_status = "failed"
-            else:
-                overall_status = "partial_failure"
+        statuses = [s.get("status") for s in provider_statuses.values()]
+        if statuses and all(st == "failed" for st in statuses):
+            overall_status = "failed"
+        elif any(st in ("failed", "partial_failure") for st in statuses):
+            overall_status = "partial_failure"
 
         # Step 4: Record Execution History
         execution = execution_repo.create(

@@ -72,13 +72,13 @@ export const StrategyEditor: React.FC<StrategyEditorProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
-            <button onClick={onBack} className="btn btn-sm" style={{
+            <button title="Return to Step 1 to edit the research topic, questions, or filters" onClick={onBack} className="btn btn-sm" style={{
               background: 'rgba(255,255,255,.1)', color: 'rgba(255,255,255,.8)',
               border: '1px solid rgba(255,255,255,.15)',
             }}>
               <ArrowLeft size={14} /> Edit Scope
             </button>
-            <button onClick={handleExecute} disabled={isExecuting || activeCount === 0} className="btn btn-primary btn-sm" style={{ padding: '0.5rem 1.25rem' }}>
+            <button title="Execute live search across selected academic databases" onClick={handleExecute} disabled={isExecuting || activeCount === 0} className="btn btn-primary btn-sm" style={{ padding: '0.5rem 1.25rem' }}>
               {isExecuting ? (
                 <><div className="spinner" style={{ width: 15, height: 15, borderWidth: 2 }} /><span>Retrieving Literature...</span></>
               ) : (
@@ -151,7 +151,7 @@ export const StrategyEditor: React.FC<StrategyEditorProps> = ({
               Queries tailored per database syntax. Toggle, edit, or add before running retrieval.
             </p>
           </div>
-          <button onClick={addQuery} className="btn btn-secondary btn-sm">
+          <button title="Add Custom Query" onClick={addQuery} className="btn btn-secondary btn-sm">
             <Plus size={14} /> Add Custom Query
           </button>
         </div>
@@ -208,7 +208,7 @@ export const StrategyEditor: React.FC<StrategyEditorProps> = ({
                           <input type="text" className="input" style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.78rem', padding: '0.4rem 0.65rem' }}
                             value={tempText} onChange={(e) => setTempText(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && saveEdit(idx)} autoFocus />
-                          <button onClick={() => saveEdit(idx)} style={{
+                          <button title="Save edits to this search query" onClick={() => saveEdit(idx)} style={{
                             background: '#10b981', color: '#fff', border: 'none',
                             borderRadius: '0.4rem', padding: '0.4rem 0.65rem', cursor: 'pointer',
                           }}><Check size={14} /></button>
@@ -252,7 +252,7 @@ export const StrategyEditor: React.FC<StrategyEditorProps> = ({
           <p style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
             All queries run concurrently via async provider pipeline.
           </p>
-          <button onClick={handleExecute}
+          <button title="Execute live search across selected academic databases" onClick={handleExecute}
             disabled={isExecuting || activeCount === 0}
             className="btn btn-primary"
             style={{ padding: '0.65rem 1.75rem', fontSize: '0.9rem' }}

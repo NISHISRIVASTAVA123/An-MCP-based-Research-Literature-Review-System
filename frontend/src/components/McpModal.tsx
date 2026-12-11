@@ -40,7 +40,7 @@ export const McpModal: React.FC<McpModalProps> = ({ isOpen, onClose }) => {
               </p>
             </div>
           </div>
-          <button
+          <button title="Close this dialog"
             onClick={onClose}
             className="btn btn-ghost"
             style={{ borderRadius: '0.4rem', padding: '0.4rem', color: 'rgba(255,255,255,0.7)' }}
@@ -119,7 +119,7 @@ export const McpModal: React.FC<McpModalProps> = ({ isOpen, onClose }) => {
 
         {/* Footer */}
         <div style={{ padding: '0.85rem 1.75rem', borderTop: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'flex-end' }}>
-          <button onClick={onClose} className="btn btn-secondary btn-sm">
+          <button title="Close this dialog" onClick={onClose} className="btn btn-secondary btn-sm">
             Close
           </button>
         </div>

@@ -170,7 +170,7 @@ export const ResearchForm: React.FC<ResearchFormProps> = ({ onSubmit, isLoading 
         <div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
             <FieldLabel>Research Questions</FieldLabel>
-            <button type="button" onClick={addQuestion} style={{
+            <button title="Add another research question to guide the literature search" type="button" onClick={addQuestion} style={{
               display: 'flex', alignItems: 'center', gap: '0.3rem',
               fontSize: '0.78rem', fontWeight: 600, color: '#6366f1',
               background: '#eef2ff', border: '1px solid #c7d2fe',
@@ -198,7 +198,7 @@ export const ResearchForm: React.FC<ResearchFormProps> = ({ onSubmit, isLoading 
                   onChange={(e) => updateQuestion(idx, e.target.value)}
                 />
                 {questions.length > 1 && (
-                  <button type="button" onClick={() => removeQuestion(idx)} style={{
+                  <button title="Remove this research question" type="button" onClick={() => removeQuestion(idx)} style={{
                     padding: '0.4rem', background: 'none', border: 'none',
                     cursor: 'pointer', color: '#94a3b8', borderRadius: '0.4rem',
                     transition: 'color 0.15s',
@@ -302,7 +302,7 @@ export const ResearchForm: React.FC<ResearchFormProps> = ({ onSubmit, isLoading 
 
       {/* Advanced / Optional */}
       <div className="card" style={{ overflow: 'hidden' }}>
-        <button type="button" onClick={() => setShowAdvanced(!showAdvanced)}
+        <button title="Show or hide advanced search limits, databases, and citation style" type="button" onClick={() => setShowAdvanced(!showAdvanced)}
           style={{
             width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             padding: '1rem 1.75rem', background: 'none', border: 'none', cursor: 'pointer',
@@ -351,7 +351,7 @@ export const ResearchForm: React.FC<ResearchFormProps> = ({ onSubmit, isLoading 
             💡 No research questions added — the system will infer from topic and objective.
           </div>
         )}
-        <button type="submit" disabled={isLoading} className="btn btn-primary btn-lg" style={{ minWidth: 220 }}>
+        <button title="Generate multi-database search queries from your research scope" type="submit" disabled={isLoading} className="btn btn-primary btn-lg" style={{ minWidth: 220 }}>
           {isLoading ? (
             <>
               <div className="spinner" style={{ width: 18, height: 18, borderWidth: 2 }} />

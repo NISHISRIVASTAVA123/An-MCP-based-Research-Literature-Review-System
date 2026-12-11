@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from backend.app.models.report import ResearchReport, ReportCitation
 from backend.app.services.reporting.citation_service import CitationService, CITE_PATTERN
+from backend.app.services.reporting.writing_agent import human_label
+from backend.app.services.reporting.snapshot_and_readiness_service import normalize_gap_title_key
 
 
 PLACEHOLDER_PATTERN = re.compile(r"\{\{[^}]+\}\}|\[TODO[^\]]*\]|\[PLACEHOLDER[^\]]*\]", re.IGNORECASE)
@@ -113,7 +115,7 @@ class ReportValidationService:
                     f"Counterevidence omission detected: {missing_ce_mentions} relevant Phase 5 counterevidence study/studies omitted from draft."
                 )
 
-        # 5. Phase 6 Claim Uncertainty & Phase 7 Classification Consistency
+        # 5. Phase 6 Claim Uncertainty & Phase 7 Classification Consistency + Cross-Section Integrity
         inconclusive_p6 = [c for c in ctx["claims"] if ctx["claim_ass_map"].get(c.id) and ctx["claim_ass_map"][c.id].verification_outcome == "insufficient_evidence"]
         gaps_sec_md = (sec_map.get("identified_research_gaps").content_markdown if sec_map.get("identified_research_gaps") else "").lower()
         disc_sec_md = (sec_map.get("evidence_based_discussion").content_markdown if sec_map.get("evidence_based_discussion") else "").lower()
@@ -121,23 +123,58 @@ class ReportValidationService:
         gap_consistent = True
         if ctx["gap_assessments"] and sec_map.get("identified_research_gaps"):
             for ga in ctx["gap_assessments"]:
-                if ga.final_classification not in gaps_sec_md:
+                raw_cls = (ga.final_classification or "").lower()
+                hum_cls = human_label(ga.final_classification).lower()
+                if raw_cls not in gaps_sec_md and hum_cls not in gaps_sec_md:
                     gap_consistent = False
                     critical_failures.append(
                         f"Phase 7 classification '{ga.final_classification}' missing or altered in Identified Research Gaps section."
                     )
 
-        # Detect prohibited global overclaims in prose
+        # Cross-section check: raw Python dict leaks & duplicate canonical gaps
         for sec in sections:
+            for blk in (sec.content_blocks or []):
+                blk_str = str(blk)
+                if "{'limitation_text'" in blk_str or "{'journal'" in blk_str or "{'problem_statement'" in blk_str:
+                    critical_failures.append(f"Raw Python dictionary leaked into '{sec.title}' rendering blocks.")
+                    break
             low = (sec.content_markdown or "").lower()
             for term in STRONG_OVERCLAIM_TERMS:
                 if term in low:
                     critical_failures.append(f"Prohibited global novelty overclaim ('{term}') found in '{sec.title}'.")
 
+        # Verify domain consistency when non-CS domain selected
+        req_domain = (ctx["request"].domain or "").lower()
+        if req_domain and "computer science" not in req_domain and sec_map.get("identified_research_gaps"):
+            if "in computer science / ai" in gaps_sec_md:
+                critical_failures.append(
+                    f"Domain mismatch detected: selected project domain '{ctx['request'].domain}' was replaced by 'Computer Science / AI'."
+                )
+
+        # Verify stale upstream Phase 7 assessments block finalization cleanly
+        prereq_stale = int(ctx.get("prerequisites", {}).get("stale_gap_assessments_count", 0) or 0)
+        if prereq_stale > 0:
+            critical_failures.append(
+                f"{prereq_stale} Phase 7 gap assessment(s) are stale due to newer upstream Phase 1-6 edits; re-run Phase 7 before finalizing."
+            )
+
+        # Verify duplicate gap keys are absent from Section 9 headings
+        if sec_map.get("identified_research_gaps"):
+            g_heads = [
+                b.get("text", "") for b in (sec_map["identified_research_gaps"].content_blocks or [])
+                if b.get("type") == "heading" and b.get("level") == 3
+            ]
+            norm_heads = [normalize_gap_title_key(re.sub(r"^9\.\d+\s*", "", h.split("(")[0])) for h in g_heads]
+            if len(norm_heads) != len(set(norm_heads)):
+                warnings.append("Near-duplicate research gap headings detected in Identified Research Gaps section.")
+
         # 6. Coverage & Methodology Disclosure Verification
         cov_disclosed = True
         if ctx["req_coverage"] and "literature_coverage" in sec_map:
-            if ctx["req_coverage"].coverage_status not in (sec_map["literature_coverage"].content_markdown or "").lower():
+            cov_md = (sec_map["literature_coverage"].content_markdown or "").lower()
+            raw_cov = (ctx["req_coverage"].coverage_status or "").lower()
+            hum_cov = human_label(ctx["req_coverage"].coverage_status).lower()
+            if raw_cov not in cov_md and hum_cov not in cov_md:
                 cov_disclosed = False
                 warnings.append("Literature coverage status differs from Phase 7 record in coverage section.")
         elif not ctx["gap_assessments"] and report.report_scope in ("complete_report", "gap_assessment_report"):

@@ -94,9 +94,14 @@ class ResidualGapService:
             elif outcome == "qualified":
                 qualified_claims.append(c.claim_text)
                 remaining_unexplored.append(f"Scope-qualified component requiring narrower targeting: {c.atomic_claim_description}")
-            elif outcome in ("supported", "partially_supported"):
+            elif outcome == "supported":
                 remaining_supported_claims.append(c.claim_text)
-                remaining_unexplored.append(f"Verified open problem: {c.atomic_claim_description}")
+                remaining_unexplored.append(f"Supported open assertion: {c.atomic_claim_description}")
+            elif outcome == "partially_supported":
+                remaining_supported_claims.append(c.claim_text)
+                remaining_unexplored.append(
+                    f"Partially supported assertion (requires further verification): {c.atomic_claim_description}"
+                )
             else:
                 unresolved_claims.append(c.claim_text)
                 remaining_unexplored.append(f"Unresolved/conflicting component: {c.atomic_claim_description}")
@@ -184,7 +189,13 @@ class ResidualGapService:
         supported: List[str],
         unresolved: List[str],
     ) -> tuple[str, str, str]:
-        domain = gap.research_domain or "the target domain"
+        from backend.app.models.research_request import ResearchRequest
+        req = self.db.get(ResearchRequest, gap.research_request_id)
+        domain = (
+            req.domain
+            if (req and req.domain and (not gap.research_domain or gap.research_domain == "Computer Science / AI"))
+            else (gap.research_domain or (req.domain if req else None) or "the target domain")
+        )
 
         if contradicted and not supported and not qualified and not unresolved:
             refined = (

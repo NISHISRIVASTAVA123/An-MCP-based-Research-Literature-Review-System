@@ -315,7 +315,7 @@ export const CounterevidenceView: React.FC<CounterevidenceViewProps> = ({ reques
           </div>
 
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-            <button
+            <button title="Search Counterevidence for All Gaps ( )"
               onClick={handleRunBatchSearch}
               disabled={isSearching || gaps.length === 0}
               style={{
@@ -439,7 +439,7 @@ export const CounterevidenceView: React.FC<CounterevidenceViewProps> = ({ reques
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <button
+                  <button title="Run Search For This Gap"
                     onClick={handleRunSearchForGap}
                     disabled={isSearching}
                     style={{
@@ -528,7 +528,7 @@ export const CounterevidenceView: React.FC<CounterevidenceViewProps> = ({ reques
                 const isActive = activeTab === tab.id;
                 const Icon = tab.icon;
                 return (
-                  <button
+                  <button title="Switch to the )} view"
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id as any)}
                     style={{
@@ -729,7 +729,7 @@ export const CounterevidenceView: React.FC<CounterevidenceViewProps> = ({ reques
                       <Filter size={15} color="rgba(255,255,255,0.5)" />
                       <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.6)', fontWeight: 600 }}>Filter Relevance:</span>
                       {['all', 'direct_counterevidence', 'partial_counterevidence', 'related_evidence', 'not_relevant'].map((f) => (
-                        <button
+                        <button title="Filter displayed items by this category"
                           key={f}
                           onClick={() => setRelevanceFilter(f)}
                           style={{
@@ -797,7 +797,7 @@ export const CounterevidenceView: React.FC<CounterevidenceViewProps> = ({ reques
                                 </div>
                               </div>
 
-                              <button
+                              <button title="Review and annotate counterevidence impact for this gap"
                                 onClick={() => handleOpenReviewModal(asmt)}
                                 style={{
                                   display: 'flex',
@@ -1011,7 +1011,7 @@ export const CounterevidenceView: React.FC<CounterevidenceViewProps> = ({ reques
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-              <button
+              <button title="Cancel and close the counterevidence review modal"
                 onClick={() => setReviewModalAssessment(null)}
                 style={{
                   padding: '0.55rem 1rem',
@@ -1025,7 +1025,7 @@ export const CounterevidenceView: React.FC<CounterevidenceViewProps> = ({ reques
               >
                 Cancel
               </button>
-              <button
+              <button title="Save counterevidence audit assessment"
                 onClick={handleSubmitReview}
                 disabled={isLoading}
                 style={{

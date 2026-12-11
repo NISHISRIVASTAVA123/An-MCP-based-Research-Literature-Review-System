@@ -66,6 +66,9 @@ class ResearchReport(Base):
 
     generation_method: Mapped[str] = mapped_column(String(60), default="deterministic_ast_v1", nullable=False)
     model_version: Mapped[str] = mapped_column(String(80), default="deterministic-report-v1.0", nullable=False)
+    readiness_status: Mapped[str] = mapped_column(String(60), default="ready_with_limitations", nullable=False)
+    evidence_adequacy_status: Mapped[str] = mapped_column(String(60), default="adequate", nullable=False)
+    snapshot_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
 
     finalized_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
@@ -352,4 +355,32 @@ class ReportExport(Base):
     __table_args__ = (
         Index("idx_rexp_report", "report_id"),
         Index("idx_rexp_format", "export_format"),
+    )
+
+
+class ReportDataSnapshot(Base):
+    """Immutable, hash-verified canonical data & readiness snapshot for a ResearchReport."""
+
+    __tablename__ = "report_data_snapshots"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    research_request_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("research_requests.id", ondelete="CASCADE"), nullable=False
+    )
+    report_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("research_reports.id", ondelete="SET NULL"), nullable=True
+    )
+    snapshot_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    snapshot_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    readiness_status: Mapped[str] = mapped_column(String(60), nullable=False)
+    evidence_adequacy_status: Mapped[str] = mapped_column(String(60), nullable=False)
+    population_counts: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    upstream_versions: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    readiness_payload: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    snapshot_payload: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+    __table_args__ = (
+        Index("idx_rds_request", "research_request_id"),
+        Index("idx_rds_hash", "snapshot_hash"),
     )

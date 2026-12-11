@@ -169,7 +169,7 @@ export function App() {
               <AlertCircle size={16} color="#ef4444" style={{ flexShrink: 0 }} />
               <span>{errorMsg}</span>
             </div>
-            <button
+            <button title="Dismiss this error notification banner"
               onClick={() => setErrorMsg(null)}
               style={{ background: 'none', border: 'none', color: '#b91c1c', fontWeight: 700, cursor: 'pointer', fontSize: '0.78rem' }}
             >
@@ -302,7 +302,7 @@ export function App() {
         <div className="app-container" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.74rem', color: '#64748b' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
             <FlaskConical size={14} color="#6366f1" />
-            <span>12-Week Capstone Research Project • MCP Multi-Agent Autonomous Literature Review Framework</span>
+            <span>MCP Multi-Agent Autonomous Literature Review Framework</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', fontFamily: 'JetBrains Mono, monospace', fontSize: '0.7rem' }}>
             <span>OpenAlex</span>

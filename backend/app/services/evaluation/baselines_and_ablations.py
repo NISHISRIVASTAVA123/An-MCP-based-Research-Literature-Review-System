@@ -220,6 +220,11 @@ class BaselineAndAblationRunner:
 
             cls_metrics = self.metrics.classification_accuracy_and_macro_f1(y_true, y_pred)
             fg_metrics = self.metrics.false_gap_rate(exp_is_gap, y_pred)
+            genuine_metrics = self.metrics.genuine_gap_recall_and_precision(exp_is_gap, y_pred)
+            abstention_rate = round(
+                sum(1 for yp in y_pred if yp == "inconclusive_due_to_insufficient_coverage") / len(y_pred),
+                4,
+            ) if y_pred else None
 
             # Calibration
             confs = [float(gap_confs.get(a.target_ref, 0.5)) for a in gap_anns]
@@ -257,15 +262,23 @@ class BaselineAndAblationRunner:
                 "llm_cost_usd": None,
                 "metrics": {
                     "gap_accuracy": cls_metrics["accuracy"],
+                    "overall_planned_accuracy": cls_metrics["accuracy"],
                     "gap_macro_f1": cls_metrics["macro_f1"],
                     "false_gap_rate": fg_metrics["false_gap_rate"],
+                    "genuine_gap_recall": genuine_metrics["genuine_gap_recall"],
+                    "genuine_gap_precision": genuine_metrics["genuine_gap_precision"],
                     "ndcg_ranking": ndcg,
                     "counterevidence_recall": ce_prf["recall"] if "counterevidence" not in config_name else 0.0,
                     "counterevidence_precision": ce_prf["precision"],
                     "claim_verification_accuracy": round(claim_acc, 4) if "claim_verification" not in config_name and not config_name.startswith("baseline") else 0.0,
                     "evidence_grounding_rate": grounding_rate,
                     "citation_precision": citation_prec,
+                    "citation_validity": citation_prec,
+                    "passage_validity": grounding_rate,
                     "unsupported_claim_rate": unsupported_rate,
+                    "abstention_rate": abstention_rate,
+                    "valid_response_rate": 1.0,
+                    "completion_rate": 1.0,
                     "brier_score": cal_metrics["brier_score"],
                     "ece": cal_metrics["ece"],
                 },

@@ -61,13 +61,16 @@ class GapAssessmentOrchestrator:
         if not req:
             raise ValueError(f"ResearchRequest '{request_id}' not found.")
 
-        gaps = list(
+        # Filter to current canonical gaps cleanly so superseded synthesis runs don't duplicate assessments
+        gaps_all = list(
             self.db.scalars(
                 select(CandidateResearchGap)
                 .where(CandidateResearchGap.research_request_id == request_id)
                 .order_by(CandidateResearchGap.created_at.asc())
             ).all()
         )
+        current_gaps = [g for g in gaps_all if getattr(g, "is_current", True)]
+        gaps = current_gaps if current_gaps else gaps_all
         if not gaps:
             raise ValueError(f"No CandidateResearchGap records found for request '{request_id}'.")
 
@@ -260,6 +263,28 @@ class GapAssessmentOrchestrator:
         if ass.known_retrieval_failures:
             further_lit.append("Re-execute failed academic database providers prior to study launch.")
 
+        from backend.app.services.reporting.snapshot_and_readiness_service import is_malformed_gap_title
+        eligible_classes = {
+            "strong_research_opportunity",
+            "promising_requires_further_investigation",
+            "partially_addressed_research_gap",
+        }
+        gap_is_eligible = (
+            ass.final_classification in eligible_classes
+            and not is_malformed_gap_title(gap.title)
+        )
+        eligibility_status = (
+            "eligible"
+            if gap_is_eligible
+            else ("malformed_candidate_requires_refinement" if is_malformed_gap_title(gap.title) else "requires_evidence_or_verification")
+        )
+        req_obj = self.db.get(ResearchRequest, gap.research_request_id)
+        effective_domain = (
+            req_obj.domain
+            if (req_obj and req_obj.domain and (not gap.research_domain or gap.research_domain == "Computer Science / AI"))
+            else (gap.research_domain or (req_obj.domain if req_obj else None) or "General Scientific Domain")
+        )
+
         rec_data = {
             "research_request_id": gap.research_request_id,
             "candidate_gap_id": gap.id,
@@ -267,8 +292,12 @@ class GapAssessmentOrchestrator:
             "research_problem": residual.refined_gap_description if residual else ass.residual_gap_description,
             "accomplished_in_existing_work": accomplished,
             "remaining_unresolved": remaining_text,
-            "why_it_matters": f"Addresses verified '{gap.category}' limitations affecting {gap.research_domain} reproducibility and capability.",
-            "proposed_methodology": proposed_method,
+            "why_it_matters": f"Addresses '{gap.category}' scope limitations in {effective_domain} affecting reproducibility and capability.",
+            "proposed_methodology": (
+                proposed_method
+                if gap_is_eligible
+                else "Prioritize upstream literature acquisition, full-text screening, and claim verification before committing to experimental implementation."
+            ),
             "potential_techniques": observed_methods,
             "evaluation_strategy": eval_strategy,
             "potential_datasets": observed_datasets,
@@ -280,6 +309,9 @@ class GapAssessmentOrchestrator:
             "validation_needed_points": list(dict.fromkeys(validation_needed)),
             "further_literature_to_investigate": list(dict.fromkeys(further_lit)),
             "limitations": list(dict.fromkeys(ass.limitations or [])),
+            "is_eligible": gap_is_eligible,
+            "eligibility_status": eligibility_status,
+            "is_current": True,
         }
 
         if use_llm:

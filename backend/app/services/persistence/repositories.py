@@ -264,13 +264,26 @@ class PaperRepository:
         updated_count = 0
 
         for np in normalized_papers:
+            scoped_id = f"{np.id}_{request_id[:8]}"
             existing = self.db.execute(
-                select(Paper).where(Paper.id == np.id, Paper.request_id == request_id)
+                select(Paper).where(
+                    Paper.request_id == request_id,
+                    Paper.id.in_([np.id, scoped_id]),
+                )
             ).scalar_one_or_none()
 
             if not existing:
+                id_taken = self.db.execute(
+                    select(Paper.id).where(Paper.id == np.id)
+                ).scalar_one_or_none()
+                target_paper_id = scoped_id if id_taken else np.id
+                if id_taken and self.db.execute(
+                    select(Paper.id).where(Paper.id == target_paper_id)
+                ).scalar_one_or_none():
+                    target_paper_id = generate_uuid()
+
                 paper = Paper(
-                    id=np.id,
+                    id=target_paper_id,
                     request_id=request_id,
                     title=np.title,
                     normalized_title=np.normalized_title,
@@ -289,10 +302,15 @@ class PaperRepository:
                     has_pdf=np.has_pdf,
                     has_doi=np.has_doi,
                     is_open_access=np.is_open_access,
+                    paper_origin=getattr(np, "paper_origin", "initial_search"),
+                    in_timeframe=getattr(np, "in_timeframe", True),
+                    is_research_article=getattr(np, "is_research_article", True),
+                    publication_scope_note=getattr(np, "publication_scope_note", None),
                 )
                 self.db.add(paper)
                 new_count += 1
             else:
+                target_paper_id = existing.id
                 # Merge more complete data if available
                 if not existing.abstract and np.abstract:
                     existing.abstract = np.abstract
@@ -313,7 +331,7 @@ class PaperRepository:
             for src in np.sources:
                 existing_src = self.db.execute(
                     select(PaperSource).where(
-                        PaperSource.paper_id == np.id,
+                        PaperSource.paper_id == target_paper_id,
                         PaperSource.source_database == src.source_database,
                         PaperSource.external_source_id == src.external_source_id,
                     )
@@ -321,7 +339,7 @@ class PaperRepository:
 
                 if not existing_src:
                     ps = PaperSource(
-                        paper_id=np.id,
+                        paper_id=target_paper_id,
                         source_database=src.source_database,
                         external_source_id=src.external_source_id,
                         source_url=src.source_url,

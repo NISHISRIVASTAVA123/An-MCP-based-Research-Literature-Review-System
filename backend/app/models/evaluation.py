@@ -240,3 +240,72 @@ class Phase9ComparisonReport(Base):
     experiment: Mapped["Experiment"] = relationship("Experiment", back_populates="comparison_reports")
 
     __table_args__ = (Index("idx_p9rep_exp", "experiment_id"),)
+
+
+class LiveLLMPrediction(Base):
+    """Per-case prediction, validation, token usage & error audit for Baseline E/F (Phase 9 Extension)."""
+
+    __tablename__ = "live_llm_predictions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    experiment_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("experiments.id", ondelete="CASCADE"), nullable=False
+    )
+    experiment_run_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("experiment_runs.id", ondelete="CASCADE"), nullable=True
+    )
+    dataset_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    configuration_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    repetition_number: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    candidate_gap_id: Mapped[str] = mapped_column(String(120), nullable=False)
+
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    requested_model: Mapped[str] = mapped_column(String(150), nullable=False)
+    provider_reported_model: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    prompt_version: Mapped[str] = mapped_column(String(60), nullable=False)
+    prompt_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    input_corpus_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    context_limited: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    status: Mapped[str] = mapped_column(String(40), nullable=False)  # completed, failed, quota_limited, cancelled
+    error_category: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    classification: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    confidence: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    prediction_payload: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    validation_summary: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+
+    input_tokens: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    output_tokens: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    total_tokens: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    latency_ms: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    retries: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    from_cache: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    pricing_status: Mapped[str] = mapped_column(String(60), default="unverified", nullable=False)
+    cost_usd: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+    __table_args__ = (
+        Index("idx_llmpred_exp_cfg_rep", "experiment_id", "configuration_name", "repetition_number"),
+        Index("idx_llmpred_case", "experiment_id", "dataset_id", "candidate_gap_id"),
+    )
+
+
+class LLMResponseCache(Base):
+    """Persistent development replay cache (never stores raw API keys)."""
+
+    __tablename__ = "llm_response_cache"
+
+    cache_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    model: Mapped[str] = mapped_column(String(150), nullable=False)
+    prompt_version: Mapped[str] = mapped_column(String(60), nullable=False)
+    prompt_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    input_corpus_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    candidate_gap_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    baseline_configuration: Mapped[str] = mapped_column(String(80), nullable=False)
+    original_latency_ms: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    response_payload: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)

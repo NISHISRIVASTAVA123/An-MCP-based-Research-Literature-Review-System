@@ -6,8 +6,9 @@ narrative synthesis, and candidate research-gap generation.
 """
 
 from typing import List, Dict, Any, Optional
+from sqlalchemy import update
 from sqlalchemy.orm import Session
-from backend.app.models.synthesis import SynthesisRun
+from backend.app.models.synthesis import SynthesisRun, CandidateResearchGap
 from backend.app.schemas.synthesis import SynthesisRunCreate, SynthesisRunResponse
 from backend.app.services.persistence.synthesis_repository import SynthesisRepository
 from backend.app.services.synthesis.evidence_retrieval_service import EvidenceRetrievalService
@@ -93,6 +94,18 @@ class SynthesisOrchestrator:
                 selected_paper_ids=selected_ids,
                 patterns=patterns_data,
                 themes=themes_data,
+            )
+
+            # Supersede earlier synthesis runs and candidate gaps for this request cleanly
+            self.db.execute(
+                update(SynthesisRun)
+                .where(SynthesisRun.research_request_id == request_id, SynthesisRun.id != run.id)
+                .values(is_current=False)
+            )
+            self.db.execute(
+                update(CandidateResearchGap)
+                .where(CandidateResearchGap.research_request_id == request_id, CandidateResearchGap.synthesis_run_id != run.id)
+                .values(is_current=False)
             )
 
             # Mark Completed

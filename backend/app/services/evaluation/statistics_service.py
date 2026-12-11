@@ -115,3 +115,20 @@ class StatisticalAnalysisService:
     def bonferroni_adjust(self, p_values: List[float]) -> List[float]:
         m = max(len(p_values), 1)
         return [round(min(1.0, p * m), 4) for p in p_values]
+
+    def classification_consistency(self, rep_label_lists: List[List[Optional[str]]]) -> Optional[float]:
+        """Computes cross-repetition agreement per candidate gap (same verdict across all reps)."""
+        if len(rep_label_lists) < 2 or not rep_label_lists[0]:
+            return None
+        n_gaps = min(len(lst) for lst in rep_label_lists)
+        if n_gaps == 0:
+            return None
+        consistent = 0
+        evaluated = 0
+        for gi in range(n_gaps):
+            vals = [lst[gi] for lst in rep_label_lists if lst[gi] is not None]
+            if len(vals) >= 2:
+                evaluated += 1
+                if len(set(vals)) == 1:
+                    consistent += 1
+        return round(consistent / evaluated, 4) if evaluated > 0 else None

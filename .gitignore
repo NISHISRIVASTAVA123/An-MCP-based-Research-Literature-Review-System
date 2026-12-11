@@ -49,3 +49,9 @@ frontend/build/
 .DS_Store
 Thumbs.db
 
+# Project artifacts & runtime outputs (keep docs/)
+project_snap/
+llm_quota_state.json
+storage/
+reports/
+

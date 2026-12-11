@@ -71,11 +71,8 @@ export const PhaseRoadmap: React.FC<PhaseRoadmapProps> = ({ currentActiveStep, o
     }}>
       {/* Header label */}
       <div style={{ padding: '0 0.5rem 1rem', borderBottom: '1px solid rgba(255,255,255,0.08)', marginBottom: '0.5rem' }}>
-        <div style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.12em', color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+        <div style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.12em', color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase' }}>
           Research Pipeline
-        </div>
-        <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.6)', fontWeight: 500 }}>
-          12-Week Development Roadmap
         </div>
       </div>
 

@@ -6,9 +6,11 @@ Strictly validates all evidence IDs and paper IDs against SQLite persistence.
 """
 
 from typing import List, Dict, Any, Optional, Tuple
+import re
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from backend.app.models.paper import Paper
+from backend.app.models.research_request import ResearchRequest
 from backend.app.models.synthesis import CandidateResearchGap, GapEvidenceLink
 from backend.app.services.synthesis.evidence_retrieval_service import EvidenceRetrievalService
 from backend.app.services.persistence.synthesis_repository import SynthesisRepository
@@ -45,6 +47,14 @@ class CandidateResearchGapGenerator:
 
         target_paper_ids = [p.id for p in papers]
 
+        req = self.db.get(ResearchRequest, request_id)
+        project_domain = req.domain if req and req.domain else "General Scientific Domain"
+        scope_label = (
+            "Single-study observation (1 included study)"
+            if total_papers == 1
+            else f"Subset of {total_papers} analyzed studies"
+        )
+
         # 1. Fetch claims, limitations, future directions from graph
         all_claims = self.retrieval_service.get_all_claims_with_evidence(request_id)
         all_limitations = self.retrieval_service.get_all_limitations_with_evidence(request_id)
@@ -60,7 +70,7 @@ class CandidateResearchGapGenerator:
 
         # Strategy 1: Repeated Limitation-Driven Gaps (Generalization / Methodological / Deployment)
         limitation_gaps = self._generate_from_repeated_limitations(
-            request_id, synthesis_run_id, target_limitations, target_paper_ids, total_papers
+            request_id, synthesis_run_id, target_limitations, target_paper_ids, total_papers, project_domain, scope_label
         )
         for gap_data, links_data in limitation_gaps:
             gap_obj = self._persist_validated_gap(gap_data, links_data)
@@ -69,7 +79,7 @@ class CandidateResearchGapGenerator:
 
         # Strategy 2: Underrepresented Method-Dataset Intersections (Empirical / Benchmark)
         benchmark_gaps = self._generate_from_method_dataset_intersections(
-            request_id, synthesis_run_id, methods_by_paper, datasets_by_paper, target_paper_ids, target_claims, total_papers
+            request_id, synthesis_run_id, methods_by_paper, datasets_by_paper, target_paper_ids, target_claims, total_papers, project_domain, scope_label
         )
         for gap_data, links_data in benchmark_gaps:
             gap_obj = self._persist_validated_gap(gap_data, links_data)
@@ -78,7 +88,7 @@ class CandidateResearchGapGenerator:
 
         # Strategy 3: Author Future-Direction Synthesis (Reproducibility / Interdisciplinary)
         future_gaps = self._generate_from_future_directions(
-            request_id, synthesis_run_id, target_directions, target_paper_ids, total_papers
+            request_id, synthesis_run_id, target_directions, target_paper_ids, total_papers, project_domain, scope_label
         )
         for gap_data, links_data in future_gaps:
             gap_obj = self._persist_validated_gap(gap_data, links_data)
@@ -88,7 +98,7 @@ class CandidateResearchGapGenerator:
         # Strategy 4: Fallback Solitary Claim / Metric Evaluation Gap if few gaps generated
         if len(generated_gaps) < 2 and target_claims:
             fallback_gaps = self._generate_evaluation_gap(
-                request_id, synthesis_run_id, target_claims, target_paper_ids, total_papers
+                request_id, synthesis_run_id, target_claims, target_paper_ids, total_papers, project_domain, scope_label
             )
             for gap_data, links_data in fallback_gaps:
                 gap_obj = self._persist_validated_gap(gap_data, links_data)
@@ -141,6 +151,8 @@ class CandidateResearchGapGenerator:
         limitations: List[Dict[str, Any]],
         target_paper_ids: List[str],
         total_papers: int,
+        project_domain: str = "General Scientific Domain",
+        scope_label: str = "Analyzed corpus subset",
     ) -> List[Tuple[Dict[str, Any], List[Dict[str, Any]]]]:
         """Synthesizes author-reported limitations into candidate research gaps."""
         if not limitations:
@@ -181,17 +193,21 @@ class CandidateResearchGapGenerator:
                         "or unverified generalization when deployed on unseen data regimes."
                     ),
                     "category": "generalisation_gap",
-                    "research_domain": "Computer Science / AI",
+                    "research_domain": project_domain,
                     "related_research_questions": [
-                        "How do state-of-the-art models perform under severe covariate and semantic domain shift?",
-                        "What inductive biases or domain generalization objectives preserve performance on unseen distributions?"
+                        f"How do state-of-the-art {project_domain} models perform under covariate and cross-site distribution shift?",
+                        f"What generalization strategies preserve diagnostic/predictive reliability across unseen {project_domain} settings?"
                     ],
                     "rationale": (
-                        f"Reported in {len(p_ids)} separate studies as a primary operational limitation. "
-                        "Absence of standardized cross-domain transfer benchmarks leaves out-of-distribution performance unverified."
+                        f"Reported in {len(p_ids)} analyzed study/studies as an operational limitation. "
+                        "Absence of standardized cross-distribution validation leaves out-of-distribution performance unverified."
                     ),
-                    "observed_pattern": f"Consistent degradation noted across {len(p_ids)} retrieved studies when testing beyond training distributions.",
-                    "scope": f"Subset of {total_papers} retrieved papers",
+                    "observed_pattern": (
+                        f"Single-study observation of distribution-shift limitation in 1 analyzed study."
+                        if total_papers == 1
+                        else f"Limitation noted across {len(p_ids)} of {total_papers} analyzed studies beyond training distributions."
+                    ),
+                    "scope": scope_label,
                     "preliminary_confidence": 0.85,
                     "confidence_explanation": (
                         f"Directly supported by explicit author-reported limitation statements in {len(p_ids)} papers "
@@ -250,23 +266,23 @@ class CandidateResearchGapGenerator:
                         "or non-trivial inference latency are cited as major obstacles to edge or real-time deployment."
                     ),
                     "category": "deployment_gap",
-                    "research_domain": "Computer Science / AI",
+                    "research_domain": project_domain,
                     "related_research_questions": [
-                        "What model compression or sparse attention mechanisms maintain accuracy while reducing memory overhead?",
-                        "Can these methods be effectively adapted to hardware-constrained edge computing environments?"
+                        f"What efficiency optimizations maintain empirical accuracy while reducing communication and compute overhead in {project_domain}?",
+                        f"Can resource-efficient protocols operate reliably within constrained {project_domain} deployment environments?"
                     ],
                     "rationale": (
-                        f"Explicitly reported in {len(p_ids)} papers. While theoretical accuracy is high, resource-constrained "
+                        f"Explicitly reported in {len(p_ids)} analyzed study/studies. While benchmark accuracy is reported, resource-constrained "
                         "deployment remains unaddressed in the examined evaluations."
                     ),
-                    "observed_pattern": "Accuracy improvements correlate with super-linear scaling in computational resources.",
-                    "scope": f"Subset of {total_papers} retrieved papers",
+                    "observed_pattern": "Resource overhead and bandwidth constraints limit practical deployment.",
+                    "scope": scope_label,
                     "preliminary_confidence": 0.82,
-                    "confidence_explanation": f"Directly anchored in {len(scalability_lims)} limitation nodes with verified passage links.",
-                    "assumptions": ["Compute requirements cited by authors reflect fundamental algorithmic properties."],
+                    "confidence_explanation": f"Directly anchored in {len(scalability_lims)} limitation node(s) with verified passage links.",
+                    "assumptions": ["Compute requirements cited by authors reflect operational deployment constraints."],
                     "known_limitations": ["Hardware advancements may partially alleviate efficiency bottlenecks over time."],
                     "potential_counterexamples": [],
-                    "unresolved_questions": ["What is the Pareto frontier between model pruning and prediction accuracy?"],
+                    "unresolved_questions": ["What is the empirical trade-off between resource reduction and model accuracy?"],
                     "suggested_validation_queries": [
                         "model compression low-latency edge deployment",
                         "energy-efficient scalable inference benchmark"
@@ -293,6 +309,8 @@ class CandidateResearchGapGenerator:
         target_paper_ids: List[str],
         claims: List[Dict[str, Any]],
         total_papers: int,
+        project_domain: str = "General Scientific Domain",
+        scope_label: str = "Analyzed corpus subset",
     ) -> List[Tuple[Dict[str, Any], List[Dict[str, Any]]]]:
         """Identifies methods that have not been cross-evaluated across all standard benchmarks."""
         if not methods_by_paper or not datasets_by_paper:
@@ -342,17 +360,17 @@ class CandidateResearchGapGenerator:
                                 f"{m_name} directly against {d_name}."
                             ),
                             "category": "dataset_or_benchmark_gap",
-                            "research_domain": "Computer Science / AI",
+                            "research_domain": project_domain,
                             "related_research_questions": [
                                 f"Does {m_name} maintain its reported empirical performance when evaluated on {d_name}?",
                                 f"What unique distribution characteristics of {d_name} challenge {m_name}?"
                             ],
                             "rationale": (
-                                f"Observed cross-tabulation separation between {m_name} and {d_name} across {total_papers} papers. "
+                                f"Observed cross-tabulation separation between {m_name} and {d_name} across {total_papers} analyzed papers. "
                                 "Unified comparative baselines are lacking in the analyzed literature."
                             ),
-                            "observed_pattern": f"Zero co-occurrence between {m_name} and {d_name} in retrieved literature.",
-                            "scope": f"Subset of {total_papers} retrieved papers",
+                            "observed_pattern": f"Zero co-occurrence between {m_name} and {d_name} in analyzed literature.",
+                            "scope": scope_label,
                             "preliminary_confidence": 0.78,
                             "confidence_explanation": (
                                 f"Formulated by structural cross-tabulation gap across {len(all_related_pids)} distinct papers "
@@ -387,6 +405,28 @@ class CandidateResearchGapGenerator:
 
         return results
 
+    @staticmethod
+    def _clean_future_direction_title(raw_label: str) -> str:
+        """Converts raw future-work text into a grammatical, complete research-gap title."""
+        txt = re.sub(r"\s+", " ", (raw_label or "")).strip()
+        # Strip boilerplate lead-in phrases that corrupt gap titles
+        strip_patterns = [
+            r"^(?:the study concludes with future research directions aimed at|the authors suggest|furthermore, we highlight the current challenges and future research directions in|identifying key challenges and future research directions to|in future work,?\s*we\s*(?:plan to|will|aim to)?)\s+",
+        ]
+        for sp in strip_patterns:
+            txt = re.sub(sp, "", txt, flags=re.IGNORECASE).strip()
+        txt = re.sub(r"^[•\-\*]\s*", "", txt).strip()
+        words = txt.rstrip(".,;:").split()
+        # Trim to word boundary up to 11 words and drop dangling prepositions
+        if len(words) > 11:
+            words = words[:11]
+        while words and words[-1].lower() in {"at", "to", "in", "of", "for", "with", "and", "or", "the", "a", "an", "aimed"}:
+            words.pop()
+        cleaned = " ".join(words).strip()
+        if len(words) < 3:
+            return "Unresolved Future Methodological & Robustness Extensions"
+        return f"Future Research Gap: {cleaned[0].upper() + cleaned[1:]}"
+
     def _generate_from_future_directions(
         self,
         request_id: str,
@@ -394,6 +434,8 @@ class CandidateResearchGapGenerator:
         directions: List[Dict[str, Any]],
         target_paper_ids: List[str],
         total_papers: int,
+        project_domain: str = "General Scientific Domain",
+        scope_label: str = "Analyzed corpus subset",
     ) -> List[Tuple[Dict[str, Any], List[Dict[str, Any]]]]:
         """Synthesizes author-proposed future work into candidate research gaps."""
         if not directions:
@@ -401,13 +443,15 @@ class CandidateResearchGapGenerator:
 
         results = []
         d = directions[0]
+        raw_lbl = re.sub(r"\s+", " ", str(d.get("label") or "")).strip()
+        clean_title = self._clean_future_direction_title(raw_lbl)
         pid = d.get("paper_id")
         links = []
         if pid:
             links.append({
                 "paper_id": pid,
                 "relationship_type": "reports_future_direction",
-                "contribution_explanation": f"Author proposes future investigation: {d['label']}",
+                "contribution_explanation": f"Author proposes future investigation: {raw_lbl}",
                 "relevance_score": 0.88,
             })
 
@@ -415,32 +459,32 @@ class CandidateResearchGapGenerator:
             {
                 "synthesis_run_id": run_id,
                 "research_request_id": request_id,
-                "title": f"Investigating {d['label'][:70]}",
+                "title": clean_title,
                 "description": (
-                    f"Authors in the analyzed literature explicitly identify '{d['label']}' as an open, "
+                    f"Authors in the analyzed literature explicitly identify '{raw_lbl}' as an open, "
                     "unresolved research trajectory requiring systematic investigation."
                 ),
                 "category": "methodological_gap",
-                "research_domain": "Computer Science / AI",
+                "research_domain": project_domain,
                 "related_research_questions": [
-                    f"What architectural modifications are required to realize {d['label']}?",
+                    f"What architectural or methodological extensions are required to address: {raw_lbl[:120]}?",
                     "What empirical performance gains or trade-offs emerge from this direction?"
                 ],
                 "rationale": (
                     "Directly motivated by author-stated future research priorities. "
-                    "Represents a natural progression acknowledged by researchers in the domain."
+                    "Represents a candidate trajectory requiring external verification against broader literature."
                 ),
                 "observed_pattern": "Explicit future direction documented in evidence graph.",
-                "scope": f"Subset of {total_papers} retrieved papers",
-                "preliminary_confidence": 0.75,
+                "scope": scope_label,
+                "preliminary_confidence": 0.72 if total_papers == 1 else 0.75,
                 "confidence_explanation": "Anchored directly in author-reported future work node with paper provenance.",
-                "assumptions": ["The proposed future direction has not yet become saturated in contemporary literature."],
-                "known_limitations": ["Requires explicit search in later literature to confirm absence of recent implementations."],
+                "assumptions": ["The proposed future direction has not yet been fully resolved in recent external literature."],
+                "known_limitations": ["Single-study author proposal; requires counterevidence verification before promotion."],
                 "potential_counterexamples": [],
                 "unresolved_questions": ["What baseline models should serve as comparative controls?"],
                 "suggested_validation_queries": [
-                    f'"{d["label"][:40]}" implementation evaluation',
-                    f'recent progress in "{d["label"][:40]}"'
+                    f'"{clean_title[:45]}" implementation evaluation',
+                    f'recent progress in "{clean_title[:45]}"'
                 ],
                 "supporting_paper_ids": [pid] if pid else [],
                 "supporting_claim_ids": [],
@@ -462,6 +506,8 @@ class CandidateResearchGapGenerator:
         claims: List[Dict[str, Any]],
         target_paper_ids: List[str],
         total_papers: int,
+        project_domain: str = "General Scientific Domain",
+        scope_label: str = "Analyzed corpus subset",
     ) -> List[Tuple[Dict[str, Any], List[Dict[str, Any]]]]:
         """Fallback evaluation gap when standard patterns are sparse."""
         if not claims:
@@ -486,18 +532,18 @@ class CandidateResearchGapGenerator:
                 "research_request_id": request_id,
                 "title": "Cross-Methodological Replication and Standardized Evaluation Gap",
                 "description": (
-                    f"Reported scientific claims such as '{c['label'][:60]}...' lack standardized, "
-                    f"multi-study replication across the {total_papers} retrieved papers."
+                    f"Reported scientific claims such as '{c['label'][:120]}' lack standardized, "
+                    f"multi-study replication across the {total_papers} analyzed study/studies."
                 ),
                 "category": "reproducibility_gap",
-                "research_domain": "Computer Science / AI",
+                "research_domain": project_domain,
                 "related_research_questions": [
-                    "Can reported findings be independently reproduced under identical experimental conditions?",
-                    "How sensitive are results to hyperparameter variations and random seed initialization?"
+                    f"Can reported findings in {project_domain} be independently reproduced under standardized evaluation protocols?",
+                    "How sensitive are reported outcomes to cross-cohort or cross-institutional variations?"
                 ],
                 "rationale": "Singular reporting in literature without replicated independent empirical verification.",
                 "observed_pattern": "Solitary scientific claim supported by a single publication.",
-                "scope": f"Subset of {total_papers} retrieved papers",
+                "scope": scope_label,
                 "preliminary_confidence": 0.72,
                 "confidence_explanation": "Identified as a solitary claim in the Phase 3 Evidence Graph.",
                 "assumptions": ["Evaluation protocols may differ between unstandardized laboratory setups."],

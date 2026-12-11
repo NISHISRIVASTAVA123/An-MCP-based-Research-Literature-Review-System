@@ -34,11 +34,22 @@ def _format_authors_apa(authors: List[str]) -> str:
 def _format_authors_short(authors: List[str]) -> str:
     if not authors:
         return "Unknown Author"
-    first = authors[0].split(",")[0].split()[-1] if authors[0].strip() else "Unknown"
+
+    def _surname(raw_author: str) -> str:
+        clean = (raw_author or "").strip()
+        if not clean:
+            return "Unknown"
+        if "," in clean:
+            # "Surname, First Initial."
+            return clean.split(",", 1)[0].strip() or "Unknown"
+        parts = [p for p in clean.split() if p.lower().rstrip(".") not in {"jr", "sr", "ii", "iii", "iv", "phd", "md"}]
+        return parts[-1] if parts else clean.split()[-1]
+
+    first = _surname(authors[0])
     if len(authors) == 1:
         return first
     if len(authors) == 2:
-        second = authors[1].split(",")[0].split()[-1] if authors[1].strip() else "et al."
+        second = _surname(authors[1])
         return f"{first} & {second}"
     return f"{first} et al."
 
@@ -198,7 +209,17 @@ class CitationService:
     def build_bibliography_markdown(self, citations: List[Any], style: str = "APA") -> Tuple[str, List[Dict[str, Any]]]:
         """Builds clean formatted bibliography markdown and AST list items."""
         chosen = style if style in SUPPORTED_CITATION_STYLES else "APA"
-        resolved_or_all = sorted(citations, key=lambda c: c.bibliography_number)
+        cited_only = [
+            c for c in citations
+            if (c.is_in_bibliography or not c.is_resolved)
+        ]
+        if chosen == "APA":
+            resolved_or_all = sorted(
+                cited_only,
+                key=lambda c: ((c.formatted_entries or {}).get("APA", "").lower(), c.bibliography_number),
+            )
+        else:
+            resolved_or_all = sorted(cited_only, key=lambda c: c.bibliography_number)
         if not resolved_or_all:
             msg = "No publications were cited in this report scope."
             return msg, [{"type": "paragraph", "text": msg}]

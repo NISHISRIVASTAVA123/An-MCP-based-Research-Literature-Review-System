@@ -251,7 +251,7 @@ export const GapAssessmentView: React.FC<GapAssessmentViewProps> = ({ requestId 
         </div>
 
         <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-          <button
+          <button title="Perform this action"
             onClick={handleRunAllAssessments}
             disabled={isRunning}
             className="btn btn-sm"
@@ -270,7 +270,7 @@ export const GapAssessmentView: React.FC<GapAssessmentViewProps> = ({ requestId 
           </button>
 
           {selectedAssessment && (
-            <button
+            <button title="Re-run coverage-aware assessment for the selected gap"
               onClick={handleReassessSelected}
               disabled={isRunning}
               className="btn btn-sm"
@@ -336,7 +336,7 @@ export const GapAssessmentView: React.FC<GapAssessmentViewProps> = ({ requestId 
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button
+            <button title="Switch to this tab view"
               key={t.id}
               onClick={() => setActiveTab(t.id as any)}
               className="btn btn-sm"
@@ -376,7 +376,7 @@ export const GapAssessmentView: React.FC<GapAssessmentViewProps> = ({ requestId 
                 const active = selectedAssessment?.id === a.id;
                 const badge = CLASS_STYLE[a.final_classification] || CLASS_STYLE.inconclusive_due_to_insufficient_coverage;
                 return (
-                  <button
+                  <button title="Select this candidate gap to inspect its detailed breakdown"
                     key={a.id}
                     onClick={() => setSelectedAssessment(a)}
                     style={{
@@ -434,7 +434,7 @@ export const GapAssessmentView: React.FC<GapAssessmentViewProps> = ({ requestId 
                     <AlertTriangle size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
                     <b>Upstream Data Changed:</b> {selectedAssessment.stale_reason}
                   </span>
-                  <button onClick={handleReassessSelected} className="btn btn-sm" style={{ background: '#d97706', color: '#fff', border: 'none', padding: '0.3rem 0.65rem' }}>
+                  <button title="Re-run coverage-aware assessment for the selected gap" onClick={handleReassessSelected} className="btn btn-sm" style={{ background: '#d97706', color: '#fff', border: 'none', padding: '0.3rem 0.65rem' }}>
                     Reassess Now
                   </button>
                 </div>
@@ -766,7 +766,7 @@ export const GapAssessmentView: React.FC<GapAssessmentViewProps> = ({ requestId 
                       <textarea value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} rows={2} placeholder="Document rationale for classification adjustment or refinement..." style={{ width: '100%', padding: '0.45rem', background: '#0f172a', color: '#fff', border: '1px solid rgba(255,255,255,0.18)', borderRadius: '0.4rem' }} />
                     </div>
 
-                    <button onClick={handleSubmitReview} disabled={isLoading} className="btn btn-sm" style={{ background: '#9333ea', color: '#fff', border: 'none', padding: '0.45rem 0.95rem', fontWeight: 600 }}>
+                    <button title="Save human gap-assessment review while preserving automated scores" onClick={handleSubmitReview} disabled={isLoading} className="btn btn-sm" style={{ background: '#9333ea', color: '#fff', border: 'none', padding: '0.45rem 0.95rem', fontWeight: 600 }}>
                       <Flag size={14} />
                       <span>Save Review (Preserve Automated Original)</span>
                     </button>

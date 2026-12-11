@@ -368,7 +368,7 @@ export const ClaimVerificationView: React.FC<ClaimVerificationViewProps> = ({ re
         </div>
 
         <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
-          <button
+          <button title="Decompose and verify atomic claims for the selected gap against the evidence graph"
             onClick={handleVerifySelectedGap}
             disabled={!selectedGap || isVerifying}
             className="btn btn-sm"
@@ -386,7 +386,7 @@ export const ClaimVerificationView: React.FC<ClaimVerificationViewProps> = ({ re
             <span>{isVerifying ? 'Verifying Claims...' : 'Verify Selected Gap Claims'}</span>
           </button>
 
-          <button
+          <button title="Verify atomic claims for all candidate gaps against the evidence graph"
             onClick={handleVerifyAllGaps}
             disabled={gaps.length === 0 || isVerifying}
             className="btn btn-sm"
@@ -468,7 +468,7 @@ export const ClaimVerificationView: React.FC<ClaimVerificationViewProps> = ({ re
                 {gaps.map((g) => {
                   const active = selectedGap?.id === g.id;
                   return (
-                    <button
+                    <button title="Select this candidate gap to inspect its detailed breakdown"
                       key={g.id}
                       onClick={() => setSelectedGap(g)}
                       style={{
@@ -712,7 +712,7 @@ export const ClaimVerificationView: React.FC<ClaimVerificationViewProps> = ({ re
                   const Icon = t.icon;
                   const active = activeTab === t.id;
                   return (
-                    <button
+                    <button title="Switch to this tab view"
                       key={t.id}
                       onClick={() => setActiveTab(t.id as any)}
                       className="btn btn-sm"
@@ -762,7 +762,7 @@ export const ClaimVerificationView: React.FC<ClaimVerificationViewProps> = ({ re
                               </div>
                             </div>
 
-                            <button
+                            <button title="Reject or accept this evidence relationship link"
                               onClick={() => handleRejectRelationship(rel)}
                               className="btn btn-sm"
                               style={{
@@ -827,7 +827,7 @@ export const ClaimVerificationView: React.FC<ClaimVerificationViewProps> = ({ re
                     </div>
                     <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
                       {['ALL', 'SUPPORTS', 'CONTRADICTS', 'QUALIFIES', 'PARTIALLY_SUPPORTS', 'PARTIALLY_CONTRADICTS', 'RELATED_TO', 'HAS_EVIDENCE'].map((rt) => (
-                        <button
+                        <button title="Filter displayed items by this category"
                           key={rt}
                           onClick={() => setGraphRelFilter(rt)}
                           style={{
@@ -1045,7 +1045,7 @@ export const ClaimVerificationView: React.FC<ClaimVerificationViewProps> = ({ re
                         />
                       </div>
 
-                      <button
+                      <button title="Save human claim-verification review while preserving automated scores"
                         onClick={handleSubmitReview}
                         disabled={isLoading}
                         className="btn btn-sm"

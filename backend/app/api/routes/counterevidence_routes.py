@@ -336,7 +336,7 @@ def get_gap_counterevidence_evidence_items(
 
 @router.get(
     "/gaps/{gap_id}/counterevidence/profile",
-    response_model=CounterevidenceProfileResponse,
+    response_model=Optional[CounterevidenceProfileResponse],
     summary="Get the aggregated counterevidence profile and impact classification for a gap",
 )
 def get_gap_counterevidence_profile(
@@ -346,10 +346,7 @@ def get_gap_counterevidence_profile(
     repo = CounterevidenceRepository(db)
     profile = repo.get_profile_by_gap(gap_id)
     if not profile:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Counterevidence profile for candidate gap '{gap_id}' has not been generated yet.",
-        )
+        return None
     return profile
 
 
@@ -440,7 +437,7 @@ def get_gap_counterevidence_evidence_shorthand(gap_id: str, db: Session = Depend
 
 @router.get(
     "/counterevidence/gaps/{gap_id}/profile",
-    response_model=CounterevidenceProfileResponse,
+    response_model=Optional[CounterevidenceProfileResponse],
     summary="Get profile (shorthand)",
 )
 def get_gap_counterevidence_profile_shorthand(gap_id: str, db: Session = Depends(get_db)):
