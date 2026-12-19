@@ -12,79 +12,10 @@ import math
 from typing import Dict, Any, List, Optional, Tuple
 import numpy as np
 
+from backend.app.services.evaluation.metric_registry import METRIC_REGISTRY_MAP
 
-METRIC_REGISTRY: Dict[str, Dict[str, str]] = {
-    "precision_at_k": {
-        "formula": "|Relevant ∩ TopK| / K",
-        "range": "0.0 - 1.0",
-        "interpretation": "Fraction of top-K retrieved items that match expert reference relevance.",
-    },
-    "recall_at_k": {
-        "formula": "|Relevant ∩ TopK| / |Total Relevant|",
-        "range": "0.0 - 1.0",
-        "interpretation": "Fraction of all reference relevant items recovered within Top-K.",
-    },
-    "f1_score": {
-        "formula": "2 * (P * R) / (P + R)",
-        "range": "0.0 - 1.0",
-        "interpretation": "Harmonic mean balancing precision and recall.",
-    },
-    "mrr": {
-        "formula": "(1 / Q) * sum(1 / rank_first_relevant)",
-        "range": "0.0 - 1.0",
-        "interpretation": "Mean Reciprocal Rank measuring top-rank placement quality.",
-    },
-    "ndcg_at_k": {
-        "formula": "DCG@K / IDCG@K",
-        "range": "0.0 - 1.0",
-        "interpretation": "Normalized Discounted Cumulative Gain for graded ranking agreement.",
-    },
-    "macro_f1": {
-        "formula": "mean(F1_class for all observed reference classes)",
-        "range": "0.0 - 1.0",
-        "interpretation": "Class-balanced F1 preventing majority-class inflation on imbalanced gap labels.",
-    },
-    "false_gap_rate": {
-        "formula": "FP_strong_or_promising / total_non_gap_cases",
-        "range": "0.0 - 1.0 (lower is better)",
-        "interpretation": "Central hypothesis metric: rate at which already-addressed or inconclusive items are falsely promoted as valid gaps.",
-    },
-    "genuine_gap_recall": {
-        "formula": "TP_strong_or_promising / total_reference_opportunities",
-        "range": "0.0 - 1.0",
-        "interpretation": "Recall over genuine research opportunities ensuring low FGR is not achieved by rejecting everything.",
-    },
-    "genuine_gap_precision": {
-        "formula": "TP_strong_or_promising / total_predicted_opportunities",
-        "range": "0.0 - 1.0",
-        "interpretation": "Precision among predicted research opportunities.",
-    },
-    "citation_validity": {
-        "formula": "valid_cited_paper_ids / total_cited_paper_ids",
-        "range": "0.0 - 1.0",
-        "interpretation": "Fraction of cited paper IDs that actually exist in the permitted benchmark corpus.",
-    },
-    "passage_validity": {
-        "formula": "valid_attributed_quotations / total_supplied_quotations",
-        "range": "0.0 - 1.0",
-        "interpretation": "Fraction of supplied quotes matching normalized text inside their attributed paper.",
-    },
-    "evidence_grounding_rate": {
-        "formula": "verified_substantive_claims / total_substantive_claims",
-        "range": "0.0 - 1.0",
-        "interpretation": "Share of generated report claims directly linked to traceable evidence passages.",
-    },
-    "brier_score": {
-        "formula": "mean((confidence_i - correct_i)^2)",
-        "range": "0.0 - 1.0 (lower is better)",
-        "interpretation": "Mean squared error of probability/confidence estimates against correctness.",
-    },
-    "ece": {
-        "formula": "sum((|B_m| / N) * |acc(B_m) - conf(B_m)|)",
-        "range": "0.0 - 1.0 (lower is better)",
-        "interpretation": "Expected Calibration Error measuring confidence over/under-estimation across bins.",
-    },
-}
+# Preserved canonical dictionary keyed by internal metric ID for full backward compatibility
+METRIC_REGISTRY: Dict[str, Dict[str, Any]] = dict(METRIC_REGISTRY_MAP)
 
 
 class MetricsService:

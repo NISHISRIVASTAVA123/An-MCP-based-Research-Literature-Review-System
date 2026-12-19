@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ResearchRequest,
   ResearchRequestCreate,
@@ -30,14 +30,83 @@ import { ClaimVerificationView } from './components/ClaimVerificationView';
 import { GapAssessmentView } from './components/GapAssessmentView';
 import { ReportGenerationView } from './components/ReportGenerationView';
 import { EvaluationDashboardView } from './components/EvaluationDashboardView';
+import { MetricDetailView } from './components/MetricDetailView';
 import { EvidenceViewModal } from './components/EvidenceViewModal';
 import { PaperModal } from './components/PaperModal';
 import { HistoryModal } from './components/HistoryModal';
 import { McpModal } from './components/McpModal';
 import { AlertCircle, FlaskConical } from 'lucide-react';
 
+interface ParsedEvalRoute {
+  isEvaluation: boolean;
+  experimentId?: string;
+  runId?: string;
+  metricSlug?: string;
+  config?: string | null;
+  domain?: string | null;
+  tab?: string | null;
+}
+
+function parseEvaluationLocation(pathname: string, search: string): ParsedEvalRoute {
+  const params = new URLSearchParams(search || '');
+  const config = params.get('config');
+  const domain = params.get('domain');
+  const tab = params.get('tab');
+
+  // /evaluation/:experimentId/runs/:runId/metrics/:metricSlug
+  let m = pathname.match(/^\/evaluation\/([^/]+)\/runs\/([^/]+)\/metrics\/([^/]+)\/?$/);
+  if (m) {
+    return {
+      isEvaluation: true,
+      experimentId: decodeURIComponent(m[1]),
+      runId: decodeURIComponent(m[2]),
+      metricSlug: decodeURIComponent(m[3]),
+      config,
+      domain,
+      tab,
+    };
+  }
+  // /evaluation/:experimentId/metrics/:metricSlug
+  m = pathname.match(/^\/evaluation\/([^/]+)\/metrics\/([^/]+)\/?$/);
+  if (m) {
+    return {
+      isEvaluation: true,
+      experimentId: decodeURIComponent(m[1]),
+      metricSlug: decodeURIComponent(m[2]),
+      config,
+      domain,
+      tab,
+    };
+  }
+  // /evaluation/:experimentId
+  m = pathname.match(/^\/evaluation\/([^/]+)\/?$/);
+  if (m) {
+    return {
+      isEvaluation: true,
+      experimentId: decodeURIComponent(m[1]),
+      config,
+      domain,
+      tab,
+    };
+  }
+  if (pathname === '/evaluation' || pathname === '/evaluation/') {
+    return { isEvaluation: true, tab, config, domain };
+  }
+  return { isEvaluation: false };
+}
+
 export function App() {
-  const [activeStep, setActiveStep] = useState<'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence' | 'verification' | 'assessment' | 'report' | 'evaluation'>('form');
+  const initialRoute = typeof window !== 'undefined'
+    ? parseEvaluationLocation(window.location.pathname, window.location.search)
+    : { isEvaluation: false };
+
+  const [activeStep, setActiveStep] = useState<'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence' | 'verification' | 'assessment' | 'report' | 'evaluation'>(
+    initialRoute.isEvaluation ? 'evaluation' : 'form'
+  );
+  const [evalRoute, setEvalRoute] = useState<ParsedEvalRoute>(initialRoute);
+  const [lastDashboardTab, setLastDashboardTab] = useState<string>(initialRoute.tab || 'overview');
+  const [lastDashboardExpId, setLastDashboardExpId] = useState<string | null>(initialRoute.experimentId || null);
+
   const [currentRequest, setCurrentRequest] = useState<ResearchRequest | null>(null);
   const [currentStrategy, setCurrentStrategy] = useState<SearchStrategy | null>(null);
   const [lastExecution, setLastExecution] = useState<SearchExecutionSummary | undefined>(undefined);
@@ -50,6 +119,43 @@ export function App() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseEvaluationLocation(window.location.pathname, window.location.search);
+      setEvalRoute(parsed);
+      if (parsed.isEvaluation) {
+        setActiveStep('evaluation');
+        if (parsed.experimentId) setLastDashboardExpId(parsed.experimentId);
+        if (parsed.tab) setLastDashboardTab(parsed.tab);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigateStep = (step: typeof activeStep) => {
+    setActiveStep(step);
+    if (step === 'evaluation') {
+      const targetUrl = lastDashboardExpId ? `/evaluation/${encodeURIComponent(lastDashboardExpId)}?tab=${encodeURIComponent(lastDashboardTab)}` : '/evaluation';
+      window.history.pushState({}, '', targetUrl);
+      setEvalRoute(parseEvaluationLocation(targetUrl.split('?')[0], targetUrl.includes('?') ? `?${targetUrl.split('?')[1]}` : ''));
+    } else if (window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+      setEvalRoute({ isEvaluation: false });
+    }
+  };
+
+  const navigateEvaluationUrl = (url: string) => {
+    window.history.pushState({}, '', url);
+    const [p, s] = url.split('?');
+    const parsed = parseEvaluationLocation(p, s ? `?${s}` : '');
+    setEvalRoute(parsed);
+    setActiveStep('evaluation');
+    if (parsed.experimentId) setLastDashboardExpId(parsed.experimentId);
+    if (parsed.tab) setLastDashboardTab(parsed.tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleCreateRequest = async (payload: ResearchRequestCreate) => {
     setIsLoading(true);
@@ -158,7 +264,7 @@ export function App() {
         onOpenHistory={() => setIsHistoryOpen(true)}
         onOpenMcp={() => setIsMcpOpen(true)}
         activeStep={activeStep}
-        onSelectStep={setActiveStep}
+        onSelectStep={navigateStep}
       />
 
       {/* Global Error Banner */}
@@ -181,11 +287,11 @@ export function App() {
 
       {/* Main Two-Column Layout (Sidebar + Work Area) */}
       <div className="two-col-layout">
-        {/* Left Sidebar: 12-Week 9-Phase Research Roadmap */}
-        <PhaseRoadmap currentActiveStep={activeStep} onSelectStep={setActiveStep} />
+        {/* Left Sidebar: 9-Phase Research Roadmap */}
+        <PhaseRoadmap currentActiveStep={activeStep} onSelectStep={navigateStep} />
 
         {/* Right Work Area */}
-        <main style={{ padding: '2rem 2.5rem', background: '#f0f2ff', flex: 1, minWidth: 0 }}>
+        <main className="work-main">
           {activeStep === 'form' && (
             <ResearchForm
               onSubmit={handleCreateRequest}
@@ -264,10 +370,29 @@ export function App() {
             />
           )}
 
-          {activeStep === 'evaluation' && (
+          {activeStep === 'evaluation' && evalRoute.experimentId && evalRoute.metricSlug ? (
+            <MetricDetailView
+              experimentId={evalRoute.experimentId}
+              metricSlug={evalRoute.metricSlug}
+              initialConfig={evalRoute.config}
+              initialRunId={evalRoute.runId}
+              initialDomain={evalRoute.domain}
+              onNavigateMetric={navigateEvaluationUrl}
+              onBackToEvaluation={() =>
+                navigateEvaluationUrl(
+                  `/evaluation/${encodeURIComponent(evalRoute.experimentId!)}?tab=${encodeURIComponent(lastDashboardTab || 'overview')}`
+                )
+              }
+            />
+          ) : activeStep === 'evaluation' && (
             <EvaluationDashboardView
               currentRequestId={currentRequest?.id}
               currentRequestTopic={currentRequest?.topic}
+              initialExperimentId={lastDashboardExpId}
+              initialTab={lastDashboardTab}
+              onNavigateMetric={navigateEvaluationUrl}
+              onSelectExperiment={(eid) => setLastDashboardExpId(eid)}
+              onTabChange={(t) => setLastDashboardTab(t)}
             />
           )}
 

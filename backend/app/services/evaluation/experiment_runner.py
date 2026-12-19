@@ -35,6 +35,12 @@ from backend.app.services.evaluation.live_llm.quota_manager import RequestQuotaM
 from backend.app.services.evaluation.live_llm.schemas import LiveLLMConfigInput
 from backend.app.services.evaluation.live_llm.token_estimator import estimate_experiment_budget
 from backend.app.services.evaluation.metrics_service import MetricsService
+from backend.app.services.evaluation.metric_registry import (
+    CONFIGURATION_METADATA,
+    METRIC_DEFINITIONS,
+    METRIC_REGISTRY_MAP,
+    get_config_display_name,
+)
 from backend.app.services.evaluation.statistics_service import StatisticalAnalysisService
 from backend.app.services.evaluation.mcp_and_robustness_service import McpAndRobustnessEvaluator
 
@@ -672,15 +678,55 @@ class ExperimentRunner:
         summary = rep.statistical_summary if rep else {}
 
         if fmt == "json":
-            content = json.dumps({"experiment": exp.name, "id": exp.id, "summary": summary}, indent=2).encode("utf-8")
+            cfg_display = {}
+            for cfg, st in (summary.get("configurations") or {}).items():
+                cfg_display[cfg] = {
+                    "configuration_id": cfg,
+                    "display_name": get_config_display_name(cfg),
+                    "metrics": [
+                        {
+                            "metric_id": mk,
+                            "display_name": METRIC_REGISTRY_MAP[mk]["displayName"] if mk in METRIC_REGISTRY_MAP else mk,
+                            "value": st[mk].get("mean") if isinstance(st.get(mk), dict) else st.get(mk),
+                        }
+                        for mk in (
+                            "false_gap_rate", "gap_accuracy", "gap_macro_f1", "genuine_gap_recall",
+                            "counterevidence_recall", "citation_validity", "passage_validity",
+                            "evidence_grounding_rate", "citation_precision", "brier_score", "ece",
+                        )
+                        if mk in st
+                    ],
+                }
+            content = json.dumps({
+                "experiment": exp.name,
+                "id": exp.id,
+                "summary": summary,
+                "configuration_labels": {c: get_config_display_name(c) for c in (summary.get("configurations") or {})},
+                "human_readable_metrics": cfg_display,
+            }, indent=2).encode("utf-8")
             return {"filename": f"phase9_{exp.id[:8]}.json", "media_type": "application/json", "bytes": content}
         if fmt == "csv":
             out = io.StringIO()
             w = csv.writer(out)
-            w.writerow(["Configuration", "Gap Accuracy", "Macro-F1", "False Gap Rate", "Genuine Gap Recall", "CE Recall", "Citation Validity", "Passage Validity", "Grounding Rate", "Citation Prec", "Mean Runtime (ms)", "LLM Tokens"])
+            w.writerow([
+                "Configuration ID",
+                "Configuration Display Name",
+                "Research-Gap Classification Accuracy",
+                "Macro-Averaged F1 Score",
+                "False Research-Gap Rate (FGR)",
+                "Genuine Opportunity Recall",
+                "Counterevidence Recall",
+                "Citation Validity Rate",
+                "Passage Grounding Validity Rate",
+                "Evidence Grounding Rate",
+                "Citation Precision",
+                "Execution Time (ms)",
+                "LLM Token Consumption",
+            ])
             for cfg, stats in (summary.get("configurations") or {}).items():
                 w.writerow([
                     cfg,
+                    get_config_display_name(cfg),
                     (stats.get("gap_accuracy") or {}).get("mean", ""),
                     (stats.get("gap_macro_f1") or {}).get("mean", ""),
                     (stats.get("false_gap_rate") or {}).get("mean", ""),
@@ -698,8 +744,12 @@ class ExperimentRunner:
             md = rep.markdown_content if rep else f"# Experiment {exp.name}\nStatus: {exp.status}"
             return {"filename": f"phase9_{exp.id[:8]}.md", "media_type": "text/markdown", "bytes": md.encode("utf-8")}
         if fmt == "pdf":
+            import html as html_lib
             md = rep.markdown_content if rep else f"<h1>Experiment {exp.name}</h1><p>Status: {exp.status}</p>"
-            html_str = f"<html><body style='font-family:Georgia,serif;font-size:11pt;'><pre style='white-space:pre-wrap;'>{md}</pre></body></html>"
+            html_str = (
+                "<html><body style='font-family:Georgia,serif;font-size:10.5pt;line-height:1.45;'>"
+                f"<pre style='white-space:pre-wrap;font-family:Georgia,serif;'>{html_lib.escape(md)}</pre></body></html>"
+            )
             mediabox = pymupdf.paper_rect("a4")
             where = mediabox + (40, 40, -40, -40)
             buf = BytesIO()
@@ -729,32 +779,45 @@ class ExperimentRunner:
             f"- **Datasets:** `{', '.join(summary['datasets_evaluated'])}` (`{summary['total_gap_instances']}` annotated gap instances across `{summary['repetitions']}` repetition(s))",
             "",
             "## Configuration Comparison Table",
-            "| Configuration | Accuracy | Macro-F1 | FGR | CE Recall | Genuine Gap Recall | Citation Validity | Grounding | Runtime (ms) | LLM Tokens |",
+            "| Configuration (`id`) | Research-Gap Classification Accuracy | Macro-Averaged F1 Score | False Research-Gap Rate (FGR) | Counterevidence Recall | Genuine Opportunity Recall | Citation Validity Rate | Evidence Grounding Rate | Execution Time (ms) | LLM Token Consumption |",
             "|---|---|---|---|---|---|---|---|---|---|",
         ]
         for cfg, st in summary["configurations"].items():
             lines.append(
-                f"| `{cfg}` | {(st.get('gap_accuracy') or {}).get('mean', 'n/a')} | "
-                f"{(st.get('gap_macro_f1') or {}).get('mean', 'n/a')} | "
-                f"{(st.get('false_gap_rate') or {}).get('mean', 'n/a')} | "
-                f"{(st.get('counterevidence_recall') or {}).get('mean', 'n/a')} | "
-                f"{(st.get('genuine_gap_recall') or {}).get('mean', 'n/a')} | "
-                f"{(st.get('citation_validity') or {}).get('mean', 'n/a')} | "
-                f"{(st.get('evidence_grounding_rate') or {}).get('mean', 'n/a')} | "
-                f"{(st.get('runtime_stats') or {}).get('mean', 'n/a')} | {st.get('total_llm_tokens') or 'offline'} |"
+                f"| {get_config_display_name(cfg)} (`{cfg}`) | {(st.get('gap_accuracy') or {}).get('mean', 'Not available')} | "
+                f"{(st.get('gap_macro_f1') or {}).get('mean', 'Not available')} | "
+                f"{(st.get('false_gap_rate') or {}).get('mean', 'Not available')} | "
+                f"{(st.get('counterevidence_recall') or {}).get('mean', 'Not available')} | "
+                f"{(st.get('genuine_gap_recall') or {}).get('mean', 'Not available')} | "
+                f"{(st.get('citation_validity') or {}).get('mean', 'Not available')} | "
+                f"{(st.get('evidence_grounding_rate') or {}).get('mean', 'Not available')} | "
+                f"{(st.get('runtime_stats') or {}).get('mean', 'Not available')} | {st.get('total_llm_tokens') or 'Not applicable (offline)'} |"
             )
         if summary.get("mcp_evaluation"):
             me = summary["mcp_evaluation"]
             lines.extend([
                 "",
                 "## MCP Orchestration Overhead",
-                f"- Tools Registered: `{me.get('registered_tools_count')}` | Direct Mean: `{me.get('direct_mean_ms')} ms` | MCP Mean: `{me.get('mcp_mean_ms')} ms` | Overhead: `{me.get('mcp_serialization_overhead_ms')} ms` | Error Recovery: `{me.get('structured_error_recovery_ok')}`",
+                f"- Tools Registered: `{me.get('registered_tools_count')}` | Direct Call Mean: `{me.get('direct_mean_ms')} ms` | MCP Dispatch Mean: `{me.get('mcp_mean_ms')} ms` | MCP Orchestration Overhead: `{me.get('mcp_serialization_overhead_ms')} ms` | Structured Error Recovery: `{me.get('structured_error_recovery_ok')}`",
             ])
         if summary.get("robustness_evaluation"):
             re = summary["robustness_evaluation"]
             lines.extend([
                 "",
                 "## Robustness Stress Summary",
-                f"- Scenarios Passed: `{re.get('passed_count')}/{re.get('total_stress_scenarios')}` (`{re.get('robustness_pass_rate')}`)",
+                f"- Stress Scenarios Passed: `{re.get('passed_count')}/{re.get('total_stress_scenarios')}` (Robustness Test Pass Rate: `{re.get('robustness_pass_rate')}`)",
             ])
+
+        lines.extend([
+            "",
+            "## Evaluation Metric Glossary",
+            "| Metric Name (`metric_id`) | Abbr. | Formula | Preferred | Key Limitation |",
+            "|---|---|---|---|---|",
+        ])
+        for md_item in METRIC_DEFINITIONS[:14]:
+            lim0 = (md_item.get("limitations") or ["Subject to evaluated corpus scope."])[0]
+            lines.append(
+                f"| {md_item['displayName']} (`{md_item['id']}`) | {md_item['abbreviation']} | "
+                f"`{md_item['formula']}` | {md_item['preferredDirection']} | {lim0} |"
+            )
         return "\n".join(lines)

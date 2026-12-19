@@ -6,8 +6,9 @@ and Research Gap Assessment (Phase 1).
 
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.app.core.config import settings
@@ -94,10 +95,22 @@ def health_check():
     }
 
 
-# Mount built frontend static files if available
+# Mount built frontend static files if available (including SPA fallback for deep links like /evaluation/:id/metrics/:slug)
 frontend_dist_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "frontend", "dist")
 if os.path.exists(frontend_dist_path):
-    app.mount("/", StaticFiles(directory=frontend_dist_path, html=True), name="frontend")
+    assets_dir = os.path.join(frontend_dist_path, "assets")
+    if os.path.exists(assets_dir):
+        app.mount("/assets", StaticFiles(directory=assets_dir), name="frontend-assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa_fallback(full_path: str):
+        if full_path.startswith("api/") or full_path in ("docs", "redoc", "openapi.json"):
+            raise HTTPException(status_code=404, detail="Not Found")
+        candidate = os.path.abspath(os.path.join(frontend_dist_path, full_path))
+        dist_abs = os.path.abspath(frontend_dist_path)
+        if full_path and os.path.commonpath([candidate, dist_abs]) == dist_abs and os.path.isfile(candidate):
+            return FileResponse(candidate)
+        return FileResponse(os.path.join(frontend_dist_path, "index.html"))
 else:
     @app.get("/", tags=["Health"])
     def root_status():

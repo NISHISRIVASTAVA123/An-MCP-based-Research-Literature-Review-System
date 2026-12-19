@@ -43,7 +43,7 @@ export const Header: React.FC<HeaderProps> = ({
         boxShadow: '0 4px 24px rgba(0,0,0,0.25)',
       }}
     >
-      <div className="app-container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', padding: '0 1.5rem', height: 64 }}>
+      <div className="app-container header-bar-inner" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.65rem 1rem', padding: '0.5rem 1rem', minHeight: 64 }}>
         {/* Brand */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
           <div style={{
@@ -75,7 +75,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Step Indicator — center (compact horizontal scroll safe) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', overflowX: 'auto', scrollbarWidth: 'none' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', overflowX: 'auto', scrollbarWidth: 'none', minWidth: 0, flex: '1 1 240px', maxWidth: '100%' }}>
           {STEPS.map((step, i) => {
             const isDone   = i < activeIdx;
             const isActive = i === activeIdx;

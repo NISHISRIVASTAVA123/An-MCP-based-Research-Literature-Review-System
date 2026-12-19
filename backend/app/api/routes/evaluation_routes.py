@@ -9,6 +9,11 @@ from backend.app.services.persistence.database import get_db
 from backend.app.services.persistence.evaluation_repository import EvaluationRepository
 from backend.app.services.evaluation.dataset_service import BenchmarkDatasetService
 from backend.app.services.evaluation.metrics_service import METRIC_REGISTRY
+from backend.app.services.evaluation.metric_registry import (
+    CONFIGURATION_METADATA,
+    resolve_metric_definition,
+)
+from backend.app.services.evaluation.metric_detail_service import MetricDetailService
 from backend.app.services.evaluation.experiment_runner import ExperimentRunner, HUMAN_EVAL_DIMENSIONS
 from backend.app.services.evaluation.mcp_and_robustness_service import McpAndRobustnessEvaluator
 from backend.app.services.evaluation.live_llm.provider_registry import (
@@ -116,7 +121,73 @@ def list_annotations(dataset_id: str, db: Session = Depends(get_db)):
 
 @router.get("/metrics/registry", summary="List formal metric definitions, formulas & interpretations")
 def get_metric_registry():
-    return {"metrics": METRIC_REGISTRY, "human_rubric_dimensions": HUMAN_EVAL_DIMENSIONS}
+    return {
+        "metrics": METRIC_REGISTRY,
+        "configurations": CONFIGURATION_METADATA,
+        "human_rubric_dimensions": HUMAN_EVAL_DIMENSIONS,
+    }
+
+
+@router.get("/metrics/definitions", summary="List full structured metric definitions, slugs, aliases & configuration names")
+def list_metric_definitions(db: Session = Depends(get_db)):
+    return MetricDetailService(db).get_definitions_catalog()
+
+
+@router.get("/metrics/definitions/{metric_id}", summary="Get structured metric metadata definition by ID, alias, or URL slug")
+def get_metric_definition(metric_id: str):
+    defn = resolve_metric_definition(metric_id)
+    if not defn:
+        raise HTTPException(status_code=404, detail=f"Metric '{metric_id}' not found in metric registry.")
+    return defn
+
+
+@router.get("/experiments/{experiment_id}/metrics/{metric_id}", summary="Get metric detail, observed result, formula breakdown, comparisons & interpretation")
+def get_experiment_metric_detail(
+    experiment_id: str,
+    metric_id: str,
+    config: Optional[str] = Query(None, description="Selected evaluation configuration ID"),
+    run_id: Optional[str] = Query(None, description="Optional specific ExperimentRun ID"),
+    domain: Optional[str] = Query(None, description="Optional benchmark domain filter"),
+    db: Session = Depends(get_db),
+):
+    try:
+        return MetricDetailService(db).get_experiment_metric_detail(
+            experiment_id=experiment_id,
+            metric_id_or_slug=metric_id,
+            config_name=config,
+            run_id=run_id,
+            domain=domain,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.get("/experiments/{experiment_id}/metrics/{metric_id}/comparisons", summary="Get baseline, ablation & domain comparisons for a specific experiment metric")
+def get_experiment_metric_comparisons(
+    experiment_id: str,
+    metric_id: str,
+    config: Optional[str] = Query(None),
+    run_id: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    try:
+        det = MetricDetailService(db).get_experiment_metric_detail(
+            experiment_id=experiment_id,
+            metric_id_or_slug=metric_id,
+            config_name=config,
+            run_id=run_id,
+        )
+        return {
+            "experiment_id": experiment_id,
+            "metric_id": det["definition"]["id"],
+            "display_name": det["definition"]["displayName"],
+            "selected_configuration": det["context"]["selected_configuration"],
+            "comparisons": det["comparisons"],
+            "domain_breakdown": det["domain_breakdown"],
+            "statistical_reliability": det["statistical_reliability"],
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
 
 
 @router.post("/experiments", response_model=ExperimentDetailResponse, status_code=status.HTTP_201_CREATED, summary="Create a reproducible evaluation experiment")

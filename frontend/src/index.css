@@ -455,9 +455,22 @@ select.input { cursor: pointer; }
   min-height: calc(100vh - 64px);
 }
 
+.work-main {
+  padding: 2rem 2.5rem;
+  background: #f0f2ff;
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
 @media (max-width: 1024px) {
   .two-col-layout { grid-template-columns: 1fr; }
   .sidebar-col { display: none; }
+}
+
+@media (max-width: 768px) {
+  .work-main { padding: 0.85rem; }
+  .app-container { padding: 0 0.85rem; }
 }
 
 /* ---- Animated gradient ring for active state ---- */

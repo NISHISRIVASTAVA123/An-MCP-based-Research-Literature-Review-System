@@ -24,6 +24,9 @@ import {
   ExperimentSummary,
   ExperimentDetail,
   HumanEvaluationSummary,
+  MetricCatalogResponse,
+  MetricDefinition,
+  MetricDetailPayload,
 } from '../types/evaluation';
 
 const API_BASE = '/api';
@@ -1145,5 +1148,37 @@ export async function getHumanEvaluationSummary(experimentId?: string): Promise<
   const q = experimentId ? `?experiment_id=${encodeURIComponent(experimentId)}` : '';
   const res = await fetch(`${API_BASE}/evaluation/human-evaluations/summary${q}`);
   if (!res.ok) throw new Error('Failed to fetch human evaluation summary');
+  return res.json();
+}
+
+export async function getMetricDefinitions(): Promise<MetricCatalogResponse> {
+  const res = await fetch(`${API_BASE}/evaluation/metrics/definitions`);
+  if (!res.ok) throw new Error('Failed to load metric metadata registry');
+  return res.json();
+}
+
+export async function getMetricDefinition(metricIdOrSlug: string): Promise<MetricDefinition> {
+  const res = await fetch(`${API_BASE}/evaluation/metrics/definitions/${encodeURIComponent(metricIdOrSlug)}`);
+  if (!res.ok) throw new Error(`Metric definition '${metricIdOrSlug}' not found`);
+  return res.json();
+}
+
+export async function getExperimentMetricDetail(
+  experimentId: string,
+  metricIdOrSlug: string,
+  opts?: { config?: string | null; runId?: string | null; domain?: string | null }
+): Promise<MetricDetailPayload> {
+  const params = new URLSearchParams();
+  if (opts?.config) params.append('config', opts.config);
+  if (opts?.runId) params.append('run_id', opts.runId);
+  if (opts?.domain) params.append('domain', opts.domain);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  const res = await fetch(
+    `${API_BASE}/evaluation/experiments/${encodeURIComponent(experimentId)}/metrics/${encodeURIComponent(metricIdOrSlug)}${qs}`
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Failed to load metric detail' }));
+    throw new Error(typeof err.detail === 'string' ? err.detail : 'Failed to load metric detail');
+  }
   return res.json();
 }
