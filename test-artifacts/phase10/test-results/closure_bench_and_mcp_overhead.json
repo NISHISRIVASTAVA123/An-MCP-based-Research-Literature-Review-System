@@ -1,7 +1,7 @@
 {
   "post_fix_phase9_cs_ai": {
     "full_framework": {
-      "execution_duration_ms": 434.53,
+      "execution_duration_ms": 505.24,
       "hosted_llm_cost_usd": null,
       "gap_accuracy": 0.6667,
       "overall_planned_accuracy": 0.6667,
@@ -25,7 +25,7 @@
       "ece": 0.18
     },
     "ablation_no_counterevidence": {
-      "execution_duration_ms": 403.73,
+      "execution_duration_ms": 464.9,
       "hosted_llm_cost_usd": null,
       "gap_accuracy": 0.3333,
       "overall_planned_accuracy": 0.3333,
@@ -49,7 +49,7 @@
       "ece": 0.36
     },
     "baseline_d_summary": {
-      "execution_duration_ms": 37.29,
+      "execution_duration_ms": 36.84,
       "hosted_llm_cost_usd": null,
       "gap_accuracy": 0.3333,
       "overall_planned_accuracy": 0.3333,
@@ -77,48 +77,48 @@
     "cold_stdio_call": {
       "n": 3,
       "samples_ms": [
-        3416.69,
-        3295.78,
-        3222.81
+        3398.44,
+        3209.88,
+        3074.75
       ],
-      "mean_ms": 3311.76,
-      "median_ms": 3295.78
+      "mean_ms": 3227.69,
+      "median_ms": 3209.88
     },
-    "warm_stdio_session_init_ms": 2631.04,
+    "warm_stdio_session_init_ms": 2563.42,
     "warm_stdio_per_call": {
       "n": 5,
       "samples_ms": [
-        137.31,
-        3.21,
-        1.99,
-        2.1,
-        1.9
+        140.17,
+        3.15,
+        2.38,
+        2.05,
+        1.92
       ],
-      "mean_ms": 29.3,
-      "median_ms": 2.1
+      "mean_ms": 29.93,
+      "median_ms": 2.38
     },
     "warm_memory_jsonrpc_per_call": {
       "n": 5,
       "samples_ms": [
-        21.4,
-        1.74,
-        1.26,
-        1.31,
-        1.22
+        20.92,
+        1.85,
+        1.41,
+        1.21,
+        1.21
       ],
-      "mean_ms": 5.39,
-      "median_ms": 1.31
+      "mean_ms": 5.32,
+      "median_ms": 1.41
     },
     "direct_python_service_call": {
       "n": 5,
       "samples_ms": [
-        2.12,
-        0.62,
+        2.13,
+        0.51,
+        0.44,
         0.46,
-        0.43,
-        0.42
+        0.44
       ],
-      "mean_ms": 0.81,
+      "mean_ms": 0.8,
       "median_ms": 0.46
     }
   }

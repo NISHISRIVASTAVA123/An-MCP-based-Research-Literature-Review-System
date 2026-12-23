@@ -291,7 +291,7 @@ export const ScreeningView: React.FC<ScreeningViewProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <button title=")}"
+            <button title={screeningRun || screenedCount > 0 ? 'Re-run automated screening' : 'Run automated screening'}
               onClick={handleRunScreening}
               disabled={isScreening || papers.length === 0}
               className="btn btn-primary"

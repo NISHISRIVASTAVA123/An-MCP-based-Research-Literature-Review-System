@@ -42,6 +42,22 @@ export interface ResearchRequest {
   total_papers_count: number;
 }
 
+export interface ResearchRequestUpdate {
+  topic?: string;
+  objective?: string;
+  domain?: string;
+  start_year?: number;
+  end_year?: number;
+  max_papers?: number;
+  citation_style?: string;
+  research_questions?: string[];
+  inclusion_criteria?: string[];
+  exclusion_criteria?: string[];
+  preferred_databases?: string[];
+  publication_types?: string[];
+  specific_dois?: string[];
+}
+
 export interface ResearchRequestSummary {
   id: string;
   topic: string;
@@ -53,8 +69,15 @@ export interface ResearchRequestSummary {
   created_at: string;
   updated_at: string;
   total_papers: number;
+  initial_papers_count?: number;
+  counterevidence_papers_count?: number;
   total_questions: number;
   has_strategy: boolean;
+  latest_workflow_id?: string | null;
+  latest_workflow_status?: string | null;
+  latest_execution_mode?: string | null;
+  latest_stage_key?: string | null;
+  has_report?: boolean;
 }
 
 export interface StrategyQuery {
@@ -107,6 +130,9 @@ export interface Paper {
   has_pdf: boolean;
   has_doi: boolean;
   is_open_access: boolean;
+  paper_origin?: 'initial_search' | 'counterevidence' | 'manual' | string;
+  in_timeframe?: boolean;
+  publication_scope_note?: string | null;
   created_at: string;
   sources: PaperSource[];
 }
@@ -305,6 +331,11 @@ export interface EvidenceRecord {
   passages: EvidencePassage[];
   created_at: string;
   updated_at: string;
+}
+
+export interface EvidenceLibraryBulkResponse {
+  records: EvidenceRecord[];
+  document_statuses: Record<string, DocumentStatus>;
 }
 
 export * from './counterevidence';

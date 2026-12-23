@@ -283,7 +283,7 @@ export const LiteratureSynthesisView: React.FC<LiteratureSynthesisViewProps> = (
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
-            <button title="Switch to the )} view"
+            <button title={`Switch to ${tab.label}`}
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
               style={{

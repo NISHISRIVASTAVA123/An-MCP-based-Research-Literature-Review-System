@@ -528,7 +528,7 @@ export const CounterevidenceView: React.FC<CounterevidenceViewProps> = ({ reques
                 const isActive = activeTab === tab.id;
                 const Icon = tab.icon;
                 return (
-                  <button title="Switch to the )} view"
+                  <button title={`Switch to ${tab.label}`}
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id as any)}
                     style={{

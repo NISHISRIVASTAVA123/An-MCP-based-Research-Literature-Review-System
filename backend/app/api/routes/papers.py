@@ -17,6 +17,19 @@ from backend.app.schemas.paper import (
 router = APIRouter(tags=["Papers"])
 
 
+def _build_paper_response(p, req=None) -> PaperResponse:
+    """Serialize a Paper ORM row with honest timeframe scope annotations."""
+    resp = PaperResponse.model_validate(p)
+    if req is not None and p.publication_year is not None:
+        in_tf = req.start_year <= p.publication_year <= req.end_year
+        resp.in_timeframe = in_tf
+        if not in_tf:
+            resp.publication_scope_note = (
+                f"Published in {p.publication_year}, outside requested scope {req.start_year}-{req.end_year}"
+            )
+    return resp
+
+
 @router.get("/api/research-requests/{request_id}/papers", response_model=PaperListResponse)
 def list_request_papers(
     request_id: str,
@@ -60,7 +73,7 @@ def list_request_papers(
         page=page,
         page_size=page_size,
         total_pages=total_pages,
-        items=[PaperResponse.model_validate(p) for p in papers],
+        items=[_build_paper_response(p, req) for p in papers],
     )
 
 
@@ -74,5 +87,6 @@ def get_paper_details(
     paper = paper_repo.get_by_id(paper_id)
     if not paper:
         raise HTTPException(status_code=404, detail="Paper not found.")
-    return PaperResponse.model_validate(paper)
+    req = ResearchRequestRepository(db).get_by_id(paper.request_id)
+    return _build_paper_response(paper, req)
 

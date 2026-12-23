@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Paper } from '../types';
 import { X, ExternalLink, FileText, Database, Code, Check, Copy, BookOpen } from 'lucide-react';
 
@@ -15,10 +15,24 @@ const DB_COLORS: Record<string, { bg: string; color: string; border: string }> =
 };
 
 export const PaperModal: React.FC<PaperModalProps> = ({ paper, onClose }) => {
-  if (!paper) return null;
-
   const [activeTab, setActiveTab] = useState<'metadata' | 'provenance' | 'raw'>('metadata');
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setActiveTab('metadata');
+    setCopied(false);
+  }, [paper?.id]);
+
+  useEffect(() => {
+    if (!paper) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [paper, onClose]);
+
+  if (!paper) return null;
 
   const handleCopyCitation = () => {
     const authorsStr = paper.authors.join(', ');
@@ -32,6 +46,9 @@ export const PaperModal: React.FC<PaperModalProps> = ({ paper, onClose }) => {
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={paper.title}
         style={{ maxWidth: 760, width: '100%', display: 'flex', flexDirection: 'column' }}
         onClick={(e) => e.stopPropagation()}
       >

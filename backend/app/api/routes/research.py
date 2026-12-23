@@ -2,9 +2,13 @@
 
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend.app.models.paper import Paper
+from backend.app.models.report import ResearchReport
 from backend.app.services.persistence.database import get_db
+from backend.app.services.persistence.workflow_repository import WorkflowRepository
 from backend.app.services.workflow.workflow_locks import ensure_no_active_workflow_lock
 from backend.app.services.persistence.repositories import (
     ResearchRequestRepository,
@@ -44,11 +48,28 @@ def list_research_requests(
     """Lists saved research requests with summary statistics."""
     repo = ResearchRequestRepository(db)
     paper_repo = PaperRepository(db)
+    wf_repo = WorkflowRepository(db)
     requests = repo.list(skip=skip, limit=limit)
 
     summaries = []
     for req in requests:
         paper_count = paper_repo.get_count_by_request(req.id)
+        init_count = int(
+            db.scalar(
+                select(func.count(Paper.id)).where(
+                    Paper.request_id == req.id,
+                    Paper.paper_origin != "counterevidence",
+                )
+            )
+            or 0
+        )
+        ce_count = max(0, paper_count - init_count)
+        latest_wf = wf_repo.get_latest_run_for_request(req.id)
+        has_rep = bool(
+            db.scalars(
+                select(ResearchReport.id).where(ResearchReport.research_request_id == req.id).limit(1)
+            ).first()
+        )
         summaries.append(
             ResearchRequestSummary(
                 id=req.id,
@@ -61,8 +82,15 @@ def list_research_requests(
                 created_at=req.created_at,
                 updated_at=req.updated_at,
                 total_papers=paper_count,
+                initial_papers_count=init_count,
+                counterevidence_papers_count=ce_count,
                 total_questions=len(req.questions),
                 has_strategy=req.strategy is not None,
+                latest_workflow_id=latest_wf.id if latest_wf else None,
+                latest_workflow_status=latest_wf.status if latest_wf else None,
+                latest_execution_mode=latest_wf.execution_mode if latest_wf else None,
+                latest_stage_key=latest_wf.current_stage_key if latest_wf else None,
+                has_report=has_rep,
             )
         )
     return summaries

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { EvidenceRecord, EvidencePassage } from '../types';
 import { updateEvidencePassage } from '../services/api';
 import {
@@ -19,13 +19,25 @@ export const EvidenceViewModal: React.FC<EvidenceViewModalProps> = ({
   onClose,
   onPassageUpdated,
 }) => {
-  if (!evidence) return null;
-
   const [activeTab, setActiveTab] = useState<
     'objective' | 'methodology' | 'datasets' | 'metrics_findings' | 'limitations' | 'passages'
   >('objective');
-
   const [isUpdatingPassage, setIsUpdatingPassage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setActiveTab('objective');
+  }, [evidence?.id]);
+
+  useEffect(() => {
+    if (!evidence) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [evidence, onClose]);
+
+  if (!evidence) return null;
 
   const handleVerifyPassage = async (passageId: string, status: 'user_verified' | 'flagged_incorrect') => {
     setIsUpdatingPassage(passageId);
@@ -46,6 +58,9 @@ export const EvidenceViewModal: React.FC<EvidenceViewModalProps> = ({
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Structured evidence for ${paperTitle}`}
         style={{ maxWidth: 860, width: '100%', display: 'flex', flexDirection: 'column' }}
         onClick={(e) => e.stopPropagation()}
       >

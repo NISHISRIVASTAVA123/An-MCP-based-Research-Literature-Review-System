@@ -14,10 +14,8 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
   onClose,
   onSelectRequest,
 }) => {
-  if (!isOpen) return null;
-
   const [history, setHistory] = useState<ResearchRequestSummary[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
 
   const loadHistory = async () => {
     setIsLoading(true);
@@ -32,8 +30,20 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
   };
 
   useEffect(() => {
+    if (!isOpen) return;
     loadHistory();
-  }, []);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
 
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -50,6 +60,9 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Saved Research Reviews"
         style={{ maxWidth: 640, width: '100%', display: 'flex', flexDirection: 'column' }}
         onClick={(e) => e.stopPropagation()}
       >

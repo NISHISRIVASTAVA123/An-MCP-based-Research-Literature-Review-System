@@ -7,21 +7,40 @@ interface McpModalProps {
 }
 
 export const McpModal: React.FC<McpModalProps> = ({ isOpen, onClose }) => {
-  if (!isOpen) return null;
-
   const [toolsData, setToolsData] = useState<any>(null);
 
   useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
     fetch('/api/mcp/tools')
       .then((r) => r.json())
-      .then((d) => setToolsData(d))
+      .then((d) => {
+        if (active) setToolsData(d);
+      })
       .catch((e) => console.error(e));
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Model Context Protocol Server"
         style={{ maxWidth: 740, width: '100%', display: 'flex', flexDirection: 'column' }}
         onClick={(e) => e.stopPropagation()}
       >

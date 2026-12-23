@@ -121,8 +121,15 @@ class ResearchRequestSummary(BaseModel):
     created_at: datetime
     updated_at: datetime
     total_papers: int = 0
+    initial_papers_count: int = 0
+    counterevidence_papers_count: int = 0
     total_questions: int = 0
     has_strategy: bool = False
+    latest_workflow_id: Optional[str] = None
+    latest_workflow_status: Optional[str] = None
+    latest_execution_mode: Optional[str] = None
+    latest_stage_key: Optional[str] = None
+    has_report: bool = False
 
     model_config = {"from_attributes": True}
 

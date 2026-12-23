@@ -37,6 +37,9 @@ class PaperResponse(BaseModel):
     has_pdf: bool
     has_doi: bool
     is_open_access: bool
+    paper_origin: str = "initial_search"
+    in_timeframe: bool = True
+    publication_scope_note: Optional[str] = None
     created_at: datetime
     sources: List[PaperSourceResponse] = Field(default_factory=list)
 
