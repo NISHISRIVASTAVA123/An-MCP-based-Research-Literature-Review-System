@@ -5,8 +5,14 @@ raw provider outputs and error classifications.
 """
 
 from abc import ABC, abstractmethod
+import asyncio
+import random
+import time
 from typing import List, Dict, Any, Optional
+import httpx
 from pydantic import BaseModel, Field
+from backend.app.core.config import settings
+from backend.app.core.logging import logger
 
 
 class RawPaperRecord(BaseModel):
@@ -55,9 +61,113 @@ class ProviderTimeoutError(AcademicProviderException):
 class BaseAcademicProvider(ABC):
     """Abstract Base Class for all academic retrieval adapters."""
 
-    def __init__(self, provider_name: str, timeout_seconds: float = 15.0):
+    _rate_limit_locks: Dict[str, asyncio.Lock] = {}
+    _last_request_at: Dict[str, float] = {}
+
+    def __init__(
+        self,
+        provider_name: str,
+        timeout_seconds: float = 15.0,
+        max_retries: Optional[int] = None,
+        min_request_interval_seconds: float = 0.0,
+        backoff_base_seconds: float = 0.05,
+    ):
         self.provider_name = provider_name
         self.timeout_seconds = timeout_seconds
+        self.max_retries = settings.MAX_RETRIES if max_retries is None else max(0, int(max_retries))
+        self.min_request_interval_seconds = max(0.0, float(min_request_interval_seconds))
+        self.backoff_base_seconds = max(0.0, float(backoff_base_seconds))
+
+    async def _respect_rate_limit(self) -> None:
+        """Applies lightweight per-provider request pacing across concurrent calls."""
+        if self.min_request_interval_seconds <= 0:
+            return
+        lock = self._rate_limit_locks.get(self.provider_name)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._rate_limit_locks[self.provider_name] = lock
+        async with lock:
+            now = time.monotonic()
+            last = self._last_request_at.get(self.provider_name, 0.0)
+            wait_s = self.min_request_interval_seconds - (now - last)
+            if wait_s > 0:
+                await asyncio.sleep(wait_s)
+            self._last_request_at[self.provider_name] = time.monotonic()
+
+    @staticmethod
+    def _parse_retry_after(response: Any) -> Optional[float]:
+        headers = getattr(response, "headers", None)
+        if headers is None or not hasattr(headers, "get"):
+            return None
+        try:
+            raw = headers.get("Retry-After")
+            if raw is None or isinstance(raw, (bool, dict, list)):
+                return None
+            val = float(str(raw).strip())
+            return max(0.0, min(val, 5.0))
+        except (TypeError, ValueError):
+            return None
+
+    async def _http_get_with_retry(
+        self,
+        url: str,
+        params: Optional[Dict[str, Any]] = None,
+        headers: Optional[Dict[str, str]] = None,
+    ) -> httpx.Response:
+        """Executes HTTP GET with bounded transient retries, 429 Retry-After, and timeout classification."""
+        attempts = self.max_retries + 1
+        last_exc: Optional[Exception] = None
+
+        for attempt in range(attempts):
+            await self._respect_rate_limit()
+            try:
+                async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
+                    response = await client.get(url, params=params, headers=headers)
+            except httpx.TimeoutException as exc:
+                last_exc = exc
+                if attempt < self.max_retries:
+                    delay = self.backoff_base_seconds * (2 ** attempt) + random.uniform(0.0, 0.02)
+                    await asyncio.sleep(delay)
+                    continue
+                logger.warning(f"{self.provider_name} request timed out after {self.timeout_seconds}s: {exc}")
+                raise ProviderTimeoutError(self.provider_name, "Request timed out") from exc
+            except (ProviderRateLimitError, ProviderUnavailableError, ProviderTimeoutError):
+                raise
+            except httpx.RequestError as exc:
+                last_exc = exc
+                if attempt < self.max_retries:
+                    delay = self.backoff_base_seconds * (2 ** attempt) + random.uniform(0.0, 0.02)
+                    await asyncio.sleep(delay)
+                    continue
+                raise ProviderUnavailableError(self.provider_name, str(exc)) from exc
+            except Exception as exc:
+                logger.error(f"Unexpected error querying {self.provider_name}: {exc}")
+                raise ProviderUnavailableError(self.provider_name, str(exc)) from exc
+
+            if response.status_code == 429:
+                retry_after = self._parse_retry_after(response)
+                if attempt < self.max_retries:
+                    delay = retry_after if retry_after is not None else (self.backoff_base_seconds * (2 ** attempt))
+                    logger.warning(f"{self.provider_name} rate limited (HTTP 429); retrying in {delay:.2f}s.")
+                    await asyncio.sleep(delay)
+                    continue
+                raise ProviderRateLimitError(self.provider_name, "Rate limit exceeded (HTTP 429)", 429)
+
+            if response.status_code >= 500:
+                if attempt < self.max_retries:
+                    delay = self.backoff_base_seconds * (2 ** attempt) + random.uniform(0.0, 0.02)
+                    logger.warning(f"{self.provider_name} returned HTTP {response.status_code}; retrying.")
+                    await asyncio.sleep(delay)
+                    continue
+                raise ProviderUnavailableError(
+                    self.provider_name,
+                    f"Service error (HTTP {response.status_code})",
+                    response.status_code,
+                )
+
+            return response
+
+        raise ProviderUnavailableError(self.provider_name, str(last_exc or "Transient failure"))
 
     @abstractmethod
     async def search(

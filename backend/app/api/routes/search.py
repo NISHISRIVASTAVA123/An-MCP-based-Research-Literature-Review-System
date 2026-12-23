@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.app.services.persistence.database import get_db
+from backend.app.api.routes.workflow_routes import ensure_no_active_workflow_lock
 from backend.app.services.persistence.repositories import (
     ResearchRequestRepository,
     SearchExecutionRepository,
@@ -29,6 +30,7 @@ async def execute_search(
     Executes academic retrieval across configured providers.
     Normalizes metadata, removes duplicates, and records provenance.
     """
+    ensure_no_active_workflow_lock(db, request_id)
     req_repo = ResearchRequestRepository(db)
     req = req_repo.get_by_id(request_id)
     if not req:

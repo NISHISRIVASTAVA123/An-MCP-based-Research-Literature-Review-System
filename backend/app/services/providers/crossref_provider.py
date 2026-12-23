@@ -6,7 +6,6 @@ Crossref provides authoritative DOI registration metadata for over 150M records.
 
 import re
 from typing import List, Optional, Dict, Any
-import httpx
 from backend.app.core.config import settings
 from backend.app.core.logging import logger
 from backend.app.services.providers.base_provider import (
@@ -68,14 +67,9 @@ class CrossrefProvider(BaseAcademicProvider):
             params["filter"] = ",".join(filters)
 
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-                response = await client.get(self.BASE_URL, params=params, headers=self._get_headers())
+            response = await self._http_get_with_retry(self.BASE_URL, params=params, headers=self._get_headers())
 
-            if response.status_code == 429:
-                raise ProviderRateLimitError(self.provider_name, "Rate limit exceeded (HTTP 429)", 429)
-            elif response.status_code >= 500:
-                raise ProviderUnavailableError(self.provider_name, f"Service error (HTTP {response.status_code})", response.status_code)
-            elif response.status_code != 200:
+            if response.status_code != 200:
                 logger.warning(f"Crossref returned status {response.status_code}: {response.text[:200]}")
                 return []
 
@@ -91,10 +85,7 @@ class CrossrefProvider(BaseAcademicProvider):
 
             return records
 
-        except httpx.TimeoutException as exc:
-            logger.warning(f"Crossref request timed out: {exc}")
-            raise ProviderTimeoutError(self.provider_name, "Request timed out") from exc
-        except (ProviderRateLimitError, ProviderUnavailableError):
+        except (ProviderRateLimitError, ProviderUnavailableError, ProviderTimeoutError):
             raise
         except Exception as exc:
             logger.error(f"Unexpected error querying Crossref: {exc}")
@@ -106,8 +97,7 @@ class CrossrefProvider(BaseAcademicProvider):
         url = f"https://api.crossref.org/works/{clean_doi}"
 
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-                response = await client.get(url, params={"mailto": self.mailto}, headers=self._get_headers())
+            response = await self._http_get_with_retry(url, params={"mailto": self.mailto}, headers=self._get_headers())
 
             if response.status_code == 200:
                 item = response.json().get("message", {})

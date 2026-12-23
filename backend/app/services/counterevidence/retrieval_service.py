@@ -12,6 +12,7 @@ from backend.app.models.counterevidence import (
     CounterevidenceSearchQuery,
     CounterevidencePublication,
 )
+from backend.app.services.providers.base_provider import ProviderRateLimitError
 from backend.app.services.providers.openalex_provider import OpenAlexProvider
 from backend.app.services.providers.semantic_scholar_provider import SemanticScholarProvider
 from backend.app.services.providers.crossref_provider import CrossrefProvider
@@ -67,9 +68,10 @@ class CounterevidenceRetrievalService:
                 raw_records = await provider.search(query=query_model.query_text, limit=limit)
         except Exception as e:
             logger.warning(f"Counterevidence search on {db_name} failed: {e}")
+            status = "rate_limited" if isinstance(e, ProviderRateLimitError) else "failed"
             self.repo.update_query_execution(
                 query_id=query_model.id,
-                status="failed",
+                status=status,
                 results_count=0,
                 error_message=str(e),
             )

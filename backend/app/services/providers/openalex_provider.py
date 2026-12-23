@@ -5,7 +5,6 @@ OpenAlex indexes over 250M scientific works and provides open REST access.
 """
 
 from typing import List, Optional, Dict, Any
-import httpx
 from backend.app.core.config import settings
 from backend.app.core.logging import logger
 from backend.app.services.providers.base_provider import (
@@ -75,14 +74,9 @@ class OpenAlexProvider(BaseAcademicProvider):
             params["filter"] = ",".join(filters)
 
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-                response = await client.get(self.BASE_URL, params=params, headers=self._get_headers())
+            response = await self._http_get_with_retry(self.BASE_URL, params=params, headers=self._get_headers())
 
-            if response.status_code == 429:
-                raise ProviderRateLimitError(self.provider_name, "Rate limit exceeded (HTTP 429)", 429)
-            elif response.status_code >= 500:
-                raise ProviderUnavailableError(self.provider_name, f"Service error (HTTP {response.status_code})", response.status_code)
-            elif response.status_code != 200:
+            if response.status_code != 200:
                 logger.warning(f"OpenAlex returned unexpected status {response.status_code}: {response.text[:200]}")
                 return []
 
@@ -97,10 +91,7 @@ class OpenAlexProvider(BaseAcademicProvider):
 
             return records
 
-        except httpx.TimeoutException as exc:
-            logger.warning(f"OpenAlex request timed out after {self.timeout_seconds}s: {exc}")
-            raise ProviderTimeoutError(self.provider_name, "Request timed out") from exc
-        except (ProviderRateLimitError, ProviderUnavailableError):
+        except (ProviderRateLimitError, ProviderUnavailableError, ProviderTimeoutError):
             raise
         except Exception as exc:
             logger.error(f"Unexpected error querying OpenAlex: {exc}")
@@ -112,8 +103,7 @@ class OpenAlexProvider(BaseAcademicProvider):
         url = f"https://api.openalex.org/works/https://doi.org/{clean_doi}"
 
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-                response = await client.get(url, params={"mailto": self.mailto}, headers=self._get_headers())
+            response = await self._http_get_with_retry(url, params={"mailto": self.mailto}, headers=self._get_headers())
 
             if response.status_code == 200:
                 return self._parse_item(response.json())

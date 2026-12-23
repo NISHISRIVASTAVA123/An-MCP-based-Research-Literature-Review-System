@@ -30,6 +30,8 @@ class EvidenceExtractionService:
         self,
         paper_id: str,
         force_backend: Optional[str] = None,
+        authorize_llm: bool = False,
+        force_reextract: bool = False,
     ) -> EvidenceRecord:
         """Extracts structured evidence from a paper, using full-text if accessible, or abstract."""
         paper = self.paper_repo.get_by_id(paper_id)
@@ -49,24 +51,91 @@ class EvidenceExtractionService:
 
         # Determine backend
         active_extractor = self.extractor
-        backend_name = "llm_groq_or_rule_fallback"
+        backend_name = "rule_based"
+        want_llm_backend = False
         if force_backend == "mock":
             active_extractor = MockEvidenceExtractor()
             backend_name = "mock"
         elif force_backend == "rule_based":
             active_extractor = RuleBasedEvidenceExtractor()
             backend_name = "rule_based"
+        elif isinstance(active_extractor, LLMEvidenceExtractor) and not authorize_llm:
+            active_extractor = RuleBasedEvidenceExtractor()
+            backend_name = "rule_based"
+        elif isinstance(active_extractor, LLMEvidenceExtractor) and authorize_llm:
+            want_llm_backend = True
+            backend_name = f"llm_pending:{active_extractor.provider}"
+
+        # Idempotency check: preserve human edits and avoid duplicate runs on unchanged document/scope/backend
+        if not force_reextract:
+            existing = self.evidence_repo.get_latest_evidence_by_paper(paper_id)
+            if existing is not None:
+                if existing.is_human_edited:
+                    logger.info(f"Preserving human-edited evidence record {existing.id} for paper {paper_id}.")
+                    return existing
+                prev_run = existing.extraction_run
+                prev_matches_backend = (
+                    prev_run is not None
+                    and (
+                        (
+                            want_llm_backend
+                            and (
+                                prev_run.extractor_backend.startswith("llm_live")
+                                or prev_run.extractor_backend.startswith("llm_cached")
+                            )
+                        )
+                        or (not want_llm_backend and prev_run.extractor_backend == backend_name)
+                    )
+                )
+                if (
+                    prev_run is not None
+                    and prev_run.status in ("completed", "success", "partial")
+                    and prev_run.document_id == document_id
+                    and prev_run.source_scope == source_scope
+                    and prev_matches_backend
+                ):
+                    logger.info(
+                        f"Reusing existing idempotent evidence record {existing.id} for paper {paper_id} "
+                        f"(run={prev_run.id}, scope={source_scope}, backend={prev_run.extractor_backend})."
+                    )
+                    return existing
 
         start_time = time.time()
-        logger.info(f"Starting evidence extraction for paper '{paper.title}' (scope: {source_scope}, backend: {backend_name})")
+        logger.info(f"Starting evidence extraction for paper '{paper.title}' (scope: {source_scope}, mode: {backend_name})")
 
-        structured_data: StructuredEvidenceExtraction = await active_extractor.extract_evidence(
-            paper_id=paper.id,
-            title=paper.title,
-            abstract=paper.abstract,
-            fulltext_sections=fulltext_sections,
-            source_scope=source_scope,
-        )
+        if isinstance(active_extractor, LLMEvidenceExtractor):
+            structured_data = await active_extractor.extract_evidence(
+                paper_id=paper.id,
+                title=paper.title,
+                abstract=paper.abstract,
+                fulltext_sections=fulltext_sections,
+                source_scope=source_scope,
+                authorize_llm=authorize_llm,
+                db=self.db,
+            )
+            meta = getattr(active_extractor, "last_execution_meta", None) or {}
+            src = meta.get("execution_source")
+            prov = meta.get("provider") or active_extractor.provider
+            if src == "llm_live":
+                backend_name = f"llm_live:{prov}"
+            elif src == "llm_live_normalized":
+                backend_name = f"llm_live_norm:{prov}"
+            elif src == "llm_cached":
+                backend_name = f"llm_cached:{prov}"
+            elif src == "rule_fallback_unconfigured":
+                backend_name = "rule_fallback_unconfigured"
+            elif src == "rule_fallback_on_error":
+                backend_name = "rule_fallback_on_error"
+            elif src == "rule_based_unauthorized":
+                backend_name = "rule_based"
+        else:
+            structured_data = await active_extractor.extract_evidence(
+                paper_id=paper.id,
+                title=paper.title,
+                abstract=paper.abstract,
+                fulltext_sections=fulltext_sections,
+                source_scope=source_scope,
+            )
 
         elapsed = time.time() - start_time
 

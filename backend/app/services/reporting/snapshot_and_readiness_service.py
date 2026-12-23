@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 from sqlalchemy import select, desc
 from sqlalchemy.orm import Session
@@ -571,7 +571,7 @@ class CanonicalSnapshotAndReadinessService:
 
         return {
             "snapshot_hash": snapshot_hash,
-            "generated_at": datetime.utcnow().isoformat() + "Z",
+            "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "research_request_id": request_id,
             "topic": req.topic,
             "domain": req.domain,

@@ -7,6 +7,10 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from backend.app.services.persistence.database import get_db
+from backend.app.services.workflow.workflow_locks import (
+    ensure_no_active_workflow_lock,
+    ensure_no_workflow_lock_for_report,
+)
 from backend.app.services.persistence.report_repository import ReportRepository
 from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
 from backend.app.schemas.report import (
@@ -108,6 +112,7 @@ def create_report(
     payload: Optional[ReportCreateRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_active_workflow_lock(db, request_id)
     cfg = payload or ReportCreateRequest()
     orch = ReportOrchestrator(db)
     try:
@@ -169,6 +174,7 @@ def get_report(report_id: str, db: Session = Depends(get_db)):
     summary="Regenerate proposed report outline mapped to Phases 1–7 availability",
 )
 def regenerate_outline(report_id: str, db: Session = Depends(get_db)):
+    ensure_no_workflow_lock_for_report(db, report_id)
     try:
         out = ReportOrchestrator(db).generate_outline(report_id)
         return ReportOutlineResponse.model_validate(out)
@@ -182,6 +188,7 @@ def regenerate_outline(report_id: str, db: Session = Depends(get_db)):
     summary="Update and optionally approve a report outline before full writing",
 )
 def update_outline(report_id: str, payload: ReportOutlineUpdateRequest, db: Session = Depends(get_db)):
+    ensure_no_workflow_lock_for_report(db, report_id)
     try:
         out = ReportOrchestrator(db).update_outline(
             report_id=report_id,
@@ -204,6 +211,7 @@ def generate_complete_report(
     payload: Optional[ReportGenerateRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_report(db, report_id)
     orch = ReportOrchestrator(db)
     rep = orch.repo.get_report(report_id)
     if not rep:
@@ -238,6 +246,7 @@ def generate_complete_report(
     summary="Cancel report generation cleanly preserving completed sections",
 )
 def cancel_report(report_id: str, db: Session = Depends(get_db)):
+    ensure_no_workflow_lock_for_report(db, report_id)
     try:
         rep = ReportOrchestrator(db).cancel_report(report_id)
         return ResearchReportSummaryResponse.model_validate(rep)
@@ -260,6 +269,7 @@ def regenerate_section(
     payload: Optional[ReportSectionRegenerateRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_report(db, report_id)
     orch = ReportOrchestrator(db)
     cfg = payload or ReportSectionRegenerateRequest()
     try:
@@ -290,6 +300,7 @@ def edit_section(
     payload: ReportSectionEditRequest,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_report(db, report_id)
     orch = ReportOrchestrator(db)
     try:
         sec = orch.edit_section(
@@ -338,6 +349,7 @@ def list_report_claims(
     summary="Switch rendered citation style (APA, IEEE, Harvard, Vancouver) without regenerating analysis",
 )
 def update_citation_style(report_id: str, payload: ReportStyleChangeRequest, db: Session = Depends(get_db)):
+    ensure_no_workflow_lock_for_report(db, report_id)
     orch = ReportOrchestrator(db)
     try:
         rep = orch.change_citation_style(report_id, payload.citation_style)
@@ -352,6 +364,7 @@ def update_citation_style(report_id: str, payload: ReportStyleChangeRequest, db:
     summary="Execute citation integrity, evidence grounding, and 12-dimension quality checks",
 )
 def validate_report(report_id: str, db: Session = Depends(get_db)):
+    ensure_no_workflow_lock_for_report(db, report_id)
     try:
         val = ReportOrchestrator(db).validate_report(report_id)
         return ReportValidationResultResponse.model_validate(val)
@@ -369,6 +382,7 @@ def finalize_report(
     payload: Optional[ReportReviewRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_report(db, report_id)
     orch = ReportOrchestrator(db)
     cfg = payload or ReportReviewRequest(action="finalize_report")
     try:

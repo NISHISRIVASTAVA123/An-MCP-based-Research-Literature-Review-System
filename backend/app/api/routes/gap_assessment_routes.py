@@ -6,6 +6,11 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from backend.app.services.persistence.database import get_db
+from backend.app.services.workflow.workflow_locks import (
+    ensure_no_active_workflow_lock,
+    ensure_no_workflow_lock_for_gap,
+    ensure_no_workflow_lock_for_gap_assessment,
+)
 from backend.app.services.persistence.gap_assessment_repository import GapAssessmentRepository
 from backend.app.services.assessment.coverage_service import LiteratureCoverageService
 from backend.app.services.assessment.ranking_and_direction_service import GapAssessmentOrchestrator
@@ -96,6 +101,7 @@ def start_request_coverage_assessment(
     payload: Optional[CoverageAssessmentStartRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_active_workflow_lock(db, request_id)
     cfg = payload or CoverageAssessmentStartRequest()
     try:
         cov = LiteratureCoverageService(db).assess_coverage(
@@ -122,6 +128,7 @@ def start_gap_coverage_assessment(
     payload: Optional[CoverageAssessmentStartRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_gap(db, gap_id)
     gap = db.get(CandidateResearchGap, gap_id)
     if not gap:
         raise HTTPException(status_code=404, detail=f"CandidateResearchGap '{gap_id}' not found.")
@@ -197,6 +204,7 @@ def start_request_gap_assessment(
     payload: Optional[GapAssessmentStartRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_active_workflow_lock(db, request_id)
     cfg = payload or GapAssessmentStartRequest()
     try:
         items = GapAssessmentOrchestrator(db).assess_request(
@@ -223,6 +231,7 @@ def start_single_gap_assessment(
     payload: Optional[GapAssessmentStartRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_gap(db, gap_id)
     cfg = payload or GapAssessmentStartRequest()
     try:
         ass = GapAssessmentOrchestrator(db).assess_single_gap(
@@ -286,6 +295,7 @@ def reassess_gap(
     payload: Optional[GapAssessmentStartRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_gap(db, gap_id)
     cfg = payload or GapAssessmentStartRequest()
     try:
         ass = GapAssessmentOrchestrator(db).assess_single_gap(
@@ -342,6 +352,7 @@ def generate_gap_ranking(
     payload: Optional[GapRankingRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_active_workflow_lock(db, request_id)
     cfg = payload or GapRankingRequest()
     repo = GapAssessmentRepository(db)
     rankings = GapAssessmentOrchestrator(db).generate_rankings(
@@ -396,6 +407,7 @@ def generate_research_direction(
     use_llm: bool = Query(False),
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_gap(db, gap_id)
     try:
         rec = GapAssessmentOrchestrator(db).generate_research_direction(gap_id=gap_id, use_llm=use_llm)
         return ResearchDirectionRecommendationResponse.model_validate(rec)
@@ -417,6 +429,7 @@ def review_gap_assessment(
     payload: GapAssessmentReviewRequest,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_gap_assessment(db, assessment_id)
     repo = GapAssessmentRepository(db)
     try:
         updated = repo.record_human_review(

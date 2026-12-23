@@ -4,6 +4,10 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from backend.app.services.persistence.database import get_db
+from backend.app.services.workflow.workflow_locks import (
+    ensure_no_workflow_lock_for_paper,
+    ensure_no_workflow_lock_for_passage,
+)
 from backend.app.services.extraction.extraction_service import EvidenceExtractionService
 from backend.app.services.persistence.evidence_repository import EvidenceRepository
 from backend.app.schemas.evidence import (
@@ -24,12 +28,20 @@ router = APIRouter(tags=["Evidence Extraction"])
 async def extract_evidence(
     paper_id: str,
     backend: Optional[str] = Query(None, description="Extractor backend: auto, rule_based, mock"),
+    authorize_llm: bool = Query(False, description="Explicit authorization to call external LLM APIs"),
+    force_reextract: bool = Query(False, description="Force creation of a new versioned extraction run"),
     db: Session = Depends(get_db),
 ):
     """Extracts research objective, methodology, datasets, metrics, findings, limitations, and future work."""
+    ensure_no_workflow_lock_for_paper(db, paper_id)
     service = EvidenceExtractionService(db)
     try:
-        record = await service.extract_paper_evidence(paper_id, force_backend=backend)
+        record = await service.extract_paper_evidence(
+            paper_id,
+            force_backend=backend,
+            authorize_llm=authorize_llm,
+            force_reextract=force_reextract,
+        )
         passages = service.evidence_repo.get_passages_by_paper(paper_id)
         return EvidenceRecordResponse(
             id=record.id,
@@ -171,6 +183,7 @@ def update_evidence_passage(
     db: Session = Depends(get_db),
 ):
     """Allows user to verify, flag, or correct an extracted claim or verbatim passage."""
+    ensure_no_workflow_lock_for_passage(db, passage_id)
     repo = EvidenceRepository(db)
     updated = repo.update_passage(
         passage_id=passage_id,

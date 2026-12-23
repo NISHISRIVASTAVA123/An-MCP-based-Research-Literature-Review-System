@@ -1,9 +1,10 @@
 """API Routes for Evidence Graph Construction, Traversal, and Provenance (Phase 3)."""
 
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from backend.app.services.persistence.database import get_db
+from backend.app.api.routes.workflow_routes import ensure_no_active_workflow_lock
 from backend.app.services.graph.graph_builder import EvidenceGraphBuilder
 from backend.app.services.graph.graph_validation_service import GraphValidationService
 from backend.app.services.graph.graph_query_service import EvidenceGraphQueryService
@@ -35,6 +36,7 @@ def build_evidence_graph(
     db: Session = Depends(get_db),
 ):
     """Executes the complete 14-step knowledge graph construction pipeline from Phase 2 evidence."""
+    ensure_no_active_workflow_lock(db, request_id)
     builder = EvidenceGraphBuilder(db)
     try:
         run = builder.build_graph(request_id, trigger_type="full_build")
@@ -58,6 +60,7 @@ def synchronize_evidence_graph(
     db: Session = Depends(get_db),
 ):
     """Idempotently synchronizes newly extracted evidence into the existing graph."""
+    ensure_no_active_workflow_lock(db, request_id)
     builder = EvidenceGraphBuilder(db)
     try:
         run = builder.build_graph(request_id, trigger_type="incremental_sync")
@@ -218,11 +221,25 @@ def get_graph_statistics(
 )
 def get_graph_validation(
     request_id: str,
+    refresh: bool = Query(False, description="Force fresh graph validation write instead of cached latest record"),
     db: Session = Depends(get_db),
 ):
-    """Runs or retrieves the latest integrity audit for evidence provenance."""
-    validator = GraphValidationService(db)
-    rec = validator.validate_graph(request_id)
+    """Retrieves latest graph validation report without side-effect inserts unless stale or refresh=True."""
+    repo = GraphRepository(db)
+    latest_build = repo.get_latest_build_run(request_id)
+    latest_val = repo.get_latest_validation(request_id)
+    stale = (
+        latest_val is None
+        or (latest_build is not None and latest_val.build_run_id != latest_build.id)
+    )
+    if refresh or stale:
+        validator = GraphValidationService(db)
+        rec = validator.validate_graph(
+            request_id,
+            build_run_id=latest_build.id if latest_build else None,
+        )
+    else:
+        rec = latest_val
     return GraphValidationResponse(
         id=rec.id,
         request_id=rec.request_id,
@@ -448,6 +465,7 @@ def resolve_entity_alias(
     db: Session = Depends(get_db),
 ):
     """Allows a researcher to manually resolve or merge an ambiguous entity alias."""
+    ensure_no_active_workflow_lock(db, payload.request_id)
     target_raw = payload.target_raw_string
     if not target_raw:
         raise HTTPException(status_code=400, detail="raw_string or surface_form is required")

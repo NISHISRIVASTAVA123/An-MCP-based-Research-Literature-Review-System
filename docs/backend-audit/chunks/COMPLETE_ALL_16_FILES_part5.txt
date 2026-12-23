@@ -1,0 +1,128 @@
+[COMPLETE BACKEND AUDIT BUNDLE (ALL 16 FILES) -- PART 5 OF 8 -- DO NOT ANALYZE YET. REPLY ONLY "READY FOR PART 6".]
+
+====================================================================
+FILE: docs/backend-audit/MCP_TOOL_INVENTORY.md
+====================================================================
+
+# Complete MCP Architecture & Tool Inventory (`103` Registered Tools)
+
+## 1. MCP Runtime Verification Summary (`VERIFIED IN SOURCE`)
+* **Server Entry Point:** `backend/app/services/mcp/server.py` (L8, L115) uses `from mcp.server.mcpserver import MCPServer` (`mcp==2.3.0`; standalone `fastmcp` package is **NOT installed**). Instantiates `mcp_server = MCPServer("academic-literature-review-mcp")` and launches stdio transport only when run directly (`if __name__ == "__main__": mcp_server.run()` at L1032–1034).
+* **Tool Definitions:** `backend/app/services/mcp/tools.py` defines **103** `tool_*` functions (`7 async def`, `96 sync def`) + 2 private helpers (`_eval_coverage_dim_tool`, `_eval_phase_scope`). Phase 3–9 wrappers accept `db: Optional[Any] = None`, falling back to `SessionLocal()`.
+* **Catalog Route Drift:** `backend/app/api/routes/mcp_routes.py` (`GET /api/mcp/tools`) returns a **static hardcoded dictionary of 96 tools** — it never introspects `mcp_server` and is missing **7** tools (`get_canonical_report_snapshot` + the 6 Live LLM tools).
+* **Production Execution Path Verdict — Pattern B:** **Zero production FastAPI routes and zero Phase 1–8 services invoke MCP clients (`mcp.client`/`ClientSession`/`call_tool`).** Every API route invokes Python services directly. Even Phase 9's `mcp_and_robustness_service.py` (L45, L74–80) and `baselines_and_ablations.py` (L143–155) only inspect `_tool_manager._tools.keys()` and call Python `tool_*` functions directly in-process with `db=db`, bypassing MCP stdio/JSON-RPC serialization.
+* **Observability & Chaining:** Individual MCP tool calls are **not** logged to a `tool_calls` DB audit table, and MCP tools do not chain/invoke other MCP tools dynamically (`_eval_phase_scope` & `tool_classify_research_gap` only delegate in Python).
+
+## 2. Registered MCP Tools by Phase (`server.py` Lines 118–1030)
+
+| Phase | Tool Count | Mode (`async`/`sync`) | Registered `@mcp_server.tool()` Names (`server.py`) | Underlying Services & Production Caller Status |
+|---|---|---|---|---|
+| **P1 (Search & Strategy)** | 6 | 5 `async`, 1 `sync` | `search_openalex`, `search_semantic_scholar`, `search_crossref`, `search_arxiv`, `retrieve_paper_by_doi`, `generate_academic_search_strategy` | Wraps `OpenAlexProvider`, `SemanticScholarProvider`, `CrossrefProvider`, `ArxivProvider`, `NormalizationService`, `strategy_planner`. **Unused in production HTTP flow.** |
+| **P2 (Screen & Extract)** | 2 | 1 `async`, 1 `sync` | `screen_research_paper`, `extract_paper_evidence` | Wraps `ScreeningCriteriaEvaluator` (in-memory) & `RuleBasedEvidenceExtractor` (**bypasses `LLMEvidenceExtractor`**). **Unused in production.** |
+| **P3 (Evidence Graph)** | 12 | 12 `sync` | `build_evidence_graph`, `synchronize_evidence_graph`, `get_graph_statistics`, `query_papers_by_method`, `query_papers_by_dataset`, `query_papers_by_model`, `get_paper_evidence_graph`, `get_claim_evidence`, `get_evidence_provenance`, `get_graph_validation_report`, `find_shared_methods`, `find_shared_datasets` | Wraps `EvidenceGraphBuilder`, `GraphValidationService`, `GraphRepository`, `EvidenceGraphQueryService`. **Unused in production.** |
+| **P4 (Synthesis)** | 12 | 12 `sync` | `generate_literature_synthesis`, `get_literature_synthesis`, `get_paper_comparison_matrix`, `identify_research_themes`, `analyze_methodology_trends`, `analyze_dataset_trends`, `analyze_research_trends`, `generate_candidate_research_gaps`, `get_candidate_gap_details`, `get_candidate_gap_evidence`, `update_candidate_gap_review`, `get_synthesis_history` | Wraps `SynthesisOrchestrator`, `PaperComparisonMatrixService`, `ResearchThemeService`, `PatternAnalysisService`, `SynthesisReviewService`, `SynthesisRepository`. **Unused in production.** |
+| **P5 (Counterevidence)** | 7 | 1 `async`, 6 `sync` | `generate_counterevidence_queries`, `search_counterevidence`, `get_counterevidence_search_status`, `get_counterevidence_publications`, `assess_counterevidence_relevance`, `extract_counterevidence_evidence`, `get_counterevidence_profile` | Wraps `CounterevidenceOrchestrator`, `GapClaimDecomposer`, `CounterevidenceQueryGenerator`, `CounterevidenceRelevanceAssessor`, `CounterevidenceRepository`. **Unused in production.** |
+| **P6 (Claim Verification)** | 9 | 9 `sync` | `decompose_research_gap_into_claims`, `retrieve_claim_evidence_from_graph`, `get_claim_evidence_relationships`, `classify_claim_evidence`, `identify_claim_contradictions`, `compare_cross_paper_findings`, `verify_research_claim`, `get_claim_verification_status`, `get_claim_verification_report` | Wraps `ClaimVerificationOrchestrator`, `ClaimDecompositionAgent`, `EvidenceGraphTraversalService`, `EvidenceClassificationAgent`, `ContradictionAnalysisAgent`, `ClaimVerificationRepository`. **Unused in production.** |
+| **P7 (Gap Assessment)** | 13 | 13 `sync` | `assess_literature_coverage`, `evaluate_database_coverage`, `evaluate_search_query_coverage`, `evaluate_temporal_coverage`, `evaluate_methodological_coverage`, `evaluate_claim_coverage`, `assess_candidate_research_gap`, `identify_residual_research_gap`, `classify_research_gap`, `score_research_gap_dimensions`, `rank_research_opportunities`, `generate_research_direction`, `get_gap_assessment_report` | Wraps `LiteratureCoverageService`, `GapAssessmentOrchestrator`, `ResidualGapService`, `GapAssessmentRepository`. *Only Python in-process calls in Phase 9 benchmark (`tool_assess_*`, `tool_rank_*`, `tool_get_gap_assessment_report`).* |
+| **P8 (Report Gen & Export)** | 18 | 18 `sync` | `prepare_research_report_context`, `validate_report_prerequisites`, `generate_research_report_outline`, `review_research_report_outline`, `generate_research_report_section`, `generate_complete_research_report`, `regenerate_research_report_section`, `validate_report_citations`, `validate_report_evidence_grounding`, `validate_report_references`, `assess_report_quality`, `get_report_generation_status`, `get_research_report`, `get_research_report_history`, `finalize_research_report`, `export_research_report`, `get_report_export_status`, `get_canonical_report_snapshot` | Wraps `ReportOrchestrator`, `ResearchContextService`, `CanonicalSnapshotAndReadinessService`, `ReportRepository`. *3 wrappers called in-process by Phase 9 benchmark (`mcp_benchmark`).* |
+| **P9 (Eval & Live LLM)** | 24 | 24 `sync` | `create_benchmark_dataset`, `validate_benchmark_dataset`, `create_experiment`, `run_benchmark_experiment`, `run_baseline_evaluation`, `run_ablation_study`, `evaluate_literature_discovery`, `evaluate_evidence_extraction`, `evaluate_evidence_graph`, `evaluate_counterevidence_retrieval`, `evaluate_claim_verification`, `evaluate_research_gap_assessment`, `evaluate_research_report`, `compare_experiments`, `perform_statistical_analysis`, `benchmark_mcp_orchestration`, `get_experiment_status`, `get_experiment_results`, `get_live_llm_status`, `estimate_live_llm_experiment`, `validate_live_llm_configuration`, `run_live_llm_benchmark`, `get_live_llm_experiment_results`, `resume_live_llm_experiment` | Wraps `EvaluationRepository`, `BenchmarkDatasetService`, `ExperimentRunner`, `BaselineAndAblationRunner`, `StatisticalAnalysisService`, `McpAndRobustnessEvaluator`, `RequestQuotaManager`. **Unused by `/api/evaluation/*` routes.** |
+
+## 3. Orchestrator Guidance Regarding MCP
+Because **all 103 MCP tools in `tools.py` delegate directly to core services (and accept optional `db`)**, a future backend workflow orchestrator should invoke core services directly (or cleanly wrap uniform Python adapter functions) rather than adding inter-process stdio JSON-RPC latency—while continuing to expose `server.py` for external MCP clients (e.g., Claude Desktop / IDE agents) without breaking anything.
+
+====================================================================
+FILE: docs/backend-audit/PHASE_EXECUTION_TRACES.md
+====================================================================
+
+# Phase-by-Phase Backend Execution Traces (Phases 1–9)
+
+Verified source call chains across every phase (`MCP calls: None` on all FastAPI HTTP paths).
+
+## Phase 1 — Research Planning & Literature Retrieval
+* **Request & Strategy (`research.py:23`, `strategy.py:20`):** `ResearchForm submit` -> `POST /api/research-requests` + `POST .../strategy` (`App.tsx:165-171` auto-chains these 2 calls only) -> `DeterministicStrategyPlanner.generate` (`strategy_generator.py:24`) -> `expand_keywords` (`DOMAIN_SYNONYM_MAP`) -> `generate_database_queries` -> `StrategyRepository.create_or_update` -> JSON response.
+* **Literature Search (`search.py:22` `async def`):** User clicks `"Start Literature Search"` -> `POST /api/research-requests/{id}/search` -> `LiteratureSearchService.execute_search` (`search_service.py:42`) -> `await asyncio.gather(*tasks, return_exceptions=True)` (`L90`) across enabled providers (`OpenAlexProvider`, `SemanticScholarProvider`, `CrossrefProvider`, `ArxivProvider`, `timeout=15.0s`, **0 HTTP retries**, **0 rate limiter**) -> `NormalizationService.normalize_records` -> filters `is_research_article` -> `DeduplicationService.deduplicate` (DOI, then title+year±1) -> `PaperRepository.save_normalized_papers` -> `SearchExecution` logged (`completed`/`partial_failure`/`failed`).
+* **Auto-transition to Search or Phase 2?** **No** (`NOT IMPLEMENTED`).
+
+## Phase 2 — Screening, PDF Retrieval & Evidence Extraction
+* **Screening (`screening_routes.py:18` `def`):** User click -> `POST .../screening-runs` -> `ScreeningService.execute_screening_run` -> `ScreeningCriteriaEvaluator.evaluate_paper` (7 deterministic rules, 0 LLM) -> creates new `ScreeningRun` + `ScreeningDecision` rows (**does not skip prior runs**). Human override via `PUT /api/papers/{id}/screening-decision` keeps `original_decision`.
+* **PDF Fetch / Upload (`document_routes.py:16,80` `async def`):** Single-paper `POST /api/papers/{id}/retrieve-full-text` (`DocumentDownloader`, `20s`, 0 retries) or `/upload-pdf` (`35MB` RAM buffer) -> `save_pdf` (overwrites disk before `%PDF-` check!) -> `ScientificPdfProcessor.process_pdf` (PyMuPDF `fitz`, detects headings/sections/corrupt/scanned; **no OCR**) -> inserts `FulltextDocument`.
+* **Evidence Extraction (`evidence_routes.py:18` `async def`):** Single-paper `POST /api/papers/{id}/extract-evidence` -> `EvidenceExtractionService.extract_paper_evidence` -> `LLMEvidenceExtractor` (env `GROQ_API_KEY` / `OPENAI_API_KEY`, fallback `RuleBasedEvidenceExtractor`) -> inserts `ExtractionRun`, `EvidenceRecord`, `EvidencePassage` (**Note:** `get_passages_by_paper` omits `evidence_record_id` filter -> duplicates if re-run!).
+* **Auto-transition / Batch endpoints?** **No batch PDF/extraction endpoint exists; zero auto-triggers.**
+
+## Phase 3 — Evidence Knowledge Graph Construction
+* **Build/Sync (`graph_routes.py:27,51` `def`):** User click -> `POST .../evidence-graph/build` or `/synchronize` -> `EvidenceGraphBuilder.build_graph` (`graph_builder.py:45`) -> checks `latest_screening_run` exists (else `400`), excludes `counterevidence` & `excluded` papers, normalizes via `EntityNormalizationService` (`EntityAlias` -> curated dicts -> fallback), upserts 14 node types & edges (`graph_repository.py`, idempotent keyed on `(request_id, entity_key)` / `(request_id, edge_key)`) -> `GraphBuildRun` -> auto-runs `GraphValidationService.validate_graph` (`GraphValidationRecord`).
+* **Caveat:** Re-syncing never deactivates `PAPER` nodes overridden to `excluded`, and `GET /validation` always writes a new `GraphValidationRecord`. Does **not** trigger Phase 4.
+
+## Phase 4 — Literature Synthesis & Candidate Gaps
+* **Execution (`synthesis_routes.py:59` `def`):** User click -> `POST .../synthesis/runs` -> `SynthesisOrchestrator.execute_synthesis_run` (`synthesis_orchestrator.py:36`) checks `eligible_papers` (else `400`), creates `SynthesisRun` (`status` transitions `identifying_themes` -> `analysing_patterns` -> `generating_synthesis` -> `generating_candidate_gaps` -> `completed` cleanly **within single sync call**), runs Themes, Patterns, Narrative Engine, and `CandidateResearchGapGenerator`, supersedes prior `SynthesisRun`/`CandidateResearchGap` rows (`is_current=False`), commits. **100% deterministic (0 LLM). Does not trigger Phase 5.**
+
+## Phase 5 — Adversarial Counterevidence Retrieval
+* **Execution (`counterevidence_routes.py:35,109` `async def`):** User click -> `POST /counterevidence/runs/batch` (or per-gap `/search`) -> `CounterevidenceOrchestrator.execute_search_for_gap` (`counterevidence_orchestrator.py:41`) checks gap exists -> `GapClaimDecomposer` (**always INSERTs new `CounterevidenceClaim`**) -> `CounterevidenceQueryGenerator` (**always INSERTs new queries**) -> **sequential** query loop with `await asyncio.sleep(0.15)` (`15s` provider timeout, **0 retries**) -> `CounterevidenceRelevanceAssessor` (metadata=`level_3`, abstract capped `partial_counterevidence`, `direct` needs full-text + overlap>=0.55) -> `save_assessment` (upserts `(gap_id, paper_id)`) -> `EvidenceLinker` (**INSERTs duplicate items**) -> `ProfileAggregator` -> sets Run=`completed`. Does **not** enforce Phase 2/3 or trigger Phase 6.
+
+## Phase 6 — Claim Verification & Contradictions
+* **Execution (`claim_verification_routes.py:134,162` `def`):** User click -> `POST .../claim-verification/start` -> `ClaimVerificationOrchestrator.verify_request` (`claim_verifier.py:57`) -> sequential gap loop: `ClaimDecompositionAgent` (uses Phase 5 claims if available, else candidate gaps -> `upsert_claim`) -> `EvidenceGraphTraversalService.retrieve_evidence_for_claim` (excludes screened-out papers) -> `EvidenceClassificationAgent` (default deterministic; optional `use_llm=True` calls Groq/OpenAI `15s`, 2 attempts, metadata guard -> deterministic fallback; preserves `is_rejected_by_reviewer=True`) -> `ContradictionAnalysisAgent` -> `_synthesize_claim_assessment` (`is_current=False/True` flip) -> `_generate_gap_report`. Does **not** trigger Phase 7.
+
+## Phase 7 — Coverage & Gap Assessment
+* **Execution (`gap_assessment_routes.py:189` `def`):** User click -> `POST .../gap-assessment/start` -> `GapAssessmentOrchestrator.assess_request` (`ranking_and_direction_service.py:52`) -> `LiteratureCoverageService.assess_coverage` (8 dims, marks missing phases `not_assessable`) -> per-gap `GapAssessmentEngine.assess_gap` (7 dims + non-compensatory classification gates -> flips `is_current`) -> `ResidualGapService.analyze_residual_gap` -> `generate_rankings` -> `generate_research_direction` (optional `use_llm` `15s`, 0 retries). Lazy pull-based staleness check `check_and_mark_staleness` runs on `GET` endpoints. Does **not** trigger Phase 8.
+
+## Phase 8 — Report Generation, Validation & Export
+* **Execution (`report_routes.py:100,197,362,391` `def`):**
+  1. `POST .../reports` -> `CanonicalSnapshotAndReadinessService` persists immutable `ReportDataSnapshot` + `ResearchReport(vN)` + draft outline.
+  2. `POST /reports/{id}/generate` -> syncs outline if needed -> loops sections checking `rep.status == "cancelled"` (**lacks `db.refresh(rep)`!**) -> `AcademicWritingAgent` AST blocks + optional `_try_llm_academic_polish` (`12s`, 0 retries, verifies `[CITE:...]` & numbers unchanged) -> catches per-section failures (`partially_generated`) -> auto-runs `ReportValidationService.run_full_validation`.
+  3. `POST /reports/{id}/finalize` -> strictly blocks `HTTP 422` if `critical_failures` > 0 or `report.is_stale` (`check_and_mark_staleness` checks upstream `is_stale`).
+  4. `POST /reports/{id}/export` -> `ReportExportService` exports PDF/HTML/Markdown (w/ charts) or OOXML DOCX (`zipfile`, captions only) -> SHA-256 `ReportExport`.
+
+## Phase 9 — Evaluation & Benchmarking
+* **Execution (`evaluation_routes.py:263,278,309` `def`):** Completely isolated on `BenchmarkDataset` + ephemeral `sqlite:///:memory:` DBs (`BaselineAndAblationRunner`) or rate-limited Live LLM HTTP adapters (`LiveLLMBaselineService`, saving per-gap `LiveLLMPrediction` + `LLMResponseCache` + JSON quota file). Only optional connection to production workflow is `POST /evaluation/datasets/snapshot/{request_id}`.
+
+====================================================================
+FILE: docs/backend-audit/WORKFLOW_DEPENDENCY_GRAPH.md
+====================================================================
+
+# Workflow Dependency Graph (Scientific Operations & Gates)
+
+## Hard vs. Soft Dependencies Across Phases 1–9 (`VERIFIED IN SOURCE`)
+
+| Operation | Hard Required Upstream Artifacts (Backend Enforced) | Soft / Conditional Dependencies | Output Artifacts |
+|---|---|---|---|
+| **1. Strategy** | `ResearchRequest` (`404` if missing) | None | `SearchStrategy`, `StrategyQuery[]` |
+| **2. Search** | Enabled `StrategyQuery` rows (`400` if no strategy) | Polite email / S2 API key optional | `SearchExecution`, canonical `Paper`, `PaperSource` |
+| **3. Screening** | `ResearchRequest` + `Paper` rows | Strategy keywords optional | `ScreeningRun`, `ScreeningDecision[]` |
+| **4. PDF Fetch / Upload** | `Paper` row (`404` if missing); optional Screening `"included"` *(UI convention, backend allows any `Paper.id`)* | Open-access URL / arXiv ID | `FulltextDocument`, `.pdf` on disk |
+| **5. Evidence Extract** | `Paper` row; `FulltextDocument` (**optional** — degrades to `abstract_only` mode at `extraction_service.py:45`) | Groq/OpenAI key optional (`LLMEvidenceExtractor` falls back to rules) | `ExtractionRun`, `EvidenceRecord`, `EvidencePassage[]` |
+| **6. Evidence Graph** | **HARD:** Prior `ScreeningRun` (`graph_builder.py:60-64` raises `400` if none) | Excludes `counterevidence` & `excluded` papers; consumes all `EvidenceRecord`s | `GraphNode`, `GraphEdge`, `EntityAlias`, `GraphBuildRun`, `GraphValidationRecord` |
+| **7. Synthesis** | **HARD:** `eligible_papers` (`>=1` non-excluded paper, `synthesis_orchestrator.py:49-50`); **Requires Graph nodes/evidence practically** for meaningful claims/limitations | Runs on 1 paper (`Single-study observation` disclosure) | `SynthesisRun`, `LiteratureTheme`, `LiteraturePattern`, `CandidateResearchGap` |
+| **8. Counterevidence** | **HARD:** Target `CandidateResearchGap` exists (`counterevidence_orchestrator.py:51`) | Queries 4 external APIs (`15s` timeout); tolerates provider failures cleanly | `CounterevidenceSearchRun`, claims, queries, publications, assessments, profile |
+| **9. Claim Verif.** | **HARD:** `>=1` `CandidateResearchGap` (`claim_verifier.py:74-75`) | Reads Phase 5 `CounterevidenceClaim`s if present, else Phase 4 gaps; optional `use_llm` | `ClaimVerificationRun`, `ResearchClaim`, relationships, contradictions, assessments, report |
+| **10. Coverage & Gap Assessment** | **HARD:** `ResearchRequest` + `>=1` `CandidateResearchGap` (`ranking_and_direction_service.py:60-75`) | Missing Phase 2/5/6 outputs -> Coverage marks `not_assessable` & Gates **cap/block** `strong_research_opportunity`! | `LiteratureCoverageAssessment`, `ResearchGapAssessment`, `ResidualResearchGap`, `ResearchOpportunityRanking`, `ResearchDirectionRecommendation` |
+| **11. Report Draft & Finalize** | Draft accepts any `ResearchRequest` (disclosing gaps cleanly via Readiness engine). **Finalization HARD Gate:** zero `critical_failures` & `not is_stale` | Uses Snapshot across Phases 1–7; optional outline approval; optional `use_llm` polish | `ReportDataSnapshot`, `ResearchReport`, `ReportSection[]`, `ReportExport[]` |
+
+## Concurrency & Parallelizability Structure
+* **Safe to Parallelize (with thread-safe DB sessions / WAL mode):**
+  * **Academic DB Queries** (already `asyncio.gather` in Phase 1; Phase 5 `CounterevidenceOrchestrator` is currently sequential `sleep(0.15)` and can be bounded-parallelized carefully).
+  * **Per-Paper Operations (Phase 2):** Full-text PDF downloads & PDF parsing & rule-based/rate-limited evidence extraction across different `paper_id`s are naturally data-parallel (must avoid concurrent writes to SQLite without a writer lock/queue!).
+  * **Per-Gap Operations (Phases 5, 6, 7):** Processing independent `candidate_gap_id`s (keeping rate-limit / quota semaphores for external DBs and LLMs).
+  * **Report Section AST Building (Phase 8):** Independent per section *after* immutable snapshot creation, though deterministic generation already takes ~`0.1–2s` sequentially.
+* **Strictly Sequential:** Request -> Strategy -> Search -> Screening (gate) -> Graph Build -> Synthesis -> Gap Assessment -> Report Snapshot -> Report Finalize.
+
+```mermaid
+flowchart LR
+    R["ResearchRequest"] --> S["SearchStrategy"]
+    S --> SRCH["Search (Parallel 4 Providers)"]
+    SRCH --> SCR["ScreeningRun (Filter Gate)"]
+    SCR -->|"Per-Paper Parallelizable"| PDF["PDF Fetch & Parse"]
+    PDF -->|"Per-Paper Parallelizable"| EXT["Evidence Extraction"]
+    SCR -->|"HARD GATE"| GRB["Graph Build + Validation"]
+    EXT -->|"Upserts Nodes/Edges"| GRB
+    GRB --> SYN["Synthesis -> Candidate Gaps"]
+    SYN -->|"Per-Gap Parallelizable"| CE["Counterevidence Search"]
+    GRB & SYN -->|"Per-Gap Claims"| VER["Claim Verification"]
+    CE -.->|"Optional Contradictions & CE Evidence"| VER
+    SRCH & SCR & GRB & SYN & CE & VER --> COV["Coverage (8-dim) & Gap Assessment (7-dim Gates)"]
+    COV --> SNAP["Canonical Snapshot + Report Draft"]
+    SNAP --> VAL{"Validation Gate: 0 Criticals & Not Stale?"}
+    VAL -->|"Yes + User/Policy Approval"| FIN["Finalized Report -> PDF/DOCX/MD/HTML"]
+    VAL -->|"No"| FIX["Preliminary / Needs Review Disclosures"]
+```
+
+[END OF PART 5 OF 8 -- REPLY ONLY "READY FOR PART 6".]

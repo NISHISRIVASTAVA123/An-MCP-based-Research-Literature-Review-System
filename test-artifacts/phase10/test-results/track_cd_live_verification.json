@@ -1,0 +1,178 @@
+{
+  "track_c": {
+    "scenario": "L1 \u2014 Explainable AI in Clinical Decision Support (2020-2026)",
+    "workflow_status": "waiting_for_approval",
+    "elapsed_ms": 136089.67,
+    "canonical_papers": 70,
+    "provider_source_counts": {
+      "openalex": 44,
+      "crossref": 4,
+      "arxiv": 7,
+      "semantic_scholar": 15
+    },
+    "screening_counts": {
+      "included": 10,
+      "excluded": 0,
+      "needs_human_review": 5
+    },
+    "fulltext_docs_parsed": 9,
+    "candidate_gaps_generated": 3,
+    "counterevidence_assessments": 55,
+    "evidence_level_distribution": {
+      "level_3_abstract_supported": 237,
+      "level_1_fulltext_verified": 115,
+      "level_2_fulltext_unverified": 8
+    },
+    "report_readiness": "ready_with_limitations",
+    "report_adequacy": "moderate",
+    "markdown_export_status": "completed",
+    "audit_export_status": "completed",
+    "stdio_mcp_traces_count": 11
+  },
+  "track_d": {
+    "LLM-01_connectivity": {
+      "succeeded": true,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "tokens": 227
+    },
+    "LLM-02_extraction": [
+      {
+        "paper_id": "doi_82dfda0ad6e8ed873a6efe5a",
+        "title": "Deep Transfer Learning in Diagnosing Leukemia in Blood Cells",
+        "extractor_backend": "llm_groq_or_rule_fallback",
+        "passages_count": 7,
+        "datasets_extracted": 1,
+        "findings_extracted": 1
+      }
+    ],
+    "LLM-03_claim_verification": {
+      "status": "budget_enforced:Execution budget exceeded for 'llm_calls': requested/in-flight (3.0) > cap (2.0).",
+      "budget_cap_enforced_cleanly": true,
+      "assessed_claims_in_db": 12
+    },
+    "LLM-04_direction_generation": {
+      "gap_id": "f611a824-1442-41f4-8636-a44fb1f3c594",
+      "suggestions_count": 2,
+      "eligibility_status": "eligible",
+      "sample_suggestion": "Design a federated fine\u2011tuning pipeline for U\u2011Net segmentation models pre\u2011trained on ImageNet and applied to multiple, geographically diverse healthcare imaging datasets (including"
+    },
+    "LLM-05_writing_polish": {
+      "report_id": "90b95c13-aec6-4773-81cd-f230cf0c3b0a",
+      "section_key": "introduction",
+      "word_count": 139,
+      "cited_papers_count": 4
+    },
+    "LLM-06_live_autonomous_workflow": {
+      "workflow_run_id": "68dd0cb9-04c4-4019-bac4-5d7c203cee8d",
+      "final_status": "waiting_for_approval",
+      "current_stage_key": "final_approval_gate",
+      "elapsed_ms": 15183.57,
+      "budget_used_llm_calls": 2,
+      "budget_used_llm_tokens": 2475
+    },
+    "EVAL-02_phase9_smoke": {
+      "experiment_id": "fe06a945-ca35-4ac3-9f5d-b79bbb2c01c1",
+      "status": "completed",
+      "configurations": [
+        "full_framework",
+        "live_llm_single_pass"
+      ],
+      "results_count": 36,
+      "live_calls_logged_in_quota": 1
+    },
+    "LLM-14_det_vs_live_comparison": {
+      "deterministic_l1_status": "waiting_for_approval",
+      "deterministic_l1_elapsed_ms": 136089.67,
+      "live_bounded_l1_status": "waiting_for_approval",
+      "live_bounded_l1_elapsed_ms": 15183.57,
+      "total_live_llm_gateway_calls": 8,
+      "total_live_llm_gateway_tokens": 8553,
+      "cap_respected": true
+    }
+  },
+  "live_usage_summary": {
+    "calls": 8,
+    "tokens": 8553,
+    "cached_hits": 0,
+    "events": [
+      {
+        "call_index": 1,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b",
+        "input_tokens": 126,
+        "output_tokens": 101,
+        "total_tokens": 227,
+        "latency_ms": 606.5
+      },
+      {
+        "call_index": 2,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b",
+        "input_tokens": 879,
+        "output_tokens": 1543,
+        "total_tokens": 2422,
+        "latency_ms": 2342.8
+      },
+      {
+        "call_index": 3,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b",
+        "input_tokens": 302,
+        "output_tokens": 352,
+        "total_tokens": 654,
+        "latency_ms": 809.3
+      },
+      {
+        "call_index": 4,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b",
+        "input_tokens": 290,
+        "output_tokens": 404,
+        "total_tokens": 694,
+        "latency_ms": 1129.9
+      },
+      {
+        "call_index": 5,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b",
+        "input_tokens": 362,
+        "output_tokens": 410,
+        "total_tokens": 772,
+        "latency_ms": 1298.1
+      },
+      {
+        "call_index": 6,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b",
+        "input_tokens": 375,
+        "output_tokens": 934,
+        "total_tokens": 1309,
+        "latency_ms": 1706.9
+      },
+      {
+        "call_index": 7,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b",
+        "input_tokens": 335,
+        "output_tokens": 864,
+        "total_tokens": 1199,
+        "latency_ms": 1472.7
+      },
+      {
+        "call_index": 8,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b",
+        "input_tokens": 286,
+        "output_tokens": 990,
+        "total_tokens": 1276,
+        "latency_ms": 1950.3
+      }
+    ]
+  },
+  "resolved_config": {
+    "provider": "groq",
+    "model": "openai/gpt-oss-120b",
+    "has_key": true
+  }
+}

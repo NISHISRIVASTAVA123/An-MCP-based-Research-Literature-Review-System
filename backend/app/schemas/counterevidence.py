@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from typing import List, Optional, Dict, Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class CounterevidenceClaimBase(BaseModel):
@@ -19,8 +19,7 @@ class CounterevidenceClaimResponse(CounterevidenceClaimBase):
     candidate_gap_id: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CounterevidenceQueryBase(BaseModel):
@@ -40,8 +39,7 @@ class CounterevidenceQueryResponse(CounterevidenceQueryBase):
     claim_id: Optional[str] = None
     executed_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CounterevidencePublicationResponse(BaseModel):
@@ -68,8 +66,7 @@ class CounterevidencePublicationResponse(BaseModel):
     url: Optional[str] = None
     pdf_url: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CounterevidenceEvidenceItemResponse(BaseModel):
@@ -88,8 +85,7 @@ class CounterevidenceEvidenceItemResponse(BaseModel):
     verification_status: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CounterevidenceAssessmentBase(BaseModel):
@@ -128,8 +124,7 @@ class CounterevidenceAssessmentResponse(CounterevidenceAssessmentBase):
     paper_doi: Optional[str] = None
     evidence_items: List[CounterevidenceEvidenceItemResponse] = Field(default_factory=list)
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CounterevidenceAssessmentReviewRequest(BaseModel):
@@ -161,8 +156,7 @@ class CounterevidenceProfileResponse(BaseModel):
     generated_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CounterevidenceSearchRunResponse(BaseModel):
@@ -182,8 +176,7 @@ class CounterevidenceSearchRunResponse(BaseModel):
     error_message: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SearchRunCreateRequest(BaseModel):

@@ -1,0 +1,64 @@
+{
+  "status": "PASSED",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "workflow_run_id": "e06e175f-c512-4817-b203-3205418e9876",
+  "workflow_status_after_resume": "waiting_for_approval",
+  "initial_extraction_run": {
+    "id": "a495998e-bed4-4504-ab86-8f858404ccfc",
+    "paper_id": "doi_570a257bb05c3af7e419cc57",
+    "extractor_backend": "llm_live_norm:groq",
+    "source_scope": "full_text"
+  },
+  "post_intervention_extraction_run": {
+    "id": "4e6c3b58-9e13-45d6-9973-cd6ef3d9b9c2",
+    "paper_id": "user-paper-903c1cc9-a00",
+    "extractor_backend": "llm_live:groq",
+    "source_scope": "abstract_only",
+    "findings_extracted": 1,
+    "limitations_extracted": 0
+  },
+  "preview_impact_stages": [
+    "screen_literature",
+    "retrieve_documents",
+    "extract_evidence",
+    "build_evidence_graph",
+    "synthesize_literature",
+    "retrieve_counterevidence",
+    "verify_claims",
+    "assess_gaps",
+    "generate_report",
+    "final_approval_gate"
+  ],
+  "input_hash_v1": "8daed9e931817e02b2c748547dffc9ac41ebfaa0085b7cf0bfa5c358ff231754",
+  "input_hash_v2": "87d0b1234314796feac40ec1a1496f20603f77fe647827f8f09bfffc9d9a3669",
+  "input_hashes_distinct": true,
+  "stale_cache_reused": false,
+  "cache_entries": [
+    {
+      "phase_tag": "phase2_evidence_extraction",
+      "input_tokens": 801,
+      "output_tokens": 1138,
+      "total_tokens": 1939,
+      "latency_ms": 2068.38,
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "phase_tag": "phase2_evidence_extraction",
+      "input_tokens": 763,
+      "output_tokens": 1199,
+      "total_tokens": 1962,
+      "latency_ms": 2096.67,
+      "model": "openai/gpt-oss-120b"
+    }
+  ],
+  "budget_before_intervention": {
+    "used_llm_calls": 1,
+    "used_llm_tokens": 1939
+  },
+  "budget_after_resume": {
+    "used_llm_calls": 2,
+    "used_llm_tokens": 3901,
+    "max_llm_calls": 4
+  }
+}

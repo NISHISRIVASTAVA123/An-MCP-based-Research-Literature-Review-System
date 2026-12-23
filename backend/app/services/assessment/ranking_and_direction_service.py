@@ -315,7 +315,13 @@ class GapAssessmentOrchestrator:
         }
 
         if use_llm:
-            rec_data = self._try_llm_direction_enrichment(rec_data, gap)
+            rec_data, exec_source = self._try_llm_direction_enrichment(rec_data, gap)
+        else:
+            exec_source = "rule_based"
+        self.last_direction_execution_source = exec_source
+        rec_data["feasibility_notes"] = (
+            f"{rec_data.get('feasibility_notes', '').strip()} [source={exec_source}]".strip()
+        )
 
         return self.repo.save_recommendation(rec_data)
 
@@ -381,12 +387,10 @@ class GapAssessmentOrchestrator:
 
     def _try_llm_direction_enrichment(
         self, rec_data: Dict[str, Any], gap: CandidateResearchGap
-    ) -> Dict[str, Any]:
+    ) -> tuple[Dict[str, Any], str]:
         """Optional untrusted-input-fenced LLM refinement of model_generated_suggestions with clean fallback."""
-        groq_key = os.getenv("GROQ_API_KEY", "")
-        openai_key = os.getenv("OPENAI_API_KEY", "")
-        if not groq_key and not openai_key:
-            return rec_data
+        from backend.app.services.workflow.budget_manager import BudgetExceededError
+        from backend.app.services.workflow.llm_gateway import ScientificLLMGateway
 
         sys_prompt = (
             "You are a scientific research strategist. Suggest 2 concrete methodological next steps "
@@ -400,33 +404,32 @@ class GapAssessmentOrchestrator:
             f"<paper_content>\n{gap.description[:1500]}\n</paper_content>"
         )
         try:
-            raw_json = None
-            if groq_key:
-                from groq import Groq
-                client = Groq(api_key=groq_key, timeout=15.0)
-                resp = client.chat.completions.create(
-                    model="llama-3.3-70b-versatile",
-                    messages=[{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_prompt}],
-                    response_format={"type": "json_object"},
-                    temperature=0.1,
-                )
-                raw_json = resp.choices[0].message.content
-            elif openai_key:
-                from openai import OpenAI
-                client = OpenAI(api_key=openai_key, timeout=15.0)
-                resp = client.chat.completions.create(
-                    model="gpt-4o-mini",
-                    messages=[{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_prompt}],
-                    response_format={"type": "json_object"},
-                    temperature=0.1,
-                )
-                raw_json = resp.choices[0].message.content
-            if raw_json:
-                parsed = json.loads(raw_json)
+            gw_res = ScientificLLMGateway.execute_json_task(
+                phase_tag="phase7_gap_direction",
+                stage_key="assess_gaps",
+                system_prompt=sys_prompt,
+                user_prompt=user_prompt,
+                authorize_llm=True,
+                db=self.db,
+                temperature=0.1,
+                max_tokens=600,
+            )
+            if gw_res and isinstance(gw_res.get("parsed"), dict):
+                parsed = gw_res["parsed"]
+                applied = False
                 if isinstance(parsed.get("suggestions"), list) and parsed["suggestions"]:
                     rec_data["model_generated_suggestions"] = [str(s) for s in parsed["suggestions"][:4]]
+                    applied = True
                 if parsed.get("expected_contribution"):
                     rec_data["expected_contribution"] = str(parsed["expected_contribution"])
+                    applied = True
+                if applied:
+                    src = "llm_cached" if gw_res.get("cached") else "llm_live"
+                    logger.info(f"Phase 7 direction enrichment completed ({src}) for gap {gap.id}.")
+                    return rec_data, src
+            return rec_data, "deterministic_fallback"
+        except BudgetExceededError:
+            raise
         except Exception as e:
             logger.warning(f"Phase 7 optional LLM direction enrichment failed (falling back deterministically): {e}")
-        return rec_data
+            return rec_data, "deterministic_fallback"

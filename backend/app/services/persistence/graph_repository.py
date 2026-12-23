@@ -150,13 +150,40 @@ class GraphRepository:
         request_id: str,
         relationship_type: Optional[str] = None,
         paper_id: Optional[str] = None,
+        active_only: bool = True,
     ) -> List[GraphEdge]:
         stmt = select(GraphEdge).where(GraphEdge.request_id == request_id)
+        if active_only:
+            active_node_ids = select(GraphNode.id).where(
+                GraphNode.request_id == request_id,
+                GraphNode.is_active == True,
+            )
+            stmt = stmt.where(
+                GraphEdge.source_node_id.in_(active_node_ids),
+                GraphEdge.target_node_id.in_(active_node_ids),
+            )
         if relationship_type:
             stmt = stmt.where(GraphEdge.relationship_type == relationship_type.upper())
         if paper_id:
             stmt = stmt.where(GraphEdge.source_paper_id == paper_id)
         return list(self.db.scalars(stmt).all())
+
+    def deactivate_nodes_not_in_keys(self, request_id: str, active_entity_keys: set[str]) -> int:
+        """Marks stale graph nodes (excluded papers or superseded passages) inactive."""
+        stmt = select(GraphNode).where(
+            GraphNode.request_id == request_id,
+            GraphNode.is_active == True,
+        )
+        if active_entity_keys:
+            stmt = stmt.where(GraphNode.entity_key.notin_(list(active_entity_keys)))
+        stale_nodes = list(self.db.scalars(stmt).all())
+        now = datetime.now(timezone.utc)
+        for node in stale_nodes:
+            node.is_active = False
+            node.updated_at = now
+        if stale_nodes:
+            self.db.flush()
+        return len(stale_nodes)
 
     def get_node_by_id(self, node_id: str) -> Optional[GraphNode]:
         return self.db.get(GraphNode, node_id)

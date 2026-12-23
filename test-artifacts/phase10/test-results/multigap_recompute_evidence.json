@@ -1,0 +1,23 @@
+{
+  "granularity": "stage_level",
+  "upstream_preserved": true,
+  "affected_stages": [
+    "retrieve_counterevidence",
+    "verify_claims",
+    "assess_gaps",
+    "generate_report",
+    "final_approval_gate"
+  ],
+  "gap_modified": {
+    "id": "b1cfe29d-ebfb-4a6e-89e1-2a04560d4aa8",
+    "human_review_status": "edited",
+    "assessment_before": "8298aef1-b9b6-4e22-af8c-1967f402234c",
+    "assessment_after": "506a5dd1-a19c-4341-a79a-bda3c5332338"
+  },
+  "gap_sibling": {
+    "id": "bf18ee8e-674e-4f4b-a8da-e8ade4593075",
+    "human_review_status": "pending_review",
+    "assessment_before": "ca7fe352-3674-47aa-bbc3-b803467fac6f",
+    "assessment_after": "571517f0-ebc0-44c8-82ed-c82a19894a90"
+  }
+}

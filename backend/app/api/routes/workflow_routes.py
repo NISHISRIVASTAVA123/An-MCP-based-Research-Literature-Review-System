@@ -1,0 +1,372 @@
+"""Phase 10 FastAPI Routes — Persistent Autonomous MCP Workflow & HITL Control Plane."""
+
+from typing import Any, Dict, List, Optional
+import weakref
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+
+from backend.app.schemas.workflow import (
+    HumanInterventionDiscardRequest,
+    HumanInterventionRequest,
+    HumanInterventionResponse,
+    McpInvocationTraceResponse,
+    WorkflowBudgetStatusResponse,
+    WorkflowCheckpointDecisionRequest,
+    WorkflowCheckpointResponse,
+    WorkflowEventResponse,
+    WorkflowRunResponse,
+    WorkflowStageExecutionResponse,
+    WorkflowStartRequest,
+)
+from backend.app.services.persistence.database import get_db
+from backend.app.services.persistence.workflow_repository import WorkflowRepository
+from backend.app.services.workflow.approval_manager import ApprovalManager
+from backend.app.services.workflow.budget_manager import BudgetManager
+from backend.app.services.workflow.intervention_manager import InterventionManager, VersionConflictError
+from backend.app.services.workflow.workflow_locks import ensure_no_active_workflow_lock
+from backend.app.services.workflow.workflow_orchestrator import WorkflowOrchestrator
+from backend.app.services.workflow.workflow_worker import WorkflowWorker
+
+router = APIRouter(prefix="/api", tags=["Autonomous MCP Workflow (Phase 10)"])
+
+_WORKERS_BY_ENGINE: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def _get_orchestrator(db: Session) -> WorkflowOrchestrator:
+    eng = db.get_bind()
+    worker = _WORKERS_BY_ENGINE.get(eng)
+    if worker is None:
+        worker = WorkflowWorker(bind_engine=eng)
+        _WORKERS_BY_ENGINE[eng] = worker
+    return WorkflowOrchestrator(db, worker=worker)
+
+
+def _serialize_run(db: Session, run) -> WorkflowRunResponse:
+    bm = BudgetManager(db)
+    budget_dict = None
+    try:
+        budget_dict = WorkflowBudgetStatusResponse(**bm.get_budget_status(run.id))
+    except ValueError:
+        budget_dict = None
+
+    return WorkflowRunResponse(
+        id=run.id,
+        research_request_id=run.research_request_id,
+        run_number=run.run_number,
+        execution_mode=run.execution_mode,
+        approval_policy=run.approval_policy,
+        status=run.status,
+        current_stage_key=run.current_stage_key,
+        active_step_id=run.active_step_id,
+        configuration_snapshot=run.configuration_snapshot or {},
+        checkpoint_policies=run.checkpoint_policies or {},
+        recovery_attempt_count=run.recovery_attempt_count,
+        worker_owner=run.worker_owner,
+        worker_lease_expires_at=run.worker_lease_expires_at,
+        started_at=run.started_at,
+        paused_at=run.paused_at,
+        completed_at=run.completed_at,
+        cancelled_at=run.cancelled_at,
+        error_message=run.error_message,
+        error_details=run.error_details or {},
+        created_at=run.created_at,
+        updated_at=run.updated_at,
+        stages=[WorkflowStageExecutionResponse.model_validate(s) for s in (run.stages or [])],
+        checkpoints=[WorkflowCheckpointResponse.model_validate(c) for c in (run.checkpoints or [])],
+        budget=budget_dict,
+    )
+
+
+@router.post(
+    "/research-requests/{request_id}/workflows",
+    response_model=WorkflowRunResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_and_optionally_start_workflow(
+    request_id: str,
+    payload: WorkflowStartRequest,
+    db: Session = Depends(get_db),
+):
+    orch = _get_orchestrator(db)
+    try:
+        run = orch.create_workflow_run(
+            research_request_id=request_id,
+            execution_mode=payload.execution_mode,
+            approval_policy=payload.approval_policy,
+            checkpoint_policies=payload.checkpoint_policies,
+            budget_config=payload.budget.model_dump(),
+        )
+        if payload.start_immediately:
+            run = await orch.start_run(run.id, background=payload.background)
+        return _serialize_run(db, run)
+    except ValueError as exc:
+        msg = str(exc)
+        if "already has active workflow run" in msg:
+            raise HTTPException(status_code=409, detail=msg)
+        if "not found" in msg.lower():
+            raise HTTPException(status_code=404, detail=msg)
+        raise HTTPException(status_code=400, detail=msg)
+
+
+@router.get("/research-requests/{request_id}/workflows", response_model=List[WorkflowRunResponse])
+def list_request_workflows(request_id: str, db: Session = Depends(get_db)):
+    runs = WorkflowRepository(db).list_runs_for_request(request_id)
+    return [_serialize_run(db, r) for r in runs]
+
+
+@router.get("/workflows/{run_id}", response_model=WorkflowRunResponse)
+def get_workflow_run(run_id: str, db: Session = Depends(get_db)):
+    run = WorkflowRepository(db).get_run(run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail=f"Workflow run '{run_id}' not found.")
+    return _serialize_run(db, run)
+
+
+@router.post("/workflows/{run_id}/start", response_model=WorkflowRunResponse)
+async def start_workflow_run(
+    run_id: str,
+    background: bool = Query(True),
+    db: Session = Depends(get_db),
+):
+    orch = _get_orchestrator(db)
+    try:
+        run = await orch.start_run(run_id, background=background)
+        return _serialize_run(db, run)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/workflows/{run_id}/pause", response_model=WorkflowRunResponse)
+def pause_workflow_run(run_id: str, reason: str = Query("Paused by user"), db: Session = Depends(get_db)):
+    orch = _get_orchestrator(db)
+    try:
+        return _serialize_run(db, orch.pause_run(run_id, reason=reason))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/workflows/{run_id}/resume", response_model=WorkflowRunResponse)
+async def resume_workflow_run(
+    run_id: str,
+    background: bool = Query(True),
+    db: Session = Depends(get_db),
+):
+    orch = _get_orchestrator(db)
+    try:
+        run = await orch.resume_run(run_id, background=background)
+        return _serialize_run(db, run)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/workflows/{run_id}/cancel", response_model=WorkflowRunResponse)
+def cancel_workflow_run(run_id: str, reason: str = Query("Cancelled by user"), db: Session = Depends(get_db)):
+    orch = _get_orchestrator(db)
+    try:
+        return _serialize_run(db, orch.cancel_run(run_id, reason=reason))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/workflows/{run_id}/checkpoints/{checkpoint_id}/approve", response_model=WorkflowRunResponse)
+async def approve_workflow_checkpoint(
+    run_id: str,
+    checkpoint_id: str,
+    payload: WorkflowCheckpointDecisionRequest,
+    auto_resume: bool = Query(True),
+    background: bool = Query(True),
+    db: Session = Depends(get_db),
+):
+    orch = _get_orchestrator(db)
+    try:
+        run = await orch.approve_checkpoint(
+            run_id,
+            checkpoint_id,
+            decision_by=payload.decision_by,
+            notes=payload.notes,
+            auto_resume=auto_resume,
+            background=background,
+        )
+        return _serialize_run(db, run)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/workflows/{run_id}/checkpoints/{checkpoint_id}/reject", response_model=WorkflowRunResponse)
+def reject_workflow_checkpoint(
+    run_id: str,
+    checkpoint_id: str,
+    payload: WorkflowCheckpointDecisionRequest,
+    db: Session = Depends(get_db),
+):
+    orch = _get_orchestrator(db)
+    try:
+        run = orch.reject_checkpoint(run_id, checkpoint_id, decision_by=payload.decision_by, notes=payload.notes)
+        return _serialize_run(db, run)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/workflows/{run_id}/events", response_model=List[WorkflowEventResponse])
+def list_workflow_events(
+    run_id: str,
+    after_seq: int = Query(0, ge=0),
+    limit: int = Query(200, ge=1, le=1000),
+    db: Session = Depends(get_db),
+):
+    if not WorkflowRepository(db).get_run(run_id):
+        raise HTTPException(status_code=404, detail=f"Workflow run '{run_id}' not found.")
+    return [WorkflowEventResponse.model_validate(e) for e in WorkflowRepository(db).list_events(run_id, after_seq, limit)]
+
+
+@router.get("/workflows/{run_id}/budget", response_model=WorkflowBudgetStatusResponse)
+def get_workflow_budget(run_id: str, db: Session = Depends(get_db)):
+    try:
+        return WorkflowBudgetStatusResponse(**BudgetManager(db).get_budget_status(run_id))
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.get("/workflows/{run_id}/mcp-traces", response_model=List[McpInvocationTraceResponse])
+def list_workflow_mcp_traces(run_id: str, limit: int = Query(200, ge=1, le=500), db: Session = Depends(get_db)):
+    if not WorkflowRepository(db).get_run(run_id):
+        raise HTTPException(status_code=404, detail=f"Workflow run '{run_id}' not found.")
+    return [McpInvocationTraceResponse.model_validate(t) for t in WorkflowRepository(db).list_mcp_traces(run_id, limit)]
+
+
+@router.get("/workflows/{run_id}/lineage")
+def get_workflow_artifact_lineage(
+    run_id: str,
+    stage_key: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+) -> List[Dict[str, Any]]:
+    repo = WorkflowRepository(db)
+    if not repo.get_run(run_id):
+        raise HTTPException(status_code=404, detail=f"Workflow run '{run_id}' not found.")
+    rows = repo.list_artifact_lineage(run_id, stage_key=stage_key)
+    return [
+        {
+            "id": r.id,
+            "stage_key": r.stage_key,
+            "artifact_type": r.artifact_type,
+            "artifact_id": r.artifact_id,
+            "version": r.version,
+            "is_current": r.is_current,
+            "parent_artifact_ids": r.parent_artifact_ids,
+            "superseded_by_id": r.superseded_by_id,
+            "created_at": r.created_at,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/workflows/{run_id}/interventions/preview")
+def preview_human_intervention(
+    run_id: str,
+    payload: HumanInterventionRequest,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    try:
+        return InterventionManager(db).validate_and_analyze_impact(
+            workflow_run_id=run_id,
+            intervention_type=payload.intervention_type,
+            target_entity_type=payload.target_entity_type,
+            target_entity_id=payload.target_entity_id,
+            raw_instruction=payload.raw_instruction,
+            structured_payload=payload.structured_payload,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/workflows/{run_id}/interventions", response_model=HumanInterventionResponse)
+async def apply_human_intervention(
+    run_id: str,
+    payload: HumanInterventionRequest,
+    background: bool = Query(True),
+    db: Session = Depends(get_db),
+):
+    imgr = InterventionManager(db)
+    try:
+        rec = imgr.apply_intervention(
+            workflow_run_id=run_id,
+            intervention_type=payload.intervention_type,
+            target_entity_type=payload.target_entity_type,
+            target_entity_id=payload.target_entity_id,
+            raw_instruction=payload.raw_instruction,
+            structured_payload=payload.structured_payload,
+            expected_version_token=payload.expected_version_token,
+            submitted_by=payload.submitted_by,
+        )
+    except VersionConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    if rec.status == "rejected":
+        raise HTTPException(status_code=400, detail={"errors": rec.validation_errors, "intervention_id": rec.id})
+
+    if payload.auto_recompute and rec.impact_analysis.get("affected_stages"):
+        orch = _get_orchestrator(db)
+        run = WorkflowRepository(db).get_run(run_id)
+        if run and run.status in ("paused", "waiting_for_approval", "waiting_for_human_input", "failed", "interrupted_by_restart"):
+            await orch.resume_run(run_id, background=background)
+
+    return HumanInterventionResponse.model_validate(rec)
+
+
+@router.post("/workflows/{run_id}/interventions/discard", response_model=HumanInterventionResponse)
+async def discard_human_intervention(
+    run_id: str,
+    payload: HumanInterventionDiscardRequest,
+    background: bool = Query(True),
+    db: Session = Depends(get_db),
+):
+    imgr = InterventionManager(db)
+    try:
+        rec = imgr.discard_intervention(
+            workflow_run_id=run_id,
+            raw_instruction=payload.raw_instruction,
+            discarded_by=payload.discarded_by,
+            reason=payload.reason,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    if payload.auto_resume:
+        orch = _get_orchestrator(db)
+        run = WorkflowRepository(db).get_run(run_id)
+        if run and run.status in ("paused", "waiting_for_human_input"):
+            await orch.resume_run(run_id, background=background)
+    return HumanInterventionResponse.model_validate(rec)
+
+
+@router.get("/workflows/{run_id}/interventions", response_model=List[HumanInterventionResponse])
+def list_workflow_interventions(run_id: str, db: Session = Depends(get_db)):
+    if not WorkflowRepository(db).get_run(run_id):
+        raise HTTPException(status_code=404, detail=f"Workflow run '{run_id}' not found.")
+    return [HumanInterventionResponse.model_validate(i) for i in WorkflowRepository(db).list_interventions(run_id)]
+
+
+@router.post("/workflows/{run_id}/reports/{report_id}/finalize")
+def finalize_workflow_report(
+    run_id: str,
+    report_id: str,
+    payload: WorkflowCheckpointDecisionRequest,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    try:
+        fin = ApprovalManager(db).finalize_report_with_human_approval(
+            workflow_run_id=run_id,
+            report_id=report_id,
+            reviewer_id=payload.decision_by,
+            comment=payload.notes,
+        )
+        return {
+            "report_id": fin.id,
+            "status": fin.status,
+            "finalized_at": fin.finalized_at,
+            "workflow_run_id": run_id,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))

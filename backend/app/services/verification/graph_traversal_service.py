@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from backend.app.models.paper import Paper
 from backend.app.models.document import FulltextDocument
-from backend.app.models.evidence import EvidenceRecord, EvidencePassage
+from backend.app.models.evidence import ExtractionRun, EvidenceRecord, EvidencePassage
 from backend.app.models.screening import ScreeningRun, ScreeningDecision
 from backend.app.models.graph import GraphNode, GraphEdge
 from backend.app.models.synthesis import CandidateResearchGap, GapEvidenceLink
@@ -100,8 +100,13 @@ class EvidenceGraphTraversalService:
             if not paper:
                 continue
             passage = self.db.get(EvidencePassage, gl.evidence_id) if gl.evidence_id else None
-            ev_record = self.db.get(EvidenceRecord, passage.evidence_record_id) if passage else None
-            ft_doc = self._get_fulltext_doc(paper.id)
+            if passage is not None:
+                ev_record, _ev_run, ft_doc, is_active_valid = self._resolve_passage_provenance(passage)
+                if not is_active_valid:
+                    continue
+            else:
+                ev_record = None
+                ft_doc = self._get_fulltext_doc(paper.id)
             paper_node = self.graph_repo.get_node_by_entity_key(request_id, f"PAPER:{paper.id}")
             if paper_node:
                 nodes_visited.add(paper_node.id)
@@ -183,11 +188,17 @@ class EvidenceGraphTraversalService:
                         if ce_it.evidence_passage_id
                         else None
                     )
+                    ce_ft_doc = ft_doc
+                    ce_rec_id = pass_obj.evidence_record_id if pass_obj else None
+                    if pass_obj is not None:
+                        _rec, _run, ce_ft_doc, is_active_valid = self._resolve_passage_provenance(pass_obj)
+                        if not is_active_valid:
+                            continue
                     level, v_status = self._determine_evidence_level(
                         paper,
                         passage=pass_obj,
                         ce_evidence=ce_it,
-                        ft_doc=ft_doc,
+                        ft_doc=ce_ft_doc,
                     )
                     _add_candidate(
                         {
@@ -195,8 +206,8 @@ class EvidenceGraphTraversalService:
                             "paper": paper,
                             "evidence_passage_id": pass_obj.id if pass_obj else None,
                             "counterevidence_evidence_id": ce_it.id,
-                            "evidence_record_id": pass_obj.evidence_record_id if pass_obj else None,
-                            "source_document_id": ft_doc.id if ft_doc else None,
+                            "evidence_record_id": ce_rec_id,
+                            "source_document_id": ce_ft_doc.id if ce_ft_doc else None,
                             "graph_node_id": paper_node.id if paper_node else None,
                             "source_quotation": ce_it.verbatim_passage,
                             "evidence_summary": ce_it.evidence_summary or ass.explanation,
@@ -216,7 +227,7 @@ class EvidenceGraphTraversalService:
                                 else "RELATED_TO"
                             ),
                             "traversal_hop": 1,
-                            "has_fulltext_doc": ft_doc is not None,
+                            "has_fulltext_doc": ce_ft_doc is not None,
                             "has_abstract": bool(paper.abstract and paper.abstract.strip()),
                             "phase5_relevance": ass.relevance_classification,
                             "phase5_contribution": ass.actual_contribution_identified,
@@ -318,7 +329,13 @@ class EvidenceGraphTraversalService:
             ft_doc = self._get_fulltext_doc(pid)
             passages = list(
                 self.db.scalars(
-                    select(EvidencePassage).where(EvidencePassage.paper_id == pid)
+                    select(EvidencePassage)
+                    .join(EvidenceRecord, EvidenceRecord.id == EvidencePassage.evidence_record_id)
+                    .where(
+                        EvidencePassage.paper_id == pid,
+                        EvidenceRecord.is_current == True,
+                        EvidencePassage.verification_status != "flagged_incorrect",
+                    )
                 ).all()
             )
             if passages:
@@ -328,7 +345,10 @@ class EvidenceGraphTraversalService:
                     # Relevance filter for passages so we don't flood with unrelated paragraphs
                     p_text = (p_obj.verbatim_passage or p_obj.statement or "").lower()
                     if any(kw in p_text for kw in claim_keywords) or p_obj.category in ("limitation", "finding", "methodology", "claim"):
-                        level, v_status = self._determine_evidence_level(paper, passage=p_obj, ft_doc=ft_doc)
+                        _rec, _run, p_ft_doc, is_active_valid = self._resolve_passage_provenance(p_obj)
+                        if not is_active_valid:
+                            continue
+                        level, v_status = self._determine_evidence_level(paper, passage=p_obj, ft_doc=p_ft_doc)
                         _add_candidate(
                             {
                                 "paper_id": paper.id,
@@ -336,7 +356,7 @@ class EvidenceGraphTraversalService:
                                 "evidence_passage_id": p_obj.id,
                                 "counterevidence_evidence_id": None,
                                 "evidence_record_id": p_obj.evidence_record_id,
-                                "source_document_id": ft_doc.id if ft_doc else None,
+                                "source_document_id": p_ft_doc.id if p_ft_doc else None,
                                 "graph_node_id": matched_node_id,
                                 "source_quotation": p_obj.verbatim_passage or p_obj.statement,
                                 "evidence_summary": p_obj.statement,
@@ -350,7 +370,7 @@ class EvidenceGraphTraversalService:
                                 "origin_hint": "phase3_graph",
                                 "graph_relationship_hint": rel_type,
                                 "traversal_hop": hop,
-                                "has_fulltext_doc": ft_doc is not None,
+                                "has_fulltext_doc": p_ft_doc is not None,
                                 "has_abstract": bool(paper.abstract and paper.abstract.strip()),
                                 "phase5_relevance": None,
                                 "phase5_contribution": None,
@@ -600,6 +620,27 @@ class EvidenceGraphTraversalService:
             "traversal_strategy": "bounded_2hop_relevance_filtered",
         }
 
+    def _resolve_passage_provenance(
+        self, passage: EvidencePassage
+    ) -> Tuple[Optional[EvidenceRecord], Optional[ExtractionRun], Optional[FulltextDocument], bool]:
+        """Bind a passage strictly to its originating ExtractionRun and document version."""
+        ev_record = self.db.get(EvidenceRecord, passage.evidence_record_id)
+        ev_run = self.db.get(ExtractionRun, ev_record.extraction_run_id) if ev_record else None
+        is_active_valid = bool(
+            ev_record is not None
+            and ev_record.is_current
+            and passage.verification_status != "flagged_incorrect"
+        )
+        passage_ft_doc: Optional[FulltextDocument] = None
+        if ev_run is not None and ev_run.source_scope == "full_text":
+            if ev_run.document_id:
+                doc = self.db.get(FulltextDocument, ev_run.document_id)
+                if doc is not None and doc.extraction_status in ("success", "partial"):
+                    passage_ft_doc = doc
+            else:
+                passage_ft_doc = self._get_fulltext_doc(passage.paper_id)
+        return ev_record, ev_run, passage_ft_doc, is_active_valid
+
     def _determine_evidence_level(
         self,
         paper: Paper,
@@ -612,28 +653,38 @@ class EvidenceGraphTraversalService:
         has_ft = bool(
             ft_doc and ft_doc.extraction_status in ("success", "partial")
         )
+        has_abstract = bool(paper.abstract and paper.abstract.strip())
+
         if ce_evidence:
-            if ce_evidence.verification_status in ("source_supported", "human_verified") and (
-                has_ft or ce_evidence.page_number is not None
-            ):
+            if has_ft and ce_evidence.verification_status in ("source_supported", "human_verified"):
                 return "level_1_fulltext_verified", "fulltext_verified"
-            if ce_evidence.is_verbatim_quote and paper.abstract and ce_evidence.verbatim_passage in paper.abstract:
-                return "level_3_abstract_supported", "abstract_supported"
             if has_ft:
                 return "level_1_fulltext_verified", "fulltext_verified"
-            return "level_3_abstract_supported", "abstract_supported"
+            if has_abstract and (ce_evidence.is_verbatim_quote or ce_evidence.verbatim_passage):
+                return "level_3_abstract_supported", "abstract_supported"
+            return "level_4_metadata_only", "metadata_only"
 
         if passage:
-            if passage.verification_status == "user_verified" or has_ft or passage.page_number is not None:
+            # Never promote an abstract_only/metadata_only passage run just because the paper later received a PDF
+            ev_rec = self.db.get(EvidenceRecord, passage.evidence_record_id)
+            ev_run = self.db.get(ExtractionRun, ev_rec.extraction_run_id) if ev_rec else None
+            if ev_run is not None and ev_run.source_scope != "full_text":
+                has_ft = False
+            elif ev_run is not None and ev_run.source_scope == "full_text" and ev_run.document_id:
+                bound_doc = self.db.get(FulltextDocument, ev_run.document_id)
+                has_ft = bool(bound_doc and bound_doc.extraction_status in ("success", "partial"))
+            if has_ft and (passage.verification_status == "user_verified" or passage.page_number is not None):
                 return "level_1_fulltext_verified", "fulltext_verified"
-            if paper.abstract and (passage.verbatim_passage or "")[:40] in paper.abstract:
+            if has_ft:
+                return "level_2_fulltext_unverified", "machine_extracted"
+            if has_abstract and (passage.verbatim_passage or (paper.abstract and passage.statement)):
                 return "level_3_abstract_supported", "abstract_supported"
-            return "level_3_abstract_supported", "abstract_supported"
+            return "level_4_metadata_only", "metadata_only"
 
         if has_ft:
             return "level_2_fulltext_unverified", "machine_extracted"
 
-        if paper.abstract and paper.abstract.strip():
+        if has_abstract:
             return "level_3_abstract_supported", "abstract_supported"
 
         if ce_assessment and ce_assessment.evidence_level == "level_4_model_inference":

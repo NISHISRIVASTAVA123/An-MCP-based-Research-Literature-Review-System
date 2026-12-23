@@ -84,10 +84,12 @@ class EvidenceGraphBuilder:
         nodes_updated = 0
         edges_added = 0
         papers_processed = 0
+        seen_entity_keys: set[str] = set()
 
         # Helper to track upserts
         def _track_node(node_res: Tuple[GraphNode, bool]):
             nonlocal nodes_added, nodes_updated
+            seen_entity_keys.add(node_res[0].entity_key)
             if node_res[1]:
                 nodes_added += 1
             else:
@@ -169,7 +171,11 @@ class EvidenceGraphBuilder:
         # 6. Process Each Eligible Paper
         for paper, decision in eligible_papers:
             papers_processed += 1
-            doc = paper.documents[0] if paper.documents else None
+            doc = (
+                sorted(paper.documents, key=lambda d: d.retrieved_at, reverse=True)[0]
+                if paper.documents
+                else None
+            )
             latest_evidence = self.evidence_repo.get_latest_evidence_by_paper(paper.id)
             passages = self.evidence_repo.get_passages_by_paper(paper.id)
 
@@ -666,6 +672,9 @@ class EvidenceGraphBuilder:
                         )
                     )
 
+        # Deactivate stale nodes from newly excluded papers or superseded extraction runs
+        nodes_deactivated = self.graph_repo.deactivate_nodes_not_in_keys(request_id, seen_entity_keys)
+
         # Commit all graph nodes and edges
         self.db.commit()
 
@@ -681,6 +690,7 @@ class EvidenceGraphBuilder:
             "total_edges": len(all_edges),
             "nodes_added": nodes_added,
             "nodes_updated": nodes_updated,
+            "nodes_deactivated": nodes_deactivated,
             "edges_added": edges_added,
         }
 

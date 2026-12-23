@@ -1,0 +1,165 @@
+[AUDIT REPORT PART 4 OF 5 -- DO NOT ANALYZE YET. REPLY ONLY "READY FOR PART 5" AFTER STORING THIS PART.]
+
+## 16. Research-Gap Interface Audit
+
+* **Fragmentation Across Phases 4, 5, and 7:** Currently a researcher has to click through **three separate screens** to understand one gap:
+  1. `LiteratureSynthesisView.tsx` (`Candidate Gaps` tab): candidate title, category, description, supporting papers, review/edit/reject actions.
+  2. `CounterevidenceView.tsx`: resilience profile, decomposed adversarial queries, direct/partial/related counterevidence assessments, verbatim contradictory passages.
+  3. `GapAssessmentView.tsx`: 7-dimensional gap scores, 8-dimensional literature coverage audit, Original vs. Refined Residual Gap comparison, priority ranking, recommended future research direction, and human classification override.
+* **Verified Six Canonical Phase 7 Classifications (`frontend/src/utils/metricFormatters.ts`, `GapAssessmentView.tsx`):**
+  1. `strong_research_opportunity` — *Strong Research Opportunity*
+  2. `promising_requires_further_investigation` — *Promising (Requires Further Investigation)*
+  3. `partially_addressed_research_gap` — *Partially Addressed Research Gap*
+  4. `already_addressed_or_substantially_resolved` — *Already Addressed / Substantially Resolved*
+  5. `insufficiently_supported_research_gap` — *Insufficiently Supported Research Gap*
+  6. `inconclusive_due_to_insufficient_coverage` — *Inconclusive (Insufficient Coverage)*
+* **Terminology & Safety Issues Observed (`13`, `14`, `17`):**
+  * **Raw enum leaks:** `GENERALISATION_GAP`, `'moderate_coverage'`, `evidence_support=30.0/100`.
+  * **Cumulative vs Run Count Confusions:** In `12_phase4_synthesis_overview.png`, KPI reads `CANDIDATE RESEARCH GAPS: 6` (all runs) while the `Candidate Gaps` tab badge reads `3` (active run #2). Similarly in Phase 7 (`17_phase7_gap_assessment.png`), malformed historical candidate titles like `"Investigating The study concludes with future research directions aimed at improving"` show up cleanly gated as `Insufficiently Supported`, yet visually compete for space alongside canonical assessments.
+* **Unified Research Gap Explorer Feasibility:** **100% feasible on frontend**—combining summary cards with strict **Classification Tier grouping/filtering** (separating Strong/Promising from Partially Addressed, Insufficiently Supported, and Already Addressed so conservative scientific caveats are never blurred!) plus a dedicated **Gap Detail Page/Drawer** merging synthesis provenance, counterevidence challenges, claim verification verdicts, and Phase 7 residual formulation/recommendations.
+
+---
+
+## 17. Report Generation & Export Interface Audit
+
+* **Component:** `frontend/src/components/ReportGenerationView.tsx` (825 lines).
+* **Capabilities Audited:**
+  * **Readiness & Adequacy Assessment:** Displays `Readiness`, `Evidence Adequacy`, Baseline Mode pill, 7 prerequisite metrics (`Initial Corpus`, `CE Audit Papers`, `Evidence Records`, `Graph Nodes`, `Canonical Gaps`, `Verified Claims`, `Phase 7 Assessments`), and an explicit `Upstream Disclosures` warning panel.
+  * **Controls:** Custom Title, Scope (`complete_report` [17 sections] or 6 focused scopes), Depth (`concise`, `standard`, `detailed`, `comprehensive`), Citation Style (`APA`, `IEEE`, `Harvard`, `Vancouver`), Authors metadata; `"1. Draft Outline First"`, `"Generate Complete Report"`, `"Run Quality Audit"`, `"Finalize Report"`, plus version switcher (`v5 · finalized`, `v4 · validated`, etc.).
+  * **Workspaces:** 5 tabs (`Outline Editor`, `Sections (17)`, `Evidence Traceability (87)`, `Quality & Citations`, `Exports (1)`).
+  * **Export Formats Actually Implemented:** 4 Manuscript formats (`pdf`, `docx`, `markdown`, `html`) + 3 Supplementary Audit formats (`audit_pdf`, `audit_markdown`, `audit_json`), downloaded via `/api/report-exports/{export_id}/download`.
+* **Observed Issues (`18_phase8_report_preview.png`):**
+  * Form controls truncate (`Scope` shows `"Complete Report (17"`).
+  * Disclosures leak raw Python list representation (`partial: ['crossref'], failed: ['semantic_scholar']`).
+  * Custom `FormattedSectionMarkdown` lacks italic `*...*` and citation anchor link rendering, printing literal asterisks (`*"Investigate..."*`) in Abstract.
+* **Integrated Document Reader Feasibility:** High—left TOC (`sections`), clean single-column academic Typography paper sheet, inline citation inspection drawer using `activeReport.citations` & `ReportClaim` evidence traceability, version history dropdown, and consolidated Export menu.
+
+---
+
+## 18. Phase 9 Evaluation Dashboard & Metric Explorer Audit
+
+**Verification of Previously Requested Metric Explorer Enhancement:**  
+Every item below was **verified directly in code (`metric_registry.py`, `metric_detail_service.py`, `EvaluationDashboardView.tsx`, `MetricDetailView.tsx`, `MathFormula.tsx`) AND live Chrome DevTools screenshots (`19`–`22`)**:
+
+| Requested Metric Explorer Feature | Actual Verification Status | Exact Implementation Evidence |
+|---|---|---|
+| Every Final Evaluation Metric is clickable | **VERIFIED — Implemented** | 9 summary cards wrapped in `<a className="metric-card-link">`, plus comparison table headers, per-cell links, Stats/Calibration links, MCP/Stress links, and `Metric Explorer (41)` tab |
+| Human-readable display names (no raw underscores in UI) | **VERIFIED — Implemented** | Centralized `METRIC_REGISTRY_MAP` (33 metrics) + `STATIC_METRIC_CATALOG` (41 entries) + `CONFIGURATION_METADATA` (`Baseline D — Summary-Only Approach`, etc.). Zero raw metric/config keys on primary headings/labels (`only expected_is_gap` inside card summary prose) |
+| Dedicated URL routes with SPA reload support | **VERIFIED — Implemented** | `/evaluation`, `/evaluation/:id`, `/evaluation/:id/metrics/:slug`, `/evaluation/:id/runs/:runId/metrics/:slug` served HTTP 200 on hard reload via `main.py` |
+| Metric pages show definitions, formulas & actual breakdowns | **VERIFIED — Implemented** | Sections A–S in `MetricDetailView.tsx`, rendered via `MathFormula.tsx` (stacked fractions/summations, zero raw `\frac` text, zero `≤ft(` artifacts), observed numerator/denominator, 6-class confusion matrix, 5-bin reliability SVG |
+| Dynamic non-fabricated result interpretations | **VERIFIED — Implemented** | `_build_deterministic_interpretation()` in `metric_detail_service.py` outputs bounded "What Can Conclude" & "What Cannot Conclude"; pending human agreement and unverified hosted LLM cost remain unfabricated (`null` / `Unverified` / `N/A (Offline)`) |
+| Baseline & Ablation comparisons | **VERIFIED — Implemented** | Dedicated SVG horizontal bar charts + delta tables separating Baselines (`Baseline B/C/D/E/F`) and Controlled Ablations (`Without Counterevidence Retrieval`, etc.), `None` when baseline is 0 |
+| Context preservation during navigation | **VERIFIED — Implemented** | Query params `?config=&run_id=&domain=&tab=` preserved end-to-end (verified clicking Baseline D's `100%` FGR cell loads Baseline D context cleanly) |
+| Independent Evaluation Lab separation | **FEASIBLE — Minor work** | Only link between Phase 9 and `currentRequest` is the optional `"Snapshot Active Project ... as Frozen Dataset"` button in the `Datasets` tab; everything else already operates independently! |
+
+*Remaining Visual Rough Edges in Phase 9:* Dark slate blocks (`#0f172a`) contrast abruptly with outer light background (`#f0f2ff`); 9 summary cards leave 1 orphan card (`Execution Time`) in 4-col grid; 7 tabs wrap 1 orphan tab (`Human Evaluation`); runner inputs truncate slightly on narrow grids (`"All 4 Frozen Domains (I"`).
+
+---
+
+## 19. Existing Design System Audit
+
+### 19.1 Color Palette, Typography & Visual Tokens (`frontend/src/index.css` & Inline Hardcodes)
+* **Defined `:root` CSS Variables (`index.css` lines 11–56):**
+  * Brand Indigo: `#eef2ff` (`--brand-50`) .. `#6366f1` (`--brand-500`) .. `#4f46e5` (`--brand-600`) .. `#312e81` (`--brand-900`)
+  * Accents: Cyan `#06b6d4`, Emerald `#10b981`, Amber `#f59e0b`, Rose `#f43f5e`, Purple `#a855f7`, Sky `#0ea5e9`
+  * Neutrals: `#f8fafc` (`--gray-50`) .. `#0f172a` (`--gray-900`), Page Background `#f0f2ff` (`--bg-page`), Card Surface `#ffffff` (`--surface`)
+* **Typography (`index.html`, `index.css`):** `Sora` (headings `h1–h4`, line-height `1.25`), `Inter` (body, `line-height: 1.6`), `JetBrains Mono` (`code`, `pre`, `.metric-value`).
+* **Styling Architecture Reality:** **Severely fragmented.** Only ~15% of UI uses centralized CSS classes in `index.css` (`.card`, `.btn-*`, `.badge-*`, `.input`). Over **85% of components (especially Phases 3–9) hardcode inline `style={{ ... }}` objects** with inconsistent dark-slate (`#090d16`, `#0f172a`, `#1e293b`), purple (`#7c3aed`, `#9333ea`), cyan (`#22d3ee`), and light-surface palettes, producing **broken white-on-light (`Phase 4`) and pale-lavender-on-pale-lavender (`Phase 7`) contrast failures**.
+* **Ad-hoc Visual Inconsistencies:**
+  * Spinner class mismatch (`Phase 1`: `.spinner`, `Phase 2–3`: `animate-spin`, `Phase 6–7`: `className="spin"` [no `@keyframes spin` selector matches `.spin` unless globally defined — in `index.css` line 360 it defines `.spinner`, NOT `.animate-spin` or `.spin`! Wait — check `index.css`: Tailwind isn't installed, so `animate-spin` and `.spin` icons in Phases 2, 3, 6, 7 do NOT even spin!]).
+  * Radius inconsistency: `1.25rem` modals, `1rem` `.card`, `0.85rem` Phase 9 header, `0.6rem`–`0.8rem` inner cards, `0.35rem`–`0.45rem` inputs/buttons.
+  * Tooltip smell: `[title] { cursor: help; }` in `index.css` line 409 makes every button/link with a `title` attribute show a `?` help cursor instead of a `pointer`!
+
+---
+
+## 20. Reusable Component Inventory & Code Health
+
+*(Because `docs/ui-audit/FRONTEND_COMPONENT_INVENTORY.md` was requested consolidated into this single file, every component and key sub-widget is cataloged here.)*
+
+| Component / Helper | File Path | Current Role | Reusability & Styling Approach | Code / Accessibility Concerns | Redesign Classification |
+|---|---|---|---|---|---|
+| `MathFormula` | `frontend/src/components/MathFormula.tsx` | Zero-dependency TeX math formula renderer | Pure, stateless; inline styles | Clean ARIA `role`/`aria-label`; well-tested visually | **Reuse without changes** |
+| `MetricDetailView` | `frontend/src/components/MetricDetailView.tsx` | Reusable dedicated metric explorer (A–S) | Parameterized by `experimentId` + `slug`; inline dark styles | Needs heading audit & extraction to CSS theme tokens | **Reuse with visual restyling** |
+| `EvaluationDashboardView` | `frontend/src/components/EvaluationDashboardView.tsx` | Complete Phase 9 Lab (7 tabs, runner, Live LLM) | Tightly bundled 1314L monolith; inline dark styles | Split into sub-tabs/components (`LiveLlmPanel`, `ComparisonTable`, `MetricExplorerGrid`); fix orphan grid items | **Refactor carefully** |
+| `PaperModal` | `frontend/src/components/PaperModal.tsx` | Normalized paper metadata, provenance & JSON modal | Uses `.modal-overlay`, `.badge`, inline styles | **Rules-of-Hooks bug** (`useState` after `if (!paper) return null;`), missing `role="dialog"` / Escape key | **Refactor carefully** (convert to Drawer/Detail Page) |
+| `EvidenceViewModal` | `frontend/src/components/EvidenceViewModal.tsx` | Extracted methods, findings & passage review modal | Uses `.modal-overlay`, `.btn`, inline styles | **Rules-of-Hooks bug** (`useState` after `if (!evidence) return null;`), missing `role="dialog"` / Escape | **Refactor carefully** (merge into Paper Inspector) |
+| `GraphBuildModal` | `frontend/src/components/GraphBuildModal.tsx` | Phase 3 integrity report & build history | Pure inline styles (100%) | Backdrop doesn't close modal; typo `title="... ( ) view"`; missing Escape / ARIA | **Reuse with visual restyling** |
+| `HistoryModal` | `frontend/src/components/HistoryModal.tsx` | Saved projects switcher + delete | Uses `.modal-overlay`, `.card`, `.btn` | **Rules-of-Hooks bug** (hooks after `if (!isOpen) return null;`), `window.confirm`/`alert`, clickable `<div>` | **Candidate for removal / promotion** into first-class `My Research` page |
+| `McpModal` | `frontend/src/components/McpModal.tsx` | MCP tool directory viewer | Uses `.modal-overlay`, raw `fetch('/api/mcp/tools')` | **Rules-of-Hooks bug** (hooks after `if (!isOpen) return null;`), move `fetch` to `api.ts` | **Reuse with visual restyling** |
+| `ResearchForm` | `frontend/src/components/ResearchForm.tsx` | Intake form for Phase 1 | CSS classes + inline styles | Hardcoded fake-news defaults; 9 unlabeled inputs | **Reuse with visual restyling** |
+| `StrategyEditor` | `frontend/src/components/StrategyEditor.tsx` | Query & concept/keyword inspector | CSS classes + inline styles | Missing `scope="col"` on `<th>`; inline CSS gap typo | **Reuse with visual restyling** |
+| `SearchDashboard` | `frontend/src/components/SearchDashboard.tsx` | Paginated paper list & KPIs | CSS classes + inline styles | Missing UI error banner; clickable `<h3>` lacks keyboard/button semantics; dead year-filter state | **Refactor carefully** (unify with `ScreeningView`) |
+| `ScreeningView` | `frontend/src/components/ScreeningView.tsx` | Screening overrides, PDF upload, extraction triggers | CSS classes + inline styles | Silent `page_size: 100` cap (no pagination); `window.alert`; broken `title=")}";` | **Refactor carefully** |
+| `EvidenceGraphView` | `frontend/src/components/EvidenceGraphView.tsx` | Concentric SVG graph & provenance | 100% inline styles + dark canvas | `errorMsg` never rendered; dense label overlap >20 papers; SVG nodes lack keyboard focus | **Refactor carefully** (layout + drawer) |
+| `LiteratureSynthesisView` | `frontend/src/components/LiteratureSynthesisView.tsx` | 7-tab synthesis, matrix, trends, candidate gaps | 1171L monolith; inline styles | **Invisible white `<h1>`**, unrendered `isLoading`, modal lacks Escape, broken `title` | **Refactor carefully** |
+| `CounterevidenceView` | `frontend/src/components/CounterevidenceView.tsx` | 4-tab counterevidence search & review | 1050L monolith; inline styles | Faint contrast on inactive tabs, raw enums, modal lacks Escape | **Refactor carefully** |
+| `ClaimVerificationView` | `frontend/src/components/ClaimVerificationView.tsx` | Claims, subgraph SVG, contradictions, audit | 1105L monolith; inline styles | Merge subgraph/contradictions into Evidence Explorer; clickable `<div>` claims | **Refactor carefully** |
+| `GapAssessmentView` | `frontend/src/components/GapAssessmentView.tsx` | 6-tab coverage, scoring, residual gap, ranking | 798L monolith; inline dark/purple styles | **Unreadable active tab contrast**, raw score prose strings | **Refactor carefully** |
+| `ReportGenerationView` | `frontend/src/components/ReportGenerationView.tsx` | Report workspace, `FormattedSectionMarkdown` helper | 100% inline styles | Extract `FormattedSectionMarkdown` to shared component; fix `*italic*` & raw list disclosures | **Refactor carefully** |
+| `Header` | `frontend/src/components/Header.tsx` | Brand + 11-step bar + utility buttons | Inline styles + `.btn` | Clipped 11-step bar at all widths; fake completion checkmarks | **Refactor carefully** (remove stepper, keep clean global header) |
+| `PhaseRoadmap` | `frontend/src/components/PhaseRoadmap.tsx` | Permanent 9-phase vertical timeline | Inline `display: 'flex'` overrides responsive CSS | Static hardcoded `done`/`active`, wrong highlight, causes tablet/mobile overlap | **Candidate for removal after navigation relocation** |
+
+*(Note: Notice zero shared reusable `<Modal>`, `<Tabs>`, `<Button>`, `<Card>`, `<Table>`, `<Select>`, `<Alert>`, `<Skeleton>`, `<EmptyState>`, `<Pagination>`, or `<Drawer>` primitives exist today—each component reimplements its own inline-styled boxes and tab bars!)*
+
+---
+
+## 21. Responsiveness & Accessibility Audit (4 Viewports)
+
+Measured live via Chrome DevTools against `http://127.0.0.1:8000` (with zero console errors across navigations):
+
+| Viewport | `innerWidth` × `innerHeight` | `scrollWidth` (Overflow?) | Sidebar Behavior | Observed Layout & Accessibility Findings |
+|---|---|---|---|---|
+| **Desktop** | `1442 × 732` (`1440×900`) | `1437` (**No overflow**) | `280px` permanent column | Sidebar wastes height when scrolling tall pages; **Header 11-step bar clips at Step 7 (`Coun`) behind `MCP Tools`** (`01`–`20`); Phase 4 `<h1>` invisible; Phase 7 active tab unreadable; Phase 9 metric grid & tabs leave single orphans. |
+| **Laptop** | `1282 × 732` (`1280×800`) | `1277` (**No overflow**) | `280px` permanent column | Header clips earlier (after `6 Synthesis`); narrow `<main>` pushes tables into horizontal scroll containers. |
+| **Tablet** | `770 × 732` (`768×1024`) | `765` (**No horizontal overflow**) | **BROKEN — DOES NOT COLLAPSE** | **`PhaseRoadmap` inline `display: 'flex'` overrides CSS `@media (max-width:1024px) { display: none }`.** Sidebar stretches to `764.8px` width × ~`757px` height *above* `<main>`, pushing the entire page below the fold (`24_tablet_768x1024.png`). |
+| **Mobile** | `390 × 844` (emulated) | `390` (**No horizontal overflow**) | **BROKEN — DOES NOT COLLAPSE** | Same critical bug: `141.9px` header + `756.8px` stacked sidebar = `898px` before `<main>` even begins (`25`, `26`). On `/evaluation`, `"Inspect Configuration"` `<select>` clips near right edge; comparison table clips horizontally after `Macro-F1`. |
+
+### Accessibility Deficits Verified Across Views
+1. **Forms & Controls:** Chromium DevTools logged **`No label associated with a form field` (8)** and **`missing id/name` (9)** on `/`. Multiple checkbox/select inputs across Phases 2, 4, 5, 6, 7, 8, and 9 Human Eval lack `htmlFor`/`aria-label`.
+2. **Heading Hierarchy:** `/` (`ResearchForm`), `StrategyEditor`, `SearchDashboard`, `ScreeningView`, `ClaimVerificationView`, `GapAssessmentView`, `ReportGenerationView`, and `EvaluationDashboardView` either have **no `<h1>`** or skip `<h2> -> <h4>`.
+3. **Interactive Semantics:** Clickable `<div onClick>` (History cards, Counterevidence gap cards, Claim cards, Report claim cards, Header steps, PhaseRoadmap items), `<h3 onClick>` (Paper titles), and SVG `<g onClick>` nodes lack `<button>`/`<a>` semantics, `tabIndex={0}`, or `Enter`/`Space` handlers. Only `MetricDetailView` & `EvaluationDashboardView` metric cards implement accessible `<a href>` link semantics cleanly.
+4. **Modals:** None set `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, focus trap, or `Escape` key handler.
+5. **Contrast Violations (Critical):** Phase 4 `<h1>` (`#fff` on `#f8fafc`), Phase 7 active tab (pale text on pale pill), Phase 5 inactive tabs (faint gray on light), and `PhaseRoadmap` P1–P8 (`rgba(255,255,255,0.4)` on `#1e1b4b`).
+6. **Cursor Accessibility Bug:** Global `[title] { cursor: help; }` turns pointer cursors on normal action buttons into `?` help cursors.
+
+---
+
+## 22. Consolidated UI/UX Problem Register
+
+| # | Severity | Issue Description | Affected Page / Code Reference | User Impact | Recommended Fix | Complexity |
+|---|---|---|---|---|---|---|
+| 1 | **Critical** | Clicking P2–P8 without active project shows completely empty blank `<main>` while marking steps 1–`N` green `✓` | `App.tsx:313-371`, `Header.tsx:80`, Screenshot `27` | Total dead-end confusion for first-time or returning users | Replace blank conditional guards with `"Open/Create Project"` empty state; move project phases under project routes | **Low** |
+| 2 | **Critical** | Phase 4 Synthesis white `<h1>` (`#fff`) on light page (`#f8fafc`) is unreadable | `LiteratureSynthesisView.tsx`, Screenshots `12`, `13` | Main heading & subtitle nearly invisible | Apply consistent dark banner surface or dark heading color token | **Low** |
+| 3 | **Critical** | Phase 7 active tab has pale text on pale lavender pill | `GapAssessmentView.tsx`, Screenshot `17` | Users cannot read which tab is currently open | Apply high-contrast active tab token (`>= 4.5:1`) | **Low** |
+| 4 | **Critical** | Inline `style={{ display: 'flex' }}` overrides tablet/mobile `.sidebar-col { display: none }` | `PhaseRoadmap.tsx:63`, `index.css:468`, Screenshots `24`, `25`, `26` | 100% of main workspace pushed off-screen on <=1024px | Remove `PhaseRoadmap` or fix CSS class specificity + mobile drawer | **Low** |
+| 5 | **Critical** | Header 11-step bar clips Phases 6–9 behind action buttons at `1440px` and `1280px` | `Header.tsx:78-118`, Screenshots `01`–`26` | Phases 6–9 hidden from top nav; conflicts with sidebar | Remove global 11-step bar from top header; use project tabs | **Low** |
+| 6 | **High** | React Rules-of-Hooks violations (`useState`/`useEffect` called after `if (!open) return null`) | `PaperModal:18`, `EvidenceViewModal:22`, `HistoryModal:17`, `McpModal:10` | Risk of fatal React 19 runtime crash when opening modals | Move early `return null` *below* all hooks | **Low** |
+| 7 | **High** | Top-level exposure of 9 internal software phases (`P1–P9`) & permanent glowing `P9` highlight | `PhaseRoadmap.tsx:7-53`, Screenshot `01` | Overwhelms academic researchers with implementation scaffolding; `"unlock as developed"` footer is stale | Replace with clean research navigation (`Home`, `My Research`, `Paper Library`, `Evidence`, `Gaps`, `Reports`, `Evaluation Lab`) | **Medium** |
+| 8 | **High** | Harsh visual schizophrenia: light cards, bright lavender page, dark slate cards, purple panels, unstyled white headings mixed on same screen | `index.css` vs inline styles in Phases 3–9 | Unpolished prototype feel; severe cognitive load | Adopt unified Light/Dark design tokens (Notion/Linear styling) | **Medium** |
+| 9 | **High** | Phase 3 concentric graph overlaps 89 paper nodes into unreadable text blob; legend covers nodes | `EvidenceGraphView.tsx`, Screenshots `10`, `11` | Knowledge graph unusable at realistic >=25 paper corpora | Upgrade layout algorithm (clustered/force/DAG) + dock legend outside canvas | **High** |
+| 10 | **High** | Phase 2 silently caps at 100 papers (`page_size: 100`) without pagination & requires manual per-paper extraction + uses `window.alert` | `ScreeningView.tsx`, Screenshot `08` | Users with 147 papers never see 47 papers in Screening | Add server pagination + unified Literature table + non-blocking toasts | **Medium** |
+| 11 | **Medium** | Browser refresh loses active Phase 1–8 project (`currentRequest` is memory-only) | `App.tsx:110` | Accidentally hitting F5 discards work state | Add URL routing `/projects/:requestId/:tab` | **Medium** |
+| 12 | **Medium** | Phase 5 low-contrast inactive tabs & Phase 1 `"DomainHealthcare..."` / `"Partial_failure"` / Phase 8 `['crossref']` / `*italic*` leaks | `CounterevidenceView`, `StrategyEditor`, `SearchDashboard`, `ReportGenerationView` | Raw code tokens erode academic trust | Centralize formatters + fix markdown italic & disclosure formatting | **Low** |
+| 13 | **Medium** | Broken `title` tooltips (`")}"`, `"Switch to the )} view"`) & `[title] { cursor: help; }` | `ScreeningView:294,427`, `SynthesisView:286`, `CounterevidenceView:318,531`, `GraphBuildModal:164`, `index.css:409` | Unprofessional tooltips & confusing `?` cursor on buttons | Fix JSX strings & restrict `cursor: help` to info badges | **Low** |
+| 14 | **Medium** | Unlabeled inputs (9 on `/`), missing `<ErrorBoundary>`, missing ARIA modal dialogs & keyboard support | `ResearchForm`, Modals, SVG/card lists | Poor screen-reader & keyboard usability | Add `htmlFor`/ARIA attributes, `ErrorBoundary`, Escape handling | **Low–Med** |
+| 15 | **Low** | Hardcoded XAI fake-news sample data prefilled in `ResearchForm` + Phases 4–7 missing `"Next Stage"` CTAs | `ResearchForm.tsx:18-41`, Phases 4–7 | Accidental dummy submissions; confusing navigation flow | Use clean placeholders (+ optional "Try Sample" chip) & clear next steps | **Low** |
+
+---
+
+## 23. Frontend Performance & Bundle Audit
+
+### Measured Build & Runtime Telemetry (`npm.cmd run build` & Chrome DevTools)
+* **Production JS Bundle (`dist/assets/index-vMpm4rC7.js`):** **`678.66 kB`** raw / `161.49 kB` gzipped (1 single synchronous bundle; Vite emits chunk-size warning `> 500 kB` because **zero lazy loading (`React.lazy` / `Suspense`)** is used—all 9 phases, 41 metric definitions, and PDF export helpers load immediately at `/`!).
+* **Production CSS (`dist/assets/index-BMMYR035.css`):** `9.98 kB` (`2.97 kB` gzip).
+* **Build Time & Modules:** `1613 modules transformed` in `4.81s`, **0 TypeScript errors**.
+* **Browser Console / Network Failures:** **`0` JS runtime errors**, **`0` HTTP `>=400` failures** across all 27 captures.
+
+### Static Code Performance Bottlenecks Identified
+1. **Unpaginated Large Tables & Lists:** `LiteratureSynthesisView`, `CounterevidenceView`, `ClaimVerificationView`, `GapAssessmentView`, `EvaluationDashboardView` (`case_comparisons`), and `ScreeningView` (`100` cards each with hidden file inputs & criteria arrays) render all rows simultaneously in the DOM.
+2. **Repeated Redundant Refetches on Tab/Phase Switch:** Because phase state lives locally inside components that unmount when `activeStep` changes, switching `Screening -> Graph -> Screening` re-fetches `listPapers`, `getScreeningResults`, `getDocumentStatus` (N individual per-paper calls in a loop!! Wait—look closely: `ScreeningView.tsx` calls `getDocumentStatus(paper.id)` & `getPaperEvidence(paper.id)` for up to 100 papers concurrently cleanly via `Promise.all`!). **On a 100-paper corpus, mounting `ScreeningView` fires ~202 HTTP requests in one burst (`listPapers` + `getScreeningResults` + 100 `document-status` + 100 `evidence`)!**
+3. **Eager Inline SVG Rendering:** Rendering 137 nodes + 537 SVG `<line>` edges (`EvidenceGraphView`) synchronously in DOM works at ~150 nodes but will degrade smoothly scrolling if graphs scale toward 1,000+ nodes.
+4. **Spinner Class Mismatch:** Note `Phase 2, 3, 6, 7` icons use `animate-spin` / `.spin` CSS classes that don't exist in `index.css` (only `.spinner` exists), so loaders appear frozen rather than animating.
+
+---
+
+[END OF PART 4 OF 5 -- REPLY ONLY "READY FOR PART 5".]

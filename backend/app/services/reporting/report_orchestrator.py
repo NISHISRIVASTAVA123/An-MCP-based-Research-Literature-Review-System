@@ -9,6 +9,7 @@ checking -> finalization -> multi-format export.
 
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.models.report import (
@@ -36,7 +37,7 @@ class ReportOrchestrator:
         self.repo = ReportRepository(db)
         self.ctx_svc = ResearchContextService(db)
         self.outline_svc = ReportOutlineService()
-        self.writer = AcademicWritingAgent()
+        self.writer = AcademicWritingAgent(db=db)
         self.citation_svc = CitationService(db)
         self.validator = ReportValidationService(db)
         self.exporter = ReportExportService(self.citation_svc)
@@ -151,6 +152,13 @@ class ReportOrchestrator:
     ) -> ResearchReport:
         """Generates all included outline sections cleanly with partial failure isolation & validation."""
         rep = self._require_report(report_id)
+        initial_status = self.db.execute(
+            select(ResearchReport.status).where(ResearchReport.id == rep.id)
+        ).scalar_one_or_none()
+        if initial_status == "cancelled":
+            self.db.refresh(rep)
+            return rep
+
         ctx = self.ctx_svc.prepare_context(rep.research_request_id)
 
         outline = self.repo.get_latest_outline(rep.id)
@@ -162,6 +170,13 @@ class ReportOrchestrator:
             if [s["section_key"] for s in expected] != [s["section_key"] for s in (outline.sections_spec or [])]:
                 outline = self.generate_outline(rep.id)
 
+        pre_loop_status = self.db.execute(
+            select(ResearchReport.status).where(ResearchReport.id == rep.id)
+        ).scalar_one_or_none()
+        if pre_loop_status == "cancelled":
+            self.db.refresh(rep)
+            return rep
+
         specs = [s for s in (outline.sections_spec or []) if s.get("included", True)]
         rep.status = "generating_sections"
         rep.generation_stage = "generating_sections"
@@ -169,8 +184,13 @@ class ReportOrchestrator:
         self.db.commit()
 
         failed_sections: List[str] = []
+        cancelled = False
         for spec in specs:
-            if rep.status == "cancelled":
+            current_status = self.db.execute(
+                select(ResearchReport.status).where(ResearchReport.id == rep.id)
+            ).scalar_one_or_none()
+            if current_status == "cancelled":
+                cancelled = True
                 break
             skey = spec["section_key"]
             if fail_on_section_keys and skey in fail_on_section_keys:
@@ -231,6 +251,14 @@ class ReportOrchestrator:
         if kw_sec and "**Keywords:**" in kw_sec.content_markdown:
             raw_kw = kw_sec.content_markdown.split("**Keywords:**", 1)[-1].strip()
             rep.keywords = [k.strip() for k in raw_kw.split(";") if k.strip() and k.strip() != "Not reported"]
+
+        if cancelled:
+            self.db.refresh(rep)
+            rep.status = "cancelled"
+            rep.generation_stage = "cancelled_by_user"
+            self.db.commit()
+            self.db.refresh(rep)
+            return rep
 
         rep.is_partial = (rep.report_scope != "complete_report") or bool(failed_sections)
         if failed_sections:

@@ -1,0 +1,434 @@
+[
+  {
+    "id": "8a9e2e95-d406-4fd5-bd63-8a7e0ec71312",
+    "type": "run_created",
+    "severity": "info",
+    "message": "Created workflow run #1 (mode=autonomous, policy=auto_draft).",
+    "payload": {
+      "execution_mode": "autonomous",
+      "approval_policy": "auto_draft"
+    },
+    "created_at": "2026-12-21 18:41:00.770060"
+  },
+  {
+    "id": "e8004452-5001-4ad6-855a-62d6d64cb227",
+    "type": "run_started",
+    "severity": "info",
+    "message": "Workflow worker worker-f9c5d1b9 started execution (mode=autonomous, policy=auto_draft).",
+    "payload": {
+      "worker_owner": "worker-f9c5d1b9"
+    },
+    "created_at": "2026-12-21 18:41:00.806977"
+  },
+  {
+    "id": "77c59821-4eca-40e4-8fe3-bde89fe28473",
+    "type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Plan Research Search Strategy' (plan_strategy).",
+    "payload": {
+      "stage_key": "plan_strategy",
+      "phase_number": 1
+    },
+    "created_at": "2026-12-21 18:41:00.819551"
+  },
+  {
+    "id": "6f670e7d-1fc2-4a52-a6de-347ab2335a61",
+    "type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_plan_strategy' succeeded via stdio in 4483.4ms.",
+    "payload": {
+      "tool_name": "workflow_plan_strategy",
+      "transport": "stdio",
+      "correlation_id": "mcp-8fccda6045",
+      "latency_ms": 4483.35
+    },
+    "created_at": "2026-12-21 18:41:05.318529"
+  },
+  {
+    "id": "5f509e9c-42d9-473c-b8f5-55e4f761eb43",
+    "type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'plan_strategy' (completed) in 4498.1ms.",
+    "payload": {
+      "stage_key": "plan_strategy",
+      "checkpoint_id": "be1a50ac-be90-4a00-9eb6-74e38697accd",
+      "warnings": []
+    },
+    "created_at": "2026-12-21 18:41:05.331805"
+  },
+  {
+    "id": "12e24aca-a928-40bc-a7d3-00e0b98d8c8a",
+    "type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Multi-Provider Literature Retrieval' (retrieve_literature).",
+    "payload": {
+      "stage_key": "retrieve_literature",
+      "phase_number": 1
+    },
+    "created_at": "2026-12-21 18:41:05.340070"
+  },
+  {
+    "id": "5a240a2c-afc7-42f0-926d-8bf7b43fc537",
+    "type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_retrieve_literature' succeeded via stdio in 6864.8ms.",
+    "payload": {
+      "tool_name": "workflow_retrieve_literature",
+      "transport": "stdio",
+      "correlation_id": "mcp-36827c5283",
+      "latency_ms": 6864.78
+    },
+    "created_at": "2026-12-21 18:41:12.214677"
+  },
+  {
+    "id": "71ca7e6a-0207-44d3-9ee8-c4937fa0379c",
+    "type": "stage_completed",
+    "severity": "warning",
+    "message": "Completed stage 'retrieve_literature' (completed_with_warnings) in 6874.5ms.",
+    "payload": {
+      "stage_key": "retrieve_literature",
+      "checkpoint_id": "79a27bf1-6b37-4817-ae05-07be8e42d1a5",
+      "warnings": [
+        "Provider failures during retrieval: semantic_scholar."
+      ]
+    },
+    "created_at": "2026-12-21 18:41:12.238842"
+  },
+  {
+    "id": "00c55523-86ff-4bd0-83a1-c0f796e2b3c7",
+    "type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'PRISMA Literature Screening' (screen_literature).",
+    "payload": {
+      "stage_key": "screen_literature",
+      "phase_number": 2
+    },
+    "created_at": "2026-12-21 18:41:12.247957"
+  },
+  {
+    "id": "e6a9374c-7971-43af-8a8a-d3c190b6cbc4",
+    "type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_screen_literature' succeeded via stdio in 4170.7ms.",
+    "payload": {
+      "tool_name": "workflow_screen_literature",
+      "transport": "stdio",
+      "correlation_id": "mcp-41d58f1f3b",
+      "latency_ms": 4170.67
+    },
+    "created_at": "2026-12-21 18:41:16.430164"
+  },
+  {
+    "id": "7f8505a9-becd-4ed8-ad10-bad785103bd8",
+    "type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'screen_literature' (completed) in 4181.3ms.",
+    "payload": {
+      "stage_key": "screen_literature",
+      "checkpoint_id": "3fec430c-33f8-4842-be60-1d9841b7659b",
+      "warnings": []
+    },
+    "created_at": "2026-12-21 18:41:16.438299"
+  },
+  {
+    "id": "337df885-1cf8-4439-8ca6-c9edab4dfaea",
+    "type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Permitted Open-Access PDF Retrieval' (retrieve_documents).",
+    "payload": {
+      "stage_key": "retrieve_documents",
+      "phase_number": 2
+    },
+    "created_at": "2026-12-21 18:41:16.447106"
+  },
+  {
+    "id": "a7103d6b-b2ab-428c-8ea6-4c3a1c11f24d",
+    "type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_retrieve_documents' succeeded via stdio in 10513.0ms.",
+    "payload": {
+      "tool_name": "workflow_retrieve_documents",
+      "transport": "stdio",
+      "correlation_id": "mcp-96f1c178c6",
+      "latency_ms": 10513.03
+    },
+    "created_at": "2026-12-21 18:41:26.970982"
+  },
+  {
+    "id": "5d2a2618-d1c2-47c1-85bc-1d15aca34f67",
+    "type": "stage_completed",
+    "severity": "warning",
+    "message": "Completed stage 'retrieve_documents' (completed_with_warnings) in 10523.6ms.",
+    "payload": {
+      "stage_key": "retrieve_documents",
+      "checkpoint_id": "eb180cb9-b5c6-4073-8f64-ea83af3676f4",
+      "warnings": [
+        "6 eligible paper(s) remain abstract-only (open-access PDF unavailable)."
+      ]
+    },
+    "created_at": "2026-12-21 18:41:26.985011"
+  },
+  {
+    "id": "5de29650-e6a3-483b-a506-337e3584ff50",
+    "type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Structured Scientific Evidence Extraction' (extract_evidence).",
+    "payload": {
+      "stage_key": "extract_evidence",
+      "phase_number": 2
+    },
+    "created_at": "2026-12-21 18:41:26.993738"
+  },
+  {
+    "id": "4bef3f40-ef86-4698-9eac-db55120214a3",
+    "type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_extract_evidence' succeeded via stdio in 6680.9ms.",
+    "payload": {
+      "tool_name": "workflow_extract_evidence",
+      "transport": "stdio",
+      "correlation_id": "mcp-971ece86e2",
+      "latency_ms": 6680.93
+    },
+    "created_at": "2026-12-21 18:41:33.684207"
+  },
+  {
+    "id": "184a53bd-f878-4f35-b5ec-dc4015b85f1a",
+    "type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'extract_evidence' (completed) in 6689.9ms.",
+    "payload": {
+      "stage_key": "extract_evidence",
+      "checkpoint_id": "70ce3157-5d8e-4719-9ac7-09a33cc0baa7",
+      "warnings": []
+    },
+    "created_at": "2026-12-21 18:41:33.702569"
+  },
+  {
+    "id": "9af719e7-e0f7-4d77-b5f0-5cf32f3e14d5",
+    "type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Evidence Knowledge Graph Construction & Validation' (build_evidence_graph).",
+    "payload": {
+      "stage_key": "build_evidence_graph",
+      "phase_number": 3
+    },
+    "created_at": "2026-12-21 18:41:33.710301"
+  },
+  {
+    "id": "14117dbf-44fd-4e69-9df9-c39a8b0a32bd",
+    "type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_build_evidence_graph' succeeded via stdio in 4036.9ms.",
+    "payload": {
+      "tool_name": "workflow_build_evidence_graph",
+      "transport": "stdio",
+      "correlation_id": "mcp-948aa2b71f",
+      "latency_ms": 4036.92
+    },
+    "created_at": "2026-12-21 18:41:37.755675"
+  },
+  {
+    "id": "d0156838-02d6-4bf7-b390-1c446371d0f3",
+    "type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'build_evidence_graph' (completed) in 4044.5ms.",
+    "payload": {
+      "stage_key": "build_evidence_graph",
+      "checkpoint_id": "1222c8de-2b12-4a6b-a4d7-6d93c0d40e8a",
+      "warnings": []
+    },
+    "created_at": "2026-12-21 18:41:37.763755"
+  },
+  {
+    "id": "1d242e0b-31a0-4ffe-af7a-6068d3c18136",
+    "type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Literature Synthesis & Candidate Gap Generation' (synthesize_literature).",
+    "payload": {
+      "stage_key": "synthesize_literature",
+      "phase_number": 4
+    },
+    "created_at": "2026-12-21 18:41:37.769539"
+  },
+  {
+    "id": "ac9f8675-1928-4865-8f6a-1b9df8358a31",
+    "type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_synthesize_literature' succeeded via stdio in 3515.7ms.",
+    "payload": {
+      "tool_name": "workflow_synthesize_literature",
+      "transport": "stdio",
+      "correlation_id": "mcp-7e79a50ed8",
+      "latency_ms": 3515.72
+    },
+    "created_at": "2026-12-21 18:41:41.292109"
+  },
+  {
+    "id": "d4faa134-ff12-4888-b75f-cde9b314a2d6",
+    "type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'synthesize_literature' (completed) in 3522.6ms.",
+    "payload": {
+      "stage_key": "synthesize_literature",
+      "checkpoint_id": "4bad8792-a83a-409c-8c9d-cb1c3726866c",
+      "warnings": []
+    },
+    "created_at": "2026-12-21 18:41:41.301438"
+  },
+  {
+    "id": "83e10395-e3bd-4d24-bdb0-4d5f17938a87",
+    "type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Adversarial Counterevidence Retrieval' (retrieve_counterevidence).",
+    "payload": {
+      "stage_key": "retrieve_counterevidence",
+      "phase_number": 5
+    },
+    "created_at": "2026-12-21 18:41:41.308758"
+  },
+  {
+    "id": "e126dc81-7537-4e65-bac4-f68af8dc4665",
+    "type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_retrieve_counterevidence' succeeded via stdio in 78487.8ms.",
+    "payload": {
+      "tool_name": "workflow_retrieve_counterevidence",
+      "transport": "stdio",
+      "correlation_id": "mcp-b67157c665",
+      "latency_ms": 78487.81
+    },
+    "created_at": "2026-12-21 18:42:59.805015"
+  },
+  {
+    "id": "010f6da7-4760-42e6-9ce6-27a52555b56d",
+    "type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'retrieve_counterevidence' (completed) in 78495.4ms.",
+    "payload": {
+      "stage_key": "retrieve_counterevidence",
+      "checkpoint_id": "8ec7016d-673b-4584-a1a1-a87abf9eac58",
+      "warnings": []
+    },
+    "created_at": "2026-12-21 18:42:59.814451"
+  },
+  {
+    "id": "de967ecd-3e87-4e5f-8df7-cf531b9318d7",
+    "type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Atomic Claim Decomposition & Graph Verification' (verify_claims).",
+    "payload": {
+      "stage_key": "verify_claims",
+      "phase_number": 6
+    },
+    "created_at": "2026-12-21 18:42:59.825578"
+  },
+  {
+    "id": "af239b28-04b7-438d-9c1e-f85be0737383",
+    "type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_verify_claims' succeeded via stdio in 8518.4ms.",
+    "payload": {
+      "tool_name": "workflow_verify_claims",
+      "transport": "stdio",
+      "correlation_id": "mcp-978b30e933",
+      "latency_ms": 8518.38
+    },
+    "created_at": "2026-12-21 18:43:08.355120"
+  },
+  {
+    "id": "42413294-6727-473d-8719-69ade1cf8db8",
+    "type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'verify_claims' (completed) in 8528.0ms.",
+    "payload": {
+      "stage_key": "verify_claims",
+      "checkpoint_id": "0489470a-0cb3-4625-92c0-faaf80c6142b",
+      "warnings": []
+    },
+    "created_at": "2026-12-21 18:43:08.361499"
+  },
+  {
+    "id": "abc5e1b1-6cc1-44a3-bd5c-c7bea4c18275",
+    "type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Coverage Audit & Gap Classification' (assess_gaps).",
+    "payload": {
+      "stage_key": "assess_gaps",
+      "phase_number": 7
+    },
+    "created_at": "2026-12-21 18:43:08.368115"
+  },
+  {
+    "id": "9f349374-79a5-45ad-aff6-3ef41c4b277c",
+    "type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_assess_gaps' succeeded via stdio in 3537.9ms.",
+    "payload": {
+      "tool_name": "workflow_assess_gaps",
+      "transport": "stdio",
+      "correlation_id": "mcp-c5c15f03df",
+      "latency_ms": 3537.88
+    },
+    "created_at": "2026-12-21 18:43:11.913193"
+  },
+  {
+    "id": "af501233-14e2-4111-b2ea-26c8d462edf4",
+    "type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'assess_gaps' (completed) in 3544.7ms.",
+    "payload": {
+      "stage_key": "assess_gaps",
+      "checkpoint_id": "05d79e58-e560-4b05-8046-8f4744f640cf",
+      "warnings": []
+    },
+    "created_at": "2026-12-21 18:43:11.922006"
+  },
+  {
+    "id": "c9809fd0-40a1-4219-8303-3f8bb4daf563",
+    "type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Validated Draft Manuscript & Snapshot Generation' (generate_report).",
+    "payload": {
+      "stage_key": "generate_report",
+      "phase_number": 8
+    },
+    "created_at": "2026-12-21 18:43:11.929128"
+  },
+  {
+    "id": "5386a061-b26a-490e-973b-371e2b0887a2",
+    "type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_generate_report' succeeded via stdio in 4883.8ms.",
+    "payload": {
+      "tool_name": "workflow_generate_report",
+      "transport": "stdio",
+      "correlation_id": "mcp-2f984c27af",
+      "latency_ms": 4883.8
+    },
+    "created_at": "2026-12-21 18:43:16.820534"
+  },
+  {
+    "id": "5af5fd02-5278-4335-9a15-0eff9a736e6b",
+    "type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'generate_report' (completed) in 4890.6ms.",
+    "payload": {
+      "stage_key": "generate_report",
+      "checkpoint_id": "cfcdb338-592f-4e02-a6e2-7cfcedcf1f25",
+      "warnings": []
+    },
+    "created_at": "2026-12-21 18:43:16.826219"
+  },
+  {
+    "id": "85f4fbbc-3f19-4d38-981d-f8c7b6bdb4bc",
+    "type": "approval_requested",
+    "severity": "info",
+    "message": "Human final approval required before report finalization.",
+    "payload": {
+      "checkpoint_id": "192c64de-ce97-4d44-80ff-678fecbb557b",
+      "stage_key": "final_approval_gate"
+    },
+    "created_at": "2026-12-21 18:43:16.837001"
+  }
+]

@@ -1,0 +1,25 @@
+{
+  "gaps": [
+    {
+      "id": "f611a824-1442-41f4-8636-a44fb1f3c594",
+      "title": "Out-of-Distribution Generalization & Domain Transfer Gap",
+      "category": "generalisation_gap"
+    },
+    {
+      "id": "e48bf960-72c0-458b-b00a-55b810ddb1e0",
+      "title": "Underexplored Evaluation of Fine-tuning on ImageNet Benchmark",
+      "category": "dataset_or_benchmark_gap"
+    },
+    {
+      "id": "a9be33e4-bec0-4fbe-bc68-7da2683c9505",
+      "title": "Future Research Gap: FUTURE RESEARCH OPPORTUNITIES Though lots of studies are done and new",
+      "category": "methodological_gap"
+    }
+  ],
+  "counterevidence_count": 55,
+  "claim_evidence_levels": {
+    "level_3_abstract_supported": 237,
+    "level_1_fulltext_verified": 115,
+    "level_2_fulltext_unverified": 8
+  }
+}

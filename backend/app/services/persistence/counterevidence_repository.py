@@ -1,5 +1,6 @@
 """Persistence repository for Counterevidence Retrieval & Assessment (Phase 5)."""
 
+import hashlib
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 from sqlalchemy.orm import Session
@@ -125,10 +126,34 @@ class CounterevidenceRepository:
         generated_keywords: Optional[List[str]] = None,
         assumptions_investigated: Optional[List[str]] = None,
         order_index: int = 0,
+        search_run_id: Optional[str] = None,
     ) -> CounterevidenceClaim:
+        normalized = " ".join((claim_text or "").lower().split())[:500]
+        existing = self.db.execute(
+            select(CounterevidenceClaim).where(
+                CounterevidenceClaim.candidate_gap_id == candidate_gap_id,
+                (CounterevidenceClaim.normalized_claim == normalized)
+                | (CounterevidenceClaim.claim_text == claim_text),
+            )
+        ).scalars().first()
+        if existing:
+            if not existing.normalized_claim:
+                existing.normalized_claim = normalized
+            if search_run_id and not existing.search_run_id:
+                existing.search_run_id = search_run_id
+            if generated_keywords:
+                existing.generated_keywords = list(
+                    dict.fromkeys(list(existing.generated_keywords or []) + list(generated_keywords))
+                )
+            self.db.commit()
+            self.db.refresh(existing)
+            return existing
+
         claim = CounterevidenceClaim(
             candidate_gap_id=candidate_gap_id,
+            search_run_id=search_run_id,
             claim_text=claim_text,
+            normalized_claim=normalized,
             claim_type=claim_type,
             original_gap_statement=original_gap_statement,
             generated_keywords=generated_keywords or [],
@@ -163,6 +188,17 @@ class CounterevidenceRepository:
         source_database: str,
         claim_id: Optional[str] = None,
     ) -> CounterevidenceSearchQuery:
+        existing = self.db.execute(
+            select(CounterevidenceSearchQuery).where(
+                CounterevidenceSearchQuery.search_run_id == search_run_id,
+                CounterevidenceSearchQuery.candidate_gap_id == candidate_gap_id,
+                CounterevidenceSearchQuery.query_text == query_text,
+                CounterevidenceSearchQuery.source_database == source_database,
+            )
+        ).scalars().first()
+        if existing:
+            return existing
+
         query = CounterevidenceSearchQuery(
             search_run_id=search_run_id,
             candidate_gap_id=candidate_gap_id,
@@ -286,7 +322,18 @@ class CounterevidenceRepository:
         )
         existing = self.db.execute(stmt).scalar_one_or_none()
         if existing:
-            # Update fields non-destructively
+            # Preserve human review decisions unconditionally across reruns
+            if existing.human_review_status != "pending_review" or existing.verification_status in (
+                "human_verified",
+                "rejected_by_reviewer",
+            ):
+                if search_run_id and not existing.search_run_id:
+                    existing.search_run_id = search_run_id
+                    self.db.commit()
+                    self.db.refresh(existing)
+                return existing
+
+            # Update automated fields non-destructively
             existing.relevance_classification = relevance_classification
             existing.impact_classification = impact_classification
             existing.explanation = explanation
@@ -386,6 +433,23 @@ class CounterevidenceRepository:
         is_verbatim_quote: bool = True,
         verification_status: str = "source_supported",
     ) -> CounterevidenceEvidence:
+        content_hash = hashlib.sha256(
+            f"{assessment_id}:{paper_id}:{' '.join((verbatim_passage or '').split())}".encode("utf-8")
+        ).hexdigest()
+        existing = self.db.execute(
+            select(CounterevidenceEvidence).where(
+                CounterevidenceEvidence.assessment_id == assessment_id,
+                (CounterevidenceEvidence.content_hash == content_hash)
+                | (CounterevidenceEvidence.verbatim_passage == verbatim_passage),
+            )
+        ).scalars().first()
+        if existing:
+            if not existing.content_hash:
+                existing.content_hash = content_hash
+                self.db.commit()
+                self.db.refresh(existing)
+            return existing
+
         item = CounterevidenceEvidence(
             assessment_id=assessment_id,
             candidate_gap_id=candidate_gap_id,
@@ -399,6 +463,7 @@ class CounterevidenceRepository:
             source_reference=source_reference,
             is_verbatim_quote=is_verbatim_quote,
             verification_status=verification_status,
+            content_hash=content_hash,
         )
         self.db.add(item)
         self.db.commit()

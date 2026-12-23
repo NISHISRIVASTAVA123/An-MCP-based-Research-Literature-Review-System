@@ -5,7 +5,6 @@ Provides academic graph access covering over 200M publications.
 """
 
 from typing import List, Optional, Dict, Any
-import httpx
 from backend.app.core.config import settings
 from backend.app.core.logging import logger
 from backend.app.services.providers.base_provider import (
@@ -60,15 +59,9 @@ class SemanticScholarProvider(BaseAcademicProvider):
             params["year"] = f"-{end_year}"
 
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-                response = await client.get(self.BASE_URL, params=params, headers=self._get_headers())
+            response = await self._http_get_with_retry(self.BASE_URL, params=params, headers=self._get_headers())
 
-            if response.status_code == 429:
-                logger.warning("Semantic Scholar rate limit hit (HTTP 429).")
-                raise ProviderRateLimitError(self.provider_name, "Rate limit exceeded (HTTP 429)", 429)
-            elif response.status_code >= 500:
-                raise ProviderUnavailableError(self.provider_name, f"Service error (HTTP {response.status_code})", response.status_code)
-            elif response.status_code != 200:
+            if response.status_code != 200:
                 logger.warning(f"Semantic Scholar returned unexpected status {response.status_code}: {response.text[:200]}")
                 return []
 
@@ -83,10 +76,7 @@ class SemanticScholarProvider(BaseAcademicProvider):
 
             return records
 
-        except httpx.TimeoutException as exc:
-            logger.warning(f"Semantic Scholar request timed out: {exc}")
-            raise ProviderTimeoutError(self.provider_name, "Request timed out") from exc
-        except (ProviderRateLimitError, ProviderUnavailableError):
+        except (ProviderRateLimitError, ProviderUnavailableError, ProviderTimeoutError):
             raise
         except Exception as exc:
             logger.error(f"Unexpected error querying Semantic Scholar: {exc}")
@@ -104,8 +94,7 @@ class SemanticScholarProvider(BaseAcademicProvider):
         }
 
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-                response = await client.get(url, params=params, headers=self._get_headers())
+            response = await self._http_get_with_retry(url, params=params, headers=self._get_headers())
 
             if response.status_code == 200:
                 return self._parse_item(response.json())

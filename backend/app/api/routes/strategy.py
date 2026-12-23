@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.app.services.persistence.database import get_db
+from backend.app.api.routes.workflow_routes import ensure_no_active_workflow_lock
 from backend.app.services.persistence.repositories import (
     ResearchRequestRepository,
     StrategyRepository,
@@ -23,6 +24,7 @@ def generate_strategy(
     db: Session = Depends(get_db),
 ):
     """Generates and persists a structured academic search strategy for a research request."""
+    ensure_no_active_workflow_lock(db, request_id)
     req_repo = ResearchRequestRepository(db)
     strat_repo = StrategyRepository(db)
 
@@ -74,6 +76,7 @@ def update_strategy(
     db: Session = Depends(get_db),
 ):
     """Allows user to inspect, modify keywords, and edit database-specific search queries."""
+    ensure_no_active_workflow_lock(db, request_id)
     strat_repo = StrategyRepository(db)
     strategy = strat_repo.get_by_request_id(request_id)
     if not strategy:

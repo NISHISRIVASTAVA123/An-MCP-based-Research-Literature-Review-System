@@ -5,6 +5,7 @@ and as registered tools on the official Python MCP server.
 """
 
 from typing import List, Dict, Any, Optional
+from backend.app.services.workflow.workflow_locks import check_mcp_mutation_lock
 from backend.app.services.providers.openalex_provider import OpenAlexProvider
 from backend.app.services.providers.semantic_scholar_provider import SemanticScholarProvider
 from backend.app.services.providers.crossref_provider import CrossrefProvider
@@ -179,6 +180,8 @@ def tool_build_evidence_graph(request_id: str, db: Optional[Any] = None) -> Dict
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, request_id=request_id):
+            return lock
         builder = EvidenceGraphBuilder(session)
         run = builder.build_graph(request_id, trigger_type="full_build")
         val = GraphValidationService(session).validate_graph(request_id, build_run_id=run.id)
@@ -204,6 +207,8 @@ def tool_synchronize_evidence_graph(request_id: str, db: Optional[Any] = None) -
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, request_id=request_id):
+            return lock
         builder = EvidenceGraphBuilder(session)
         run = builder.build_graph(request_id, trigger_type="incremental_sync")
         return {
@@ -397,6 +402,8 @@ def tool_generate_literature_synthesis(
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, request_id=request_id):
+            return lock
         orchestrator = SynthesisOrchestrator(session)
         payload = SynthesisRunCreate(selected_paper_ids=selected_paper_ids)
         run = orchestrator.execute_synthesis_run(request_id, payload)
@@ -545,6 +552,8 @@ def tool_generate_candidate_research_gaps(
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, request_id=request_id):
+            return [lock]
         repo = SynthesisRepository(session)
         run = repo.get_synthesis_run(synthesis_run_id) if synthesis_run_id else repo.get_latest_synthesis_run(request_id)
         if not run:
@@ -621,6 +630,8 @@ def tool_update_candidate_gap_review(
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, gap_id=gap_id):
+            return lock
         req = HumanReviewRequest(
             reviewer_reference=reviewer,
             review_action=action,
@@ -721,6 +732,8 @@ async def tool_search_counterevidence(
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, request_id=request_id, gap_id=gap_id):
+            return lock
         orchestrator = CounterevidenceOrchestrator(session)
         return await orchestrator.execute_search_for_gap(
             candidate_gap_id=gap_id,
@@ -899,6 +912,8 @@ def tool_decompose_research_gap_into_claims(
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, gap_id=gap_id):
+            return lock
         claims = ClaimDecompositionAgent(session).decompose_gap(gap_id)
         return {
             "candidate_gap_id": gap_id,
@@ -1013,6 +1028,8 @@ def tool_classify_claim_evidence(
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, claim_id=claim_id):
+            return lock
         claim = ClaimVerificationRepository(session).get_claim(claim_id)
         if not claim:
             return {"error": f"Claim '{claim_id}' not found."}
@@ -1110,6 +1127,8 @@ def tool_verify_research_claim(
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, claim_id=claim_id):
+            return lock
         ass = ClaimVerificationOrchestrator(session).verify_single_claim(claim_id, max_traversal_depth=max_depth)
         return {
             "assessment_id": ass.id,
@@ -1210,6 +1229,8 @@ def tool_assess_literature_coverage(
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, request_id=request_id, gap_id=gap_id):
+            return lock
         cov = LiteratureCoverageService(session).assess_coverage(
             request_id=request_id, candidate_gap_id=gap_id, persist=True
         )
@@ -1291,6 +1312,8 @@ def tool_assess_candidate_research_gap(gap_id: str, db: Optional[Any] = None) ->
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, gap_id=gap_id):
+            return lock
         ass = GapAssessmentOrchestrator(session).assess_single_gap(gap_id=gap_id)
         return {
             "assessment_id": ass.id,
@@ -1389,6 +1412,8 @@ def tool_rank_research_opportunities(
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, request_id=request_id):
+            return [lock]
         orch = GapAssessmentOrchestrator(session)
         if not orch.repo.get_current_assessments_by_request(request_id):
             orch.assess_request(request_id)
@@ -1418,6 +1443,8 @@ def tool_generate_research_direction(gap_id: str, db: Optional[Any] = None) -> D
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, gap_id=gap_id):
+            return lock
         rec = GapAssessmentOrchestrator(session).generate_research_direction(gap_id=gap_id)
         return {
             "recommendation_id": rec.id,
@@ -1535,6 +1562,8 @@ def tool_generate_research_report_outline(
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, request_id=request_id):
+            return lock
         orch = ReportOrchestrator(session)
         rep = orch.create_report(
             request_id=request_id,
@@ -1572,6 +1601,8 @@ def tool_review_research_report_outline(
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, report_id=report_id):
+            return lock
         out = ReportOrchestrator(session).update_outline(
             report_id=report_id,
             sections_spec=sections_spec,
@@ -1604,6 +1635,8 @@ def tool_generate_research_report_section(
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, report_id=report_id):
+            return lock
         orch = ReportOrchestrator(session)
         sec = orch.generate_single_section(report_id=report_id, section_key=section_key, use_llm=use_llm)
         rep = orch.repo.get_report(report_id)
@@ -1634,6 +1667,8 @@ def tool_generate_complete_research_report(
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, report_id=report_id):
+            return lock
         rep = ReportOrchestrator(session).generate_complete_report(report_id=report_id, use_llm=use_llm)
         val = rep.validations[-1] if rep.validations else None
         return {
@@ -1670,6 +1705,8 @@ def tool_validate_report_citations(report_id: str, db: Optional[Any] = None) -> 
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, report_id=report_id):
+            return lock
         orch = ReportOrchestrator(session)
         val = orch.validate_report(report_id)
         cit_dim = (val.quality_dimensions or {}).get("citation_integrity", {})
@@ -1694,6 +1731,8 @@ def tool_validate_report_evidence_grounding(report_id: str, db: Optional[Any] = 
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, report_id=report_id):
+            return lock
         val = ReportOrchestrator(session).validate_report(report_id)
         qd = val.quality_dimensions or {}
         return {
@@ -1717,6 +1756,8 @@ def tool_validate_report_references(report_id: str, db: Optional[Any] = None) ->
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, report_id=report_id):
+            return lock
         orch = ReportOrchestrator(session)
         val = orch.validate_report(report_id)
         rep = orch.repo.get_report(report_id)
@@ -1741,6 +1782,8 @@ def tool_assess_report_quality(report_id: str, db: Optional[Any] = None) -> Dict
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, report_id=report_id):
+            return lock
         val = ReportOrchestrator(session).validate_report(report_id)
         return {
             "validation_id": val.id,
@@ -1865,6 +1908,8 @@ def tool_finalize_research_report(
 
     session = db or SessionLocal()
     try:
+        if lock := check_mcp_mutation_lock(session, report_id=report_id):
+            return lock
         rep = ReportOrchestrator(session).finalize_report(report_id=report_id, reviewer_id=reviewer_id, comment=comment)
         return {
             "report_id": rep.id,
@@ -2399,5 +2444,51 @@ def tool_resume_live_llm_experiment(experiment_id: str, db: Optional[Any] = None
     except Exception as exc:
         return {"error": str(exc)}
     finally:
+        if db is None:
+            session.close()
+
+
+# ==========================================
+# Phase 10 Persistent Workflow MCP Tools
+# ==========================================
+
+async def tool_execute_workflow_stage_mcp(
+    request_id: str,
+    run_id: str,
+    stage_key: str,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Executes any Phase 1–8 workflow stage via MCP protocol against the shared persistent database."""
+    from backend.app.services.persistence.database import (
+        active_workflow_db_engine,
+        create_isolated_session,
+    )
+    from backend.app.services.workflow.adapters.scientific_pipeline_adapter import STAGE_HANDLER_MAP
+    from backend.app.services.workflow.budget_manager import BudgetExceededError
+    from backend.app.services.workflow.llm_gateway import active_workflow_db, active_workflow_run_id
+
+    handler = STAGE_HANDLER_MAP.get(stage_key)
+    if handler is None:
+        return {"stage_status": "completed", "artifact_ids": [], "summary": {"stage_key": stage_key}, "warnings": []}
+
+    bound_engine = active_workflow_db_engine.get()
+    session = db or create_isolated_session(bind_engine=bound_engine, enforce_foreign_keys=True)
+    tok_run = active_workflow_run_id.set(run_id)
+    tok_db = active_workflow_db.set(session)
+    try:
+        return await handler(session, request_id, run_id)
+    except BudgetExceededError as bex:
+        return {
+            "_budget_exceeded": {
+                "resource_type": bex.resource_type,
+                "cap": bex.limit,
+                "attempted": bex.used_plus_reserved,
+            }
+        }
+    except Exception as exc:
+        return {"error": str(exc)}
+    finally:
+        active_workflow_db.reset(tok_db)
+        active_workflow_run_id.reset(tok_run)
         if db is None:
             session.close()

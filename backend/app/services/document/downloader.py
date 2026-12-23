@@ -8,6 +8,10 @@ Never bypasses paywalls or authentication boundaries.
 import os
 import re
 import hashlib
+import ipaddress
+import socket
+import tempfile
+from urllib.parse import urlparse
 from typing import Optional, Tuple
 import httpx
 from backend.app.models.paper import Paper
@@ -15,6 +19,43 @@ from backend.app.core.config import settings
 from backend.app.core.logging import logger
 
 STORAGE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), "storage", "pdfs")
+MAX_PDF_BYTES = 35 * 1024 * 1024
+_SAFE_ID_RE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+def _validate_safe_remote_url(url: str) -> bool:
+    """Blocks non-HTTP(S) schemes, localhost, and private/loopback/link-local SSRF targets."""
+    if not url or not isinstance(url, str):
+        return False
+    parsed = urlparse(url.strip())
+    if parsed.scheme.lower() not in ("http", "https"):
+        return False
+    hostname = (parsed.hostname or "").strip().lower()
+    if not hostname:
+        return False
+    if hostname in ("localhost", "localhost.localdomain") or hostname.endswith(".local") or hostname.endswith(".internal"):
+        return False
+    try:
+        ip = ipaddress.ip_address(hostname)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
+            return False
+        return True
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(hostname, None)
+        for info in infos:
+            addr = info[4][0]
+            try:
+                ip = ipaddress.ip_address(addr.split("%")[0])
+                if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
+                    return False
+            except ValueError:
+                continue
+    except OSError:
+        # Offline or mocked unit test DNS lookup: hostname itself was already checked above
+        pass
+    return True
 
 
 class DocumentDownloader:
@@ -70,16 +111,25 @@ class DocumentDownloader:
         return False, "no_access", None, "No permitted open-access PDF found. Please upload a PDF manually if you have legitimate access.", None
 
     async def _fetch_pdf(self, url: str, headers: dict) -> Tuple[bool, Optional[bytes]]:
+        if not _validate_safe_remote_url(url):
+            logger.warning(f"Blocked unsafe remote PDF URL (SSRF/scheme policy): {url}")
+            return False, None
         try:
-            async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
+            async with httpx.AsyncClient(timeout=20.0, follow_redirects=True, max_redirects=5) as client:
                 resp = await client.get(url, headers=headers)
                 if resp.status_code == 200:
+                    final_url = str(getattr(resp, "url", "") or url)
+                    if final_url and not _validate_safe_remote_url(final_url):
+                        logger.warning(f"Blocked unsafe redirect target PDF URL: {final_url}")
+                        return False, None
                     content = resp.content
+                    if len(content) > MAX_PDF_BYTES:
+                        logger.warning(f"Remote PDF from {url} exceeds {MAX_PDF_BYTES} bytes limit.")
+                        return False, None
                     # Validate PDF magic header
                     if content.startswith(b"%PDF-"):
                         return True, content
-                    else:
-                        logger.warning(f"URL {url} returned HTTP 200 but content is not a PDF (got {len(content)} bytes).")
+                    logger.warning(f"URL {url} returned HTTP 200 but content is not a PDF (got {len(content)} bytes).")
                 elif resp.status_code in (401, 403):
                     logger.info(f"URL {url} is restricted/paywalled (HTTP {resp.status_code}). Respecting access boundaries.")
                 else:
@@ -88,12 +138,49 @@ class DocumentDownloader:
             logger.warning(f"Failed to fetch PDF from {url}: {e}")
         return False, None
 
+    def _resolve_safe_path(self, paper_id: str) -> str:
+        """Resolves destination path inside STORAGE_DIR while rejecting path traversal."""
+        if not paper_id or "/" in paper_id or "\\" in paper_id or ".." in paper_id:
+            raise ValueError("Invalid paper identifier for PDF storage path.")
+        sanitized = _SAFE_ID_RE.sub("_", paper_id).strip(".")
+        if not sanitized:
+            raise ValueError("Invalid paper identifier for PDF storage path.")
+        os.makedirs(STORAGE_DIR, exist_ok=True)
+        root_real = os.path.realpath(STORAGE_DIR)
+        target_path = os.path.realpath(os.path.join(root_real, f"{sanitized}.pdf"))
+        if os.path.commonpath([root_real, target_path]) != root_real:
+            raise ValueError("Resolved PDF path escapes storage directory.")
+        return target_path
+
     def save_pdf(self, paper_id: str, file_bytes: bytes) -> Tuple[str, int, str]:
-        """Saves PDF bytes to local disk storage and computes SHA-256 hash."""
-        filename = f"{paper_id}.pdf"
-        file_path = os.path.join(STORAGE_DIR, filename)
-        with open(file_path, "wb") as f:
-            f.write(file_bytes)
+        """Validates magic header & size, then atomically writes PDF bytes inside STORAGE_DIR."""
+        if not file_bytes or len(file_bytes) > MAX_PDF_BYTES:
+            raise ValueError("PDF payload is empty or exceeds 35 MB limit.")
+        if not file_bytes.startswith(b"%PDF-"):
+            raise ValueError("PDF payload missing valid %PDF- magic header.")
+
+        file_path = self._resolve_safe_path(paper_id)
+        tmp_path: Optional[str] = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="wb",
+                dir=os.path.dirname(file_path),
+                prefix=f".{os.path.basename(file_path)}.",
+                suffix=".tmp",
+                delete=False,
+            ) as tmp:
+                tmp.write(file_bytes)
+                tmp.flush()
+                os.fsync(tmp.fileno())
+                tmp_path = tmp.name
+            os.replace(tmp_path, file_path)
+            tmp_path = None
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
 
         file_size = len(file_bytes)
         file_hash = hashlib.sha256(file_bytes).hexdigest()

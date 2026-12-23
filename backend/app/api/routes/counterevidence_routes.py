@@ -1,15 +1,19 @@
 """API routes for Phase 5: Explicit Counterevidence Retrieval & Evidence Traceability."""
 
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from backend.app.services.persistence.database import get_db
+from backend.app.services.workflow.workflow_locks import (
+    ensure_no_active_workflow_lock,
+    ensure_no_workflow_lock_for_ce_assessment,
+    ensure_no_workflow_lock_for_gap,
+)
 from backend.app.services.persistence.counterevidence_repository import CounterevidenceRepository
 from backend.app.services.counterevidence.counterevidence_orchestrator import CounterevidenceOrchestrator
 from backend.app.services.counterevidence.profile_aggregator import CounterevidenceProfileAggregator
-from backend.app.models.paper import Paper
 from backend.app.models.synthesis import CandidateResearchGap
 from backend.app.models.counterevidence import CounterevidenceSearchRun
 from backend.app.schemas.counterevidence import (
@@ -43,6 +47,7 @@ async def search_counterevidence_for_gap(
     payload: Optional[SearchRunCreateRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_active_workflow_lock(db, request_id)
     orchestrator = CounterevidenceOrchestrator(db)
     databases = payload.databases if payload else None
     max_results = payload.max_results_per_query if payload else 10
@@ -74,6 +79,7 @@ async def search_counterevidence_for_all_gaps(
     payload: Optional[SearchRunCreateRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_active_workflow_lock(db, request_id)
     orchestrator = CounterevidenceOrchestrator(db)
     databases = payload.databases if payload else None
     max_results = payload.max_results_per_query if payload else 10
@@ -142,6 +148,10 @@ async def run_batch_counterevidence_search(
         )
 
     try:
+        for gap in target_gaps:
+            ensure_no_active_workflow_lock(db, gap.research_request_id)
+        if payload and payload.research_request_id:
+            ensure_no_active_workflow_lock(db, payload.research_request_id)
         results = []
         for gap in target_gaps:
             res = await orchestrator.execute_search_for_gap(
@@ -226,7 +236,7 @@ def get_gap_counterevidence_publications(
     pubs = repo.get_publications_by_gap(gap_id)
     results = []
     for p in pubs:
-        resp = CounterevidencePublicationResponse.from_orm(p)
+        resp = CounterevidencePublicationResponse.model_validate(p)
         if p.paper:
             resp.title = p.paper.title
             resp.authors = p.paper.authors or []
@@ -264,14 +274,14 @@ def get_gap_counterevidence_assessments(
 
     results = []
     for a in assessments:
-        resp = CounterevidenceAssessmentResponse.from_orm(a)
+        resp = CounterevidenceAssessmentResponse.model_validate(a)
         if a.paper:
             resp.paper_title = a.paper.title
             resp.paper_authors = a.paper.authors or []
             resp.paper_year = a.paper.publication_year
             resp.paper_doi = a.paper.doi
         resp.evidence_items = [
-            CounterevidenceEvidenceItemResponse.from_orm(ev) for ev in (a.evidence_items or [])
+            CounterevidenceEvidenceItemResponse.model_validate(ev) for ev in (a.evidence_items or [])
         ]
         results.append(resp)
     return results
@@ -287,6 +297,7 @@ def review_counterevidence_assessment(
     payload: CounterevidenceAssessmentReviewRequest,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_ce_assessment(db, assessment_id)
     repo = CounterevidenceRepository(db)
     target_rel = payload.relevance_classification or payload.override_relevance or "partial_counterevidence"
     updated = repo.update_assessment_review(
@@ -304,14 +315,14 @@ def review_counterevidence_assessment(
     if updated.search_run_id:
         aggregator.aggregate_profile_for_gap(updated.candidate_gap_id, updated.search_run_id)
 
-    resp = CounterevidenceAssessmentResponse.from_orm(updated)
+    resp = CounterevidenceAssessmentResponse.model_validate(updated)
     if updated.paper:
         resp.paper_title = updated.paper.title
         resp.paper_authors = updated.paper.authors or []
         resp.paper_year = updated.paper.publication_year
         resp.paper_doi = updated.paper.doi
     resp.evidence_items = [
-        CounterevidenceEvidenceItemResponse.from_orm(ev) for ev in (updated.evidence_items or [])
+        CounterevidenceEvidenceItemResponse.model_validate(ev) for ev in (updated.evidence_items or [])
     ]
     return resp
 
@@ -331,7 +342,7 @@ def get_gap_counterevidence_evidence_items(
 ):
     repo = CounterevidenceRepository(db)
     items = repo.get_evidence_items_by_gap(gap_id)
-    return [CounterevidenceEvidenceItemResponse.from_orm(it) for it in items]
+    return [CounterevidenceEvidenceItemResponse.model_validate(it) for it in items]
 
 
 @router.get(
@@ -361,6 +372,7 @@ async def search_counterevidence_for_gap_shorthand(
     payload: Optional[SearchRunCreateRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_gap(db, gap_id)
     stmt = select(CandidateResearchGap).where(CandidateResearchGap.id == gap_id)
     gap = db.execute(stmt).scalar_one_or_none()
     if not gap:
@@ -423,6 +435,7 @@ def review_counterevidence_assessment_post(
     payload: CounterevidenceAssessmentReviewRequest,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_ce_assessment(db, assessment_id)
     return review_counterevidence_assessment(assessment_id, payload, db)
 
 
@@ -455,6 +468,7 @@ def get_gap_counterevidence_profile_shorthand(gap_id: str, db: Session = Depends
     summary="Rebuild profile (shorthand)",
 )
 def rebuild_gap_counterevidence_profile(gap_id: str, db: Session = Depends(get_db)):
+    ensure_no_workflow_lock_for_gap(db, gap_id)
     repo = CounterevidenceRepository(db)
     run = repo.get_latest_run_for_gap(gap_id)
     if not run:

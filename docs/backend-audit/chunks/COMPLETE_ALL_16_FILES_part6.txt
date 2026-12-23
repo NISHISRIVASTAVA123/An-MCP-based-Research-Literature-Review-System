@@ -1,0 +1,113 @@
+[COMPLETE BACKEND AUDIT BUNDLE (ALL 16 FILES) -- PART 6 OF 8 -- DO NOT ANALYZE YET. REPLY ONLY "READY FOR PART 7".]
+
+====================================================================
+FILE: docs/backend-audit/DATABASE_AND_EXECUTION_STATE.md
+====================================================================
+
+# Database, Execution State & Lineage Architecture (`65` Verified Tables)
+
+Inspected from `backend/app/models/*.py`, `backend/app/services/persistence/database.py`, and direct read-only inspection of `literature_review.db` (`VERIFIED IN SOURCE & DATABASE`).
+
+## 1. Engine & PRAGMA Reality (`database.py:11-62` & `literature_review.db`)
+* **SQLite Version:** `3.50.4` (`SQLALCHEMY 2.1.8`).
+* **Engine Args:** `connect_args={"check_same_thread": False}` only.
+* **Observed Runtime PRAGMAs:**
+  * `PRAGMA journal_mode = 'delete'` (**NOT `WAL`!** Concurrent readers + background writers risk `database is locked` contention).
+  * `PRAGMA foreign_keys = 0` (**OFF!** SQLite does not enforce `ON DELETE CASCADE` on raw SQL deletes; cascades depend exclusively on SQLAlchemy ORM session deletes).
+  * `PRAGMA busy_timeout = 5000` (5 seconds).
+* **Schema & Migrations:** **65 ORM tables** (`Base.metadata.tables`) match **65 physical SQLite tables** 1-to-1. Zero Alembic config exists; `init_db()` runs `Base.metadata.create_all(engine)` + `_apply_additive_migrations()` (`14` hardcoded `ALTER TABLE ADD COLUMN` entries).
+* **Unique Constraints:** **ONLY 3** `UniqueConstraint`s (`uq_graph_nodes_request_entity_key`, `uq_graph_edges_request_edge_key`, `uq_entity_alias_raw_type` in `graph.py`), plus single `unique=True` FK `search_strategies.request_id`. **Zero unique constraints exist on `ExperimentRun`, `LiveLLMPrediction`, `ScreeningDecision`, `Paper`, or run numbers!**
+* **Missing Execution Tables:** **ZERO** `workflow_runs`, `workflow_steps`, `jobs`, `tasks`, `checkpoints`, `events`, `retry_logs`, or `worker_leases` tables exist for Phases 1–8.
+
+## 2. Complete 65-Table Inventory by Phase
+
+| Phase | Domain File | Tables (`65` Total) | Key Status / Version / Timestamp Fields & Cascade Behavior |
+|---|---|---|---|
+| **P1** | `research_request.py`, `search_strategy.py`, `search_execution.py`, `paper.py` | `research_requests`, `research_questions`, `search_strategies` (`unique(request_id)`), `strategy_queries`, `search_executions`, `papers`, `paper_sources` **(7)** | `SearchExecution.status` (`completed`/`partial_failure`/`failed`, `executed_at`). Cascade delete from `research_requests`. |
+| **P2** | `screening.py`, `document.py`, `evidence.py` | `screening_runs`, `screening_decisions`, `fulltext_documents`, `extraction_runs`, `evidence_records`, `evidence_passages` **(6)** | `ScreeningDecision.stage`; `FulltextDocument.extraction_status`; `ExtractionRun.status`; `EvidencePassage.verification_status`. |
+| **P3** | `graph.py` | `graph_nodes` (`UQ`), `graph_edges` (`UQ`), `entity_aliases` (`UQ`), `graph_build_runs`, `graph_validation_records` **(5)** | `GraphBuildRun.status`; `GraphValidationRecord.integrity_status`. Idempotent upserts on entity/edge keys. |
+| **P4** | `synthesis.py` | `synthesis_runs`, `literature_themes`, `literature_patterns`, `candidate_research_gaps`, `gap_evidence_links`, `human_review_records` **(6)** | `SynthesisRun.status`, `is_current`; `CandidateResearchGap.generation_status`, `human_review_status`, `is_current`. |
+| **P5** | `counterevidence.py` | `counterevidence_search_runs`, `counterevidence_claims`, `counterevidence_search_queries`, `counterevidence_publications`, `counterevidence_assessments`, `counterevidence_evidence_items`, `counterevidence_profiles` **(7)** | `CounterevidenceSearchRun.status`; `CounterevidenceSearchQuery.execution_status`; `verification_status` / `human_review_status`. **No unique constraints on claims/queries/evidence.** |
+| **P6** | `claim_verification.py` | `claim_verification_runs`, `research_claims`, `claim_evidence_relationships`, `claim_verification_assessments`, `evidence_contradictions`, `claim_verification_reviews`, `claim_verification_reports` **(7)** | `ClaimVerificationRun.status`; `ClaimVerificationAssessment.is_current`; `ClaimEvidenceRelationship.is_rejected_by_reviewer`. |
+| **P7** | `gap_assessment.py` | `literature_coverage_assessments`, `coverage_dimensions`, `research_gap_assessments`, `gap_assessment_dimensions`, `residual_research_gaps`, `research_opportunity_rankings`, `research_direction_recommendations`, `gap_assessment_reviews` **(8)** | `is_current`, `is_stale`, `stale_reason`, `assessment_status` (`completed`/`outdated_reassessment_recommended`/`under_review`), `eligibility_status`, `coverage_status`. |
+| **P8** | `report.py` | `research_reports`, `report_outlines`, `report_sections`, `report_section_versions`, `report_claims`, `report_citations`, `report_validation_results`, `report_reviews`, `report_exports`, `report_data_snapshots` **(10)** | `ResearchReport.status` (`draft`, `outline_*`, `generating_sections`, `partially_generated`, `validating`, `validated`, `needs_review`, `finalized`, `failed`, `cancelled`), `generation_stage`, `is_stale`, `is_current`, `report_version`, `snapshot_id`. |
+| **P9** | `evaluation.py` | `benchmark_datasets`, `benchmark_annotations`, `experiments`, `experiment_runs`, `evaluation_results`, `human_evaluation_records`, `phase9_comparison_reports`, `live_llm_predictions`, `llm_response_cache` **(9)** | `Experiment.status` (`created`, `running`, `completed`, `failed`, `cancelled`, `paused_quota_limit`), `LiveLLMPrediction.status`, `LLMResponseCache.cache_key` PK. |
+
+## 3. State Machine & Lineage Assessment
+* **No centralized state machine:** Status columns are unvalidated `String(...)` columns using divergent vocabularies (`partial_failure` vs `partially_completed` vs `partially_generated`).
+* **Pull-based Lineage Only:** Only Phases 7 and 8 implement lazy `check_and_mark_staleness()` on `GET` / `finalize` calls. Phases 3–6 do **not** detect upstream mutations in Phases 1–2 (e.g., overriding a screened paper to `excluded` does not invalidate an existing `GraphBuildRun` or deactivate `GraphNode`s).
+* **Existing records ARE sufficient** to reconstruct which phase artifacts exist for a `ResearchRequest` via run tables, **but NOT** sufficient for resumable step execution across transient errors (missing `workflow_runs`, `workflow_steps`, retry counts, worker leases, and active cancellation signals).
+
+```mermaid
+erDiagram
+    research_requests ||--o| search_strategies : has
+    research_requests ||--o{ search_executions : runs
+    research_requests ||--o{ papers : contains
+    research_requests ||--o{ screening_runs : screens
+    papers ||--o{ fulltext_documents : fetches
+    papers ||--o{ extraction_runs : extracts
+    research_requests ||--o{ graph_nodes : builds
+    research_requests ||--o{ synthesis_runs : synthesizes
+    synthesis_runs ||--o{ candidate_research_gaps : proposes
+    candidate_research_gaps ||--o{ counterevidence_search_runs : challenges
+    candidate_research_gaps ||--o{ research_claims : decomposes
+    research_claims ||--o{ claim_verification_assessments : verifies
+    candidate_research_gaps ||--o{ research_gap_assessments : classifies
+    research_requests ||--o{ research_reports : compiles
+    research_reports ||--o| report_data_snapshots : freezes
+```
+
+====================================================================
+FILE: docs/backend-audit/HUMAN_REVIEW_GATE_MATRIX.md
+====================================================================
+
+# Human-in-the-Loop (HITL) Review Gate Matrix (`VERIFIED IN SOURCE`)
+
+Evaluates every human review/approval action across Phases 1–9, separating what the **backend genuinely enforces** from **UI-only pauses** and recommending sound automation policies that never dilute scientific oversight.
+
+| # | Review / Approval Action | Existing Implementation | Backend Enforced? | Scientifically Necessary? | Can Be Policy-Controlled? | Recommended Autonomous Treatment |
+|---|---|---|---|---|---|---|
+| 1 | **Topic, Objective & Criteria Configuration** (`ResearchForm`) | `POST /api/research-requests` (`research.py`) | **Mandatory** (`topic`, `objective >= 10 chars`, valid years) | **Yes** — Defines review scope & hypothesis | No (initial prompt input required) | Keep explicit user input upfront. |
+| 2 | **Search Strategy Approval / Query Edit** (`StrategyEditor`) | `POST/PUT /strategy`; UI waits for user click `"Start Literature Search"` (`App.tsx:180`) | **No** (Backend `/search` only checks strategy *exists*) | Helpful in strict systematic reviews; optional in rapid exploratory drafts | **Yes** (`approval_policy = "review_strategy"` vs `"auto_draft"`) | **Configurable Checkpoint:** Auto-proceed in rapid autonomous mode; pause cleanly if user selects *"Review Search Plan First"*. |
+| 3 | **Screening Overrides** (`PUT /papers/{id}/screening-decision`) | Optional override preserving `original_decision` | **No** | Corrective scientific quality audit (`needs_human_review`) | **Yes** (`pause_on_high_ambiguity`) | **Non-blocking corrective override** by default; optionally pause if `included == 0` and `needs_human_review > 0`. |
+| 4 | **Manual PDF Upload** (`POST /papers/{id}/upload-pdf`) | Per-paper upload when open-access fetch fails | **No** (Degrades transparently to `abstract_only` mode + evidence caps!) | Improves evidence depth on paywalled papers | No (physical access constraint) | Auto-attempt open-access fetch; degrade cleanly to `abstract_only` with clear disclosure & allow post-run PDF upload + incremental re-run. |
+| 5 | **Evidence Passage Verification / Flagging** (`PUT /evidence/passages/{id}`) | Verify/flag extracted quotes (`EvidenceViewModal`) | **No** | Post-hoc provenance verification | No | Remain post-hoc audit override. |
+| 6 | **Candidate Gap Acceptance / Rejection / Edit** (`POST .../candidate-gaps/{id}/review`) | `HumanReviewRequest` (`SynthesisReviewService`) | **No** (Phases 5–7 run on generated gaps automatically) | Useful to prune noisy hypotheses | **Yes** (`review_candidate_gaps` policy) | Non-blocking by default in Autonomous Draft (downstream Phase 5–7 naturally filter weak gaps via counterevidence & coverage gates!). |
+| 7 | **Counterevidence Relevance Audit** (`POST .../assessments/{id}/review`) | Re-aggregates profile & sets `human_verified` (`counterevidence_routes.py:280`) | **No** | Expert challenge verification | No | Remain non-blocking corrective override. |
+| 8 | **Evidence Mismatch Rejection & Claim Verdict Override** (`PUT /claim-verification/*`) | Marks `is_rejected_by_reviewer=True` (excluded in subsequent Phase 6 syntheses!) or overrides outcome | **No** (Override honored in re-runs) | Expert contradiction/claim correction | No | Remain non-blocking override (`reassess` cleanly preserves rejected edges). |
+| 9 | **Gap Classification Override & Stale Flag** (`PUT /gap-assessments/{id}/review`) | Re-runs ranking; `request_reassessment` sets `is_stale=True` | **Side-effect:** Setting `is_stale=True` blocks Phase 8 Finalization (`422`) | Final classification governance | No | Remain corrective override + enforce staleness guard cleanly. |
+| 10 | **Report Outline Approval** (`PUT /reports/{id}/outline`) | Draft outline editable before generation | **No** (`generate_complete_report` auto-creates/syncs unapproved outline at `report_orchestrator.py:156-163`) | Editorial structure preference | **Yes** | Skip outline pause in Autonomous Draft mode; retain customizable outline UI in Guided/Editor view. |
+| 11 | **Report Section Editing** (`PUT /reports/{id}/sections/{sid}`) | Appends `ReportSectionVersion`; flags unsupported claims/overclaims | **No** | Academic prose polishing | No | Remain post-draft editing capability. |
+| 12 | **Strict Report Finalization** (`POST /reports/{id}/finalize`) | Checks staleness + `ReportValidationService.can_finalize` (`HTTP 422` on critical failure/stale) | **YES (`HARD BLOCKER`)** | **Mandatory** — Guarantees citation integrity, counterevidence inclusion, & no overclaims | **Policy recommended:** Auto-generate **Draft (`status="validated"`/`"needs_review"`)**, keep **`finalize` as explicit Human Sign-off**! | Autonomous workflow prepares validated draft + exports safely, then awaits researcher sign-off for immutable `finalized` status. |
+| 13 | **Phase 9 Live LLM Authorization** (`confirm_free_tier_or_authorized`, `confirm_data_sharing`) | Validated by `ExperimentRunner.run_experiment` (`L255-266`) | **YES (`HARD BLOCKER` in Live LLM mode)** | Cost & data privacy governance | **No** | Preserve strict explicit consent when sending corpus data to external LLM APIs or paid endpoints. |
+| 14 | **Phase 9 Blinded Human Evaluation** (`POST /evaluation/human-evaluations`) | Optional reviewer Likert ratings | **No** | Evaluation benchmark validation | No | Isolated to Evaluation Lab; never blocks workflows. |
+
+**Key Conclusion:** Out of 14 manual user interactions across the app, **only 3** are scientifically/legally genuine human checkpoints (`Initial Scope Input`, `Report Finalization Sign-off`, and `External Paid/Data-Sharing LLM Consent`), while `Strategy Approval` and `Needs-Review Screening` work cleanly as optional policy toggles. Every other intermediate click (`Search -> Screen -> Graph -> Synthesis -> Counterevidence -> Verify -> Assess -> Draft`) exists purely because the backend lacks workflow orchestration!
+
+====================================================================
+FILE: docs/backend-audit/ORCHESTRATION_REUSE_ASSESSMENT.md
+====================================================================
+
+# Orchestration Infrastructure & Phase 9 Reuse Assessment
+
+## 1. Repository-Wide Orchestration Search Results (`VERIFIED IN SOURCE`)
+Exhaustive inspection across `backend/app/` confirms **4 distinct coordination layers** (zero global workflow managers, zero task queues, zero schedulers, zero event buses):
+1. **Frontend UI Sequence (`App.tsx:160-209`):** Chains `POST /research-requests` -> `POST /strategy`, and `PUT /strategy` -> `POST /search`. Phases 2–8 have zero automatic transitions.
+2. **Phase-Specific Synchronous Coordinators (Phases 4–8):** `SynthesisOrchestrator`, `CounterevidenceOrchestrator`, `ClaimVerificationOrchestrator`, `GapAssessmentOrchestrator`, and `ReportOrchestrator`. Each executes only within its single HTTP call.
+3. **MCP Tool Registry (`server.py` / `tools.py`):** Exposes 103 wrappers for external stdio clients; completely passive at runtime.
+4. **Phase 9 Evaluation Runner (`experiment_runner.py`):** Multi-stage comparative benchmark & Live LLM execution engine.
+
+## 2. Detailed Reusability Evaluation
+
+| Existing Component | Location | Reusability Classification | Why Reusable / Limitations & Bugs Found (`VERIFIED IN SOURCE`) |
+|---|---|---|---|
+| **Phase 9 `ExperimentRunner`** | `services/evaluation/experiment_runner.py` | **Conceptually Reusable Only (`NOT` directly reusable)** | Tightly coupled to `BenchmarkDataset`, `BenchmarkAnnotation`, `Experiment`, `ExperimentRun`, `Phase9ComparisonReport`, and ephemeral `sqlite:///:memory:` DBs (`baselines_and_ablations.py:83-91`). Contains **identity-map cancellation bug** (`self.db.get(Experiment, exp.id)` at L297 misses concurrent updates), **duplicate `ExperimentRun` bug** on Live LLM resume (L301-312, L418-462), and sync `asyncio.run()` (`live_llm_baseline_service.py:193`). |
+| **`LiveLLMPrediction` Per-Case Commit Loop** | `services/evaluation/live_llm_baseline_service.py:153-269` | **Conceptually Reusable** | Shows exact checkpointing pattern (`SELECT completed IDs -> skip done -> commit per item`), proving SQLite survives mid-run quota pause (`paused_quota_limit`). Needs generalization into `WorkflowStep` table for papers/gaps. |
+| **`RequestQuotaManager`** | `services/evaluation/live_llm/quota_manager.py:23-221` | **Reusable After Moderate Refactoring** | Solid pricing guard (`check_model_pricing_policy`) & budget checks, **but stores `_minute_timestamps`, `_experiment_requests`, `_experiment_tokens` strictly in volatile instance RAM** and is re-instantiated per HTTP request (`evaluation_routes.py:207,230`), plus writes `llm_quota_state.json` without file locking! Must move counters to SQLite before unattended autonomous use. |
+| **`PersistentResponseCache`** | `services/evaluation/live_llm/response_cache.py:13-103` | **Reusable With Thin Adapter** | Clean SHA-256 deterministic key deduplication backed by `llm_response_cache` SQLite table; directly adaptable to cache Phase 2/6/7/8 LLM calls on retries. |
+| **`TokenEstimator` & SSRF / Injection Guards** | `token_estimator.py`, `provider_registry.py`, `writing_agent.py` | **Directly Reusable** | `validate_safe_endpoint`, `mask_secrets`, `<paper_content>` / `<UNTRUSTED_CORPUS_JSON>`, and numeric/citation invariance validation (`writing_agent.py:1601-1604`) can wrap autonomous LLM steps unchanged. |
+| **Phase 4–8 Coordinators** (`Synthesis*`, `Counterevidence*`, `ClaimVerification*`, `GapAssessment*`, `ReportOrchestrator`) | `services/synthesis/`, `counterevidence/`, `verification/`, `assessment/`, `reporting/` | **Reusable With Thin Adapter** | Already modular and accept injected `db: Session` cleanly! Minimal adapter fixes required: fix `ReportOrchestrator.generate_complete_report` missing `db.refresh(rep)` cancellation bug (L172), fix Phase 2 `get_passages_by_paper` missing `evidence_record_id` filter, and make Phase 5 claim/query/evidence inserts idempotent. |
+| **Phase 8 `CanonicalSnapshotAndReadinessService` & `ReportValidationService`** | `services/reporting/snapshot_and_readiness_service.py`, `validation_and_quality_service.py` | **Directly Reusable** | Authoritative pre-report readiness audit, SHA-256 snapshot pinning, single-study safeguards, and strict `can_finalize` gates protect autonomous runs against weak/stale corpora. |
+| **MCP Tool Wrappers (`tools.py`)** | `services/mcp/tools.py` | **Reusable as Clean Adapter Signatures (optional)** | All Phase 3–9 `tool_*` functions accept `db` and return clean JSON dicts, though direct service adapters avoid extra `SessionLocal` confusion. |
+
+[END OF PART 6 OF 8 -- REPLY ONLY "READY FOR PART 7".]

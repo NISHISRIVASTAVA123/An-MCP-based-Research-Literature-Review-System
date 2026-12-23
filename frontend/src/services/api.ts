@@ -28,6 +28,13 @@ import {
   MetricDefinition,
   MetricDetailPayload,
 } from '../types/evaluation';
+import {
+  WorkflowRun,
+  WorkflowEvent,
+  McpInvocationTrace,
+  WorkflowExecutionMode,
+  WorkflowApprovalPolicy,
+} from '../types/workflow';
 
 const API_BASE = '/api';
 
@@ -1179,6 +1186,150 @@ export async function getExperimentMetricDetail(
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: 'Failed to load metric detail' }));
     throw new Error(typeof err.detail === 'string' ? err.detail : 'Failed to load metric detail');
+  }
+  return res.json();
+}
+
+// --- Phase 10 Autonomous MCP Workflow & HITL Control Plane APIs ---
+
+export async function startAutonomousWorkflow(
+  requestId: string,
+  payload: {
+    execution_mode: WorkflowExecutionMode;
+    approval_policy?: WorkflowApprovalPolicy;
+    budget?: {
+      authorize_llm: boolean;
+      max_llm_calls: number;
+      max_provider_queries: number;
+    };
+  }
+): Promise<WorkflowRun> {
+  const res = await fetch(`${API_BASE}/research-requests/${encodeURIComponent(requestId)}/workflows`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...payload, start_immediately: true, background: true }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Failed to start workflow' }));
+    throw new Error(typeof err.detail === 'string' ? err.detail : 'Failed to start workflow');
+  }
+  return res.json();
+}
+
+export async function listRequestWorkflows(requestId: string): Promise<WorkflowRun[]> {
+  const res = await fetch(`${API_BASE}/research-requests/${encodeURIComponent(requestId)}/workflows`);
+  if (!res.ok) throw new Error('Failed to load workflows');
+  return res.json();
+}
+
+export async function getWorkflowRun(runId: string): Promise<WorkflowRun> {
+  const res = await fetch(`${API_BASE}/workflows/${encodeURIComponent(runId)}`);
+  if (!res.ok) throw new Error('Failed to load workflow status');
+  return res.json();
+}
+
+export async function pauseWorkflowRun(runId: string): Promise<WorkflowRun> {
+  const res = await fetch(`${API_BASE}/workflows/${encodeURIComponent(runId)}/pause`, { method: 'POST' });
+  if (!res.ok) throw new Error('Failed to pause workflow');
+  return res.json();
+}
+
+export async function resumeWorkflowRun(runId: string): Promise<WorkflowRun> {
+  const res = await fetch(`${API_BASE}/workflows/${encodeURIComponent(runId)}/resume`, { method: 'POST' });
+  if (!res.ok) throw new Error('Failed to resume workflow');
+  return res.json();
+}
+
+export async function cancelWorkflowRun(runId: string): Promise<WorkflowRun> {
+  const res = await fetch(`${API_BASE}/workflows/${encodeURIComponent(runId)}/cancel`, { method: 'POST' });
+  if (!res.ok) throw new Error('Failed to cancel workflow');
+  return res.json();
+}
+
+export async function approveWorkflowCheckpoint(
+  runId: string,
+  checkpointId: string,
+  notes?: string
+): Promise<WorkflowRun> {
+  const res = await fetch(
+    `${API_BASE}/workflows/${encodeURIComponent(runId)}/checkpoints/${encodeURIComponent(checkpointId)}/approve`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision_by: 'researcher', notes }),
+    }
+  );
+  if (!res.ok) throw new Error('Failed to approve checkpoint');
+  return res.json();
+}
+
+export async function rejectWorkflowCheckpoint(
+  runId: string,
+  checkpointId: string,
+  notes?: string
+): Promise<WorkflowRun> {
+  const res = await fetch(
+    `${API_BASE}/workflows/${encodeURIComponent(runId)}/checkpoints/${encodeURIComponent(checkpointId)}/reject`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision_by: 'researcher', notes }),
+    }
+  );
+  if (!res.ok) throw new Error('Failed to reject checkpoint');
+  return res.json();
+}
+
+export async function listWorkflowEvents(runId: string): Promise<WorkflowEvent[]> {
+  const res = await fetch(`${API_BASE}/workflows/${encodeURIComponent(runId)}/events`);
+  if (!res.ok) throw new Error('Failed to load workflow events');
+  return res.json();
+}
+
+export async function listWorkflowMcpTraces(runId: string): Promise<McpInvocationTrace[]> {
+  const res = await fetch(`${API_BASE}/workflows/${encodeURIComponent(runId)}/mcp-traces`);
+  if (!res.ok) throw new Error('Failed to load MCP traces');
+  return res.json();
+}
+
+export async function previewWorkflowIntervention(
+  runId: string,
+  rawInstruction: string
+): Promise<{
+  is_valid: boolean;
+  validation_errors: string[];
+  impact_analysis: { affected_stages?: string[]; preserved_upstream_stages?: string[] };
+}> {
+  const res = await fetch(`${API_BASE}/workflows/${encodeURIComponent(runId)}/interventions/preview`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      intervention_type: 'natural_language_instruction',
+      raw_instruction: rawInstruction,
+    }),
+  });
+  if (!res.ok) throw new Error('Failed to preview intervention');
+  return res.json();
+}
+
+export async function applyWorkflowIntervention(
+  runId: string,
+  rawInstruction: string,
+  autoRecompute: boolean = true
+): Promise<any> {
+  const res = await fetch(`${API_BASE}/workflows/${encodeURIComponent(runId)}/interventions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      intervention_type: 'natural_language_instruction',
+      raw_instruction: rawInstruction,
+      auto_recompute: autoRecompute,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Intervention rejected' }));
+    const msg = Array.isArray(err.detail?.errors) ? err.detail.errors.join('; ') : err.detail || 'Intervention rejected';
+    throw new Error(msg);
   }
   return res.json();
 }

@@ -5,6 +5,7 @@ interface HeaderProps {
   onNewReview: () => void;
   onOpenHistory: () => void;
   onOpenMcp: () => void;
+  onOpenWorkflow?: () => void;
   activeStep: 'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence' | 'verification' | 'assessment' | 'report' | 'evaluation';
   onSelectStep?: (step: 'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence' | 'verification' | 'assessment' | 'report' | 'evaluation') => void;
 }
@@ -27,6 +28,7 @@ export const Header: React.FC<HeaderProps> = ({
   onNewReview,
   onOpenHistory,
   onOpenMcp,
+  onOpenWorkflow,
   activeStep,
   onSelectStep,
 }) => {
@@ -119,6 +121,16 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Actions */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+          {onOpenWorkflow && (
+            <button onClick={onOpenWorkflow} className="btn btn-sm" style={{
+              background: 'rgba(99,102,241,0.28)', color: '#e0e7ff',
+              border: '1px solid rgba(165,180,252,0.35)',
+            }} title="Open Autonomous MCP Workflow Control Center (Phase 10)">
+              <Sparkles size={14} />
+              <span>Autonomous Run</span>
+            </button>
+          )}
+
           <button onClick={onOpenMcp} className="btn btn-sm" style={{
             background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.75)',
             border: '1px solid rgba(255,255,255,0.12)',

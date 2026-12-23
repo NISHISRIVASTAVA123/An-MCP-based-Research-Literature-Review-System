@@ -1,0 +1,130 @@
+[COMPLETE BACKEND AUDIT BUNDLE (ALL 16 FILES) -- PART 3 OF 8 -- DO NOT ANALYZE YET. REPLY ONLY "READY FOR PART 4".]
+
+====================================================================
+FILE: docs/backend-audit/EXECUTIVE_DECISION_SUMMARY.md
+====================================================================
+
+# Executive Decision Summary & Proposed Implementation Roadmap
+
+## 1. Direct Answers to All 18 Readiness Questions (`Section 42`)
+
+1. **Genuine autonomous agent at individual level?** **No (`Level 0–1`).** `*Agent` classes execute deterministic code or single-shot optional LLM calls with rule fallbacks—zero iterative tool selection or agent reasoning loops.
+2. **Autonomous at complete workflow level?** **No (`Level 1`).** Zero cross-phase transitions exist across Phases 1–8.
+3. **Does a central orchestrator already exist?** **No (`NOT IMPLEMENTED`).**
+4. **Does partial orchestration exist?** **Yes (`VERIFIED IN SOURCE`).** `SynthesisOrchestrator` (P4), `CounterevidenceOrchestrator` (P5), `ClaimVerificationOrchestrator` (P6), `GapAssessmentOrchestrator` (P7), `ReportOrchestrator` (P8), and Phase 9 `ExperimentRunner` coordinate operations strictly *within* single phases.
+5. **Does the frontend unnecessarily require manual clicks?** **Partly UI, mainly Backend.** Only Step 1->2 (`create -> strategy`) auto-chains in `App.tsx`; Steps 3–11 require explicit user clicks because the backend has no end-to-end workflow endpoint—and only ~3 human checkpoints (`Initial Input`, optional `Strategy/Need-Review`, and mandatory `Report Finalization`) are scientifically warranted.
+6. **Can existing backend services be chained safely?** **Mostly yes, after 3 targeted fixes:** fix Phase 2 `get_passages_by_paper` missing `evidence_record_id` filter, make Phase 5 claim/query/evidence inserts idempotent, and enable SQLite WAL + unified quota accounting.
+7. **Can research continue after the browser closes?** **No.** All Phases 1–8 execute synchronously inside HTTP request handlers (`asyncio.gather` / sync threadpool).
+8. **Can research recover after a backend restart?** **No** (except Phase 9's benchmark-specific `LiveLLMPrediction` table + manual `/resume`). Crashed Phases 1–8 runs stay stuck in `"running"` / `"identifying_themes"` indefinitely.
+9. **Can failed operations resume without duplicate work?** **Phases 3, 6, 7, 8: largely yes (sequentially); Phases 2 & 5: No** — both duplicate rows on retry today (`VERIFIED IN SOURCE`).
+10. **Are existing HITL gates compatible with autonomous execution?** **Yes (`VERIFIED IN SOURCE`).** Overrides are non-destructive; autonomous draft mode can generate validated drafts up to strict `POST /reports/{id}/finalize` human sign-off.
+11. **Is Phase 9 orchestration reusable?** **Conceptually only.** `ExperimentRunner` is tightly bound to `BenchmarkDataset`/`Experiment`/ephemeral `:memory:` DBs (and has volatile RAM RPM counters + duplicate `ExperimentRun` on live resume).
+12. **Are database changes necessary?** **Yes — minimal additive changes:** add `workflow_runs`, `workflow_steps`, `workflow_events`, persistent SQLite quota table, and enable `PRAGMA journal_mode=WAL` + `foreign_keys=ON`.
+13. **Are external workers or brokers (`Celery`/`Redis`) necessary?** **No.** An in-process FastAPI background worker / `ThreadPoolExecutor` + SQLite WAL suffices safely for single-node local/academic usage without Windows deployment complexity.
+14. **Is SQLite sufficient?** **Yes**, once `PRAGMA journal_mode=WAL` replaces default `DELETE` mode and concurrent background writes are serialized/bounded (`1–2` worker threads).
+15. **Achievable without paid infrastructure?** **Yes.** Deterministic Phases 1–8 + open academic APIs + SQLite + Python worker cost `$0` infrastructure.
+16. **Should orchestration precede UI redesign?** **Recommended coordination:** Stage 0 UI bugfixes (`Rules-of-Hooks`, CSS contrast, tokens) can start immediately, while Homepage mode toggles and Activity Panel UI should wait for or co-design around the `WorkflowRun` REST contract (`Section 37`).
+17. **Minimum viable architectural improvement?** **Option C:** 3 additive SQLite workflow tables + WAL mode + in-process background `WorkflowExecutor` + fix Phase 2/5 idempotency + `/workflows` status/control APIs.
+18. **Recommended implementation approach?** Incremental 6-milestone rollout strictly preserving Phases 1–9 scientific engines & Phase 9 benchmark isolation.
+
+---
+
+## 2. Proposed Implementation Roadmap *(Planning Only — Complexity & Risks)*
+
+| Milestone | Scope | Relative Complexity | Key Dependencies & Risks |
+|---|---|---|---|
+| **M1 — Execution Foundations** | Enable SQLite WAL/FKs; fix P2 passage leak, P5 duplicate inserts, `db.refresh` cancel bugs, upload stream check; move `QuotaManager` counters to SQLite | **Medium** | Low regression risk if tested against existing 143 tests |
+| **M2 — Workflow Engine (`Option C`)** | Add `workflow_runs`, `workflow_steps`, `workflow_events` tables; implement background `WorkflowExecutor` adapter chaining P1 -> P8; enforce single active run per request | **Medium–High** | SQLite write contention if parallel steps aren't serialized cleanly via session scope |
+| **M3 — Resilience & Recovery** | Add bounded provider retries (`settings.MAX_RETRIES`), unique step `idempotency_key` checkpoints, cooperative pause/cancel, boot-time crash recovery | **Medium** | Preventing duplicate LLM calls on mid-step retries |
+| **M4 — Scientific Oversight & Budget** | `approval_policy` (`auto_draft`, `review_strategy`, `strict_checkpoints`), strict P8 `finalize` human sign-off preservation, unified token/call caps across optional P2/P6/P7/P8 LLMs | **Low–Med** | Keeping scientific non-compensatory gates untouched |
+| **M5 — Observability & APIs** | Expose `POST /requests/{id}/workflows`, `GET /workflows/{id}`, `/pause|resume|cancel|retry-step|approve-checkpoint`, discrete event feed | **Low** | Zero fabricated percentage bars! |
+| **M6 — Autonomous Verification** | Real E2E Phases 1–8 workflow test (offline deterministic), failure-injection retry tests, restart/resume tests, concurrency/cancel tests | **Medium** | Maintaining zero external API reliance in `pytest` |
+
+---
+
+## 3. Evidence-Backed Final Recommendation
+
+**Final Verdict: `C. Existing backend requires a persistent workflow orchestration layer.`**
+
+Frontend-only orchestration (`A`) breaks on browser close/refresh and HTTP timeouts; a single synchronous backend endpoint (`B`) fails long-running PDF/Counterevidence latency budgets and offers zero pause/resume or restart survival; external Celery/Redis/Temporal stacks (`D/E`) add unnecessary operational bloat for SQLite academic deployments; and generalizing Phase 9 (`F`) couples production research to benchmark fixtures. **Option C** reuses nearly 100% of verified Phases 1–8 scientific engines while closing every persistence, recovery, budget, and idempotency gap cleanly.
+
+====================================================================
+FILE: docs/backend-audit/BACKEND_ARCHITECTURE.md
+====================================================================
+
+# Backend Architecture & Technology Stack
+
+## 1. Architectural Pattern (`VERIFIED IN SOURCE`)
+The backend is a **Layered Modular Monolith** structured as `FastAPI App -> Domain Routers (16) -> Domain Services / Phase Coordinators -> SQLAlchemy Repositories (12) -> SQLite (65 tables)`.
+- **No external workers, message brokers, event buses, or microservices** exist.
+- **MCP Integration Model:** `MCPServer("academic-literature-review-mcp")` (`backend/app/services/mcp/server.py`) wraps Python services as 103 standalone stdio tools, completely bypassed by FastAPI REST routes (**Architecture B**).
+
+```mermaid
+flowchart TB
+    Client["React SPA / HTTP Client"] -->|"REST JSON / Streams (:8000)"| App["FastAPI (`backend/app/main.py`)\nCORS + lifespan(init_db) + SPA Fallback"]
+    App -->|"Direct Python calls across 16 routers"| Coords["Phase Services & Single-Phase Coordinators\n(Search, Screening, GraphBuilder, Synthesis, Counterevidence, Verification, GapAssessment, Report, ExperimentRunner)"]
+    Coords -->|"asyncio.gather (Phase 1 search only)"| Acad["Academic Providers (httpx AsyncClient 15s)\nOpenAlex | Semantic Scholar | Crossref | arXiv"]
+    Coords -->|"Opt-in use_llm=True / Live LLM Config"| LLM["LLM Providers (httpx / lazy SDK)\nGemini | Groq | OpenRouter | OpenAI | Ollama"]
+    Coords -->|"PyMuPDF (fitz) + zipfile OOXML"| Docs["Storage (backend/storage/pdfs, data/report_exports)"]
+    Coords -->|"Sync SQLAlchemy 2.1.8 Session"| SQLite[("SQLite 3.50.4 (`literature_review.db`)\n65 tables, DELETE journal, FK OFF, 5s busy_timeout")]
+    MCP["MCPServer (`server.py` stdio, 103 tools)"] -.->|"Calls `tools.py` Python wrappers\n(NEVER invoked by App)"| Coords
+```
+
+## 2. Backend Directory Tree
+```text
+backend/
+├── .env.example
+├── requirements.txt
+├── scripts/
+│   ├── live_integration_test.py
+│   └── phase2_live_test.py .. phase9_live_test.py
+├── tests/
+│   ├── conftest.py                     # TestClient + isolated `test_literature_review.db`
+│   └── 27 test modules (`143 passed`)
+└── app/
+    ├── main.py                         # FastAPI init, lifespan, CORS, 16 routers, SPA fallback
+    ├── core/
+    │   ├── config.py                   # Pydantic Settings (env-backed DB, timeouts, LLM budgets)
+    │   └── logging.py                  # StreamHandler stdout logger (`academic_lit_review`)
+    ├── api/routes/                     # 16 APIRouter modules (147 ops + /api/health)
+    ├── models/                         # 14 domain model files + base.py (65 SQLite tables)
+    ├── schemas/                        # 14 Pydantic v2 request/response DTO modules
+    └── services/
+        ├── planner/                    # strategy_generator.py, keyword_expander.py, query_builder.py
+        ├── providers/                  # base, openalex, semantic_scholar, crossref, arxiv
+        ├── literature/                 # search_service, normalization_service, deduplication_service
+        ├── screening/                  # screening_service, criteria_evaluator
+        ├── document/                   # downloader, pdf_processor
+        ├── extraction/                 # extraction_service, base/llm/rule/mock extractors
+        ├── graph/                      # graph_builder, normalization, query, validation
+        ├── synthesis/                  # synthesis_orchestrator, matrix, themes, patterns, gap_generator, review
+        ├── counterevidence/            # counterevidence_orchestrator, decomposer, query, retrieval, relevance, linker, profile
+        ├── verification/               # claim_verifier, decomposer, traversal, classifier, contradiction_analyzer
+        ├── assessment/                 # coverage_service, gap_assessment_engine, residual_gap_service, ranking_and_direction_service
+        ├── reporting/                  # report_orchestrator, snapshot_and_readiness, context, outline, writing_agent, citation, chart, validation, export
+        ├── evaluation/                 # experiment_runner, baselines_and_ablations, live_llm/*, metric_registry, metric_detail, mcp_and_robustness
+        ├── mcp/                        # server.py, tools.py
+        └── persistence/                # database.py + 11 repositories
+```
+
+## 3. Verified Technology Stack Matrix
+
+| Category | Package / Engine | Installed Version & Status | Notes |
+|---|---|---|---|
+| Language / API | Python / FastAPI / Uvicorn | `3.14.5` / `0.163.1` / `0.54.0` (`VERIFIED`) | ASGI server; sync `def` handlers run via AnyIO worker threads. |
+| Database / ORM | SQLite / SQLAlchemy | `3.50.4` / `2.1.8` (`VERIFIED`) | `literature_review.db`; `DELETE` journal mode; `foreign_keys=0`; `busy_timeout=5000`. |
+| Migrations | Custom SQLite helper / `alembic` | `alembic 1.20.1` (**Unused**) | No `alembic.ini`; `_apply_additive_migrations()` in `database.py:41-55` handles 14 columns. |
+| Validation | Pydantic / Settings | `2.14.3` / `2.16.3` (`VERIFIED`) | Request validation + `.env` binding (`config.py`). |
+| MCP SDK | `mcp` (`MCPServer`) | `2.3.0` (`fastmcp` NOT installed) | `from mcp.server.mcpserver import MCPServer` (`server.py:8`). |
+| HTTP / PDF / Compute | `httpx` / `pymupdf` / `numpy` / `psutil` | `0.28.1` / `2.1` / `2.5.5` / `7.2.2` (`VERIFIED`) | Async/sync HTTP, PDF parsing, chart PNG export, statistical/memory tracking. |
+| DOCX / LLM SDKs | `python-docx`, `google-genai`, `openai`, `anthropic` | **NOT INSTALLED** | DOCX uses stdlib `zipfile` XML; Phase 9 LLMs use `httpx`; Phase 2 `LLMEvidenceExtractor` lazily imports `groq`/`openai` with rule fallback. |
+| Background / Queues / Vectors / Cache | Celery, Redis, Vector DB, Event Stream | **NOT IMPLEMENTED** | Only `LLMResponseCache` SQLite table (`llm_response_cache`) and `llm_quota_state.json` exist. |
+| Testing | `pytest` / `pytest-asyncio` | `9.2.0` / `1.5.0` (`VERIFIED`) | `pytest.ini` + `conftest.py` (`test_literature_review.db` isolation). |
+
+## 4. Startup & Lifecycle (`backend/app/main.py:37-125`)
+1. `settings = Settings()` loads `.env` (`config.py:70`).
+2. `app = FastAPI(..., lifespan=lifespan)` attaches `CORSMiddleware` (localhost Vite ports `5173`/`3000`).
+3. `lifespan` runs `init_db()` synchronously (`database.py:57-62`), executing `Base.metadata.create_all(engine)` and `_apply_additive_migrations()`.
+4. All 16 routers mount cleanly; if `frontend/dist/` exists, `/assets` mounts and `GET /{full_path:path}` serves SPA `index.html` while preserving JSON `404` on `api/*`. **No background loops, schedulers, MCP daemons, or connection warmups run on startup/shutdown.**
+
+[END OF PART 3 OF 8 -- REPLY ONLY "READY FOR PART 4".]

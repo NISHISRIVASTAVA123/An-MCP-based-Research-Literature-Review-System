@@ -4,6 +4,8 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from backend.app.services.persistence.database import get_db
+from backend.app.api.routes.workflow_routes import ensure_no_active_workflow_lock
+from backend.app.services.workflow.workflow_locks import ensure_no_workflow_lock_for_screening_paper
 from backend.app.services.screening.screening_service import ScreeningService
 from backend.app.services.persistence.screening_repository import ScreeningRepository
 from backend.app.schemas.screening import (
@@ -26,6 +28,7 @@ def create_screening_run(
     db: Session = Depends(get_db),
 ):
     """Executes staged multi-dimension automated paper screening on all retrieved papers."""
+    ensure_no_active_workflow_lock(db, request_id)
     service = ScreeningService(db)
     try:
         run = service.execute_screening_run(request_id)
@@ -138,6 +141,7 @@ def override_screening_decision(
     db: Session = Depends(get_db),
 ):
     """Allows a human reviewer to override an automated screening decision, preserving original."""
+    ensure_no_workflow_lock_for_screening_paper(db, paper_id)
     repo = ScreeningRepository(db)
     updated = repo.update_human_override(
         paper_id=paper_id,

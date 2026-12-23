@@ -194,11 +194,11 @@ class RuleBasedEvidenceExtractor(BaseEvidenceExtractor):
                     if len(s) > 25 and not _looks_like_unparsed_table(raw_s):
                         sentence_pool.append({"text": s, "page": p_num, "section": heading})
         elif abstract:
-            raw_sections.append({"page": 1, "heading": "Abstract", "text": abstract})
+            raw_sections.append({"page": None, "heading": "Abstract", "text": abstract})
             for raw_s in re.split(r"(?<=[.!?])\s+", abstract):
                 s = _clean_text_block(raw_s)
                 if len(s) > 20:
-                    sentence_pool.append({"text": s, "page": 1, "section": "Abstract"})
+                    sentence_pool.append({"text": s, "page": None, "section": "Abstract"})
 
         # 1. Research Objective (skip boilerplate contribution/section-outline blurbs)
         obj_sentence = None
@@ -214,21 +214,22 @@ class RuleBasedEvidenceExtractor(BaseEvidenceExtractor):
                 obj_sentence = item
                 break
 
+        has_textual_source = bool(sentence_pool)
         if not obj_sentence:
             non_bp = [it for it in sentence_pool if not _BOILERPLATE_RE.search(it["text"])]
             obj_sentence = non_bp[0] if non_bp else (
                 sentence_pool[0] if sentence_pool else {
-                    "text": f"Investigates {title}.",
-                    "page": 1,
-                    "section": "Title",
+                    "text": f"Metadata-only bibliographic record for '{title}'.",
+                    "page": None,
+                    "section": "Metadata Only",
                 }
             )
 
         research_objective = ResearchObjectiveItem(
             problem_statement=obj_sentence["text"][:300],
             motivation=f"Addressed in the context of scientific inquiry into {title}.",
-            significance="Reported in paper scope.",
-            supporting_passage=obj_sentence["text"],
+            significance="Reported in paper scope." if has_textual_source else "Metadata-only visibility.",
+            supporting_passage=obj_sentence["text"] if has_textual_source else None,
             page_number=obj_sentence.get("page"),
             section_heading=obj_sentence.get("section"),
         )
@@ -269,7 +270,7 @@ class RuleBasedEvidenceExtractor(BaseEvidenceExtractor):
                 approach_name="Unspecified Study Design (No specific algorithm extracted)",
                 approach_type="study_design_category",
                 description="Study design without extracted named algorithm identifier in retrieved text.",
-                supporting_passage=obj_sentence["text"],
+                supporting_passage=obj_sentence["text"] if has_textual_source else None,
                 page_number=obj_sentence.get("page"),
                 section_heading=obj_sentence.get("section"),
             ))

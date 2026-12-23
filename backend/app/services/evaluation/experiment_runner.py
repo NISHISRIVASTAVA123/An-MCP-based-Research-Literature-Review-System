@@ -13,6 +13,7 @@ from typing import Dict, Any, List, Optional
 import numpy as np
 import pymupdf
 from io import BytesIO
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import settings
@@ -269,11 +270,13 @@ class ExperimentRunner:
         exp.current_stage = "executing_configurations"
         self.db.commit()
 
-        # Existing completed runs (used when resuming an interrupted experiment)
-        existing_completed_runs = {
+        # Existing runs (used when resuming an interrupted or quota-paused experiment)
+        existing_runs_by_key = {
             (r.run_number, r.configuration_name): r
             for r in (exp.runs or [])
-            if r.status == "completed"
+        }
+        existing_completed_runs = {
+            k: r for k, r in existing_runs_by_key.items() if r.status == "completed"
         }
 
         paired_correct_by_cfg: Dict[str, List[bool]] = {c: [] for c in configs}
@@ -294,7 +297,8 @@ class ExperimentRunner:
         try:
             for rep_idx in range(1, exp.repetitions + 1):
                 for cfg_name in configs:
-                    if self.repo.get_experiment(exp.id).status == "cancelled":
+                    if self._is_cancelled(exp.id):
+                        exp.status = "cancelled"
                         return exp
 
                     is_live_cfg = cfg_name in LIVE_LLM_CONFIGURATIONS
@@ -354,7 +358,7 @@ class ExperimentRunner:
                                 config_name=cfg_name,
                                 repetition_number=rep_idx,
                                 llm_cfg=llm_cfg_obj,
-                                cancel_checker=lambda: self.repo.get_experiment(exp.id).status == "cancelled",
+                                cancel_checker=lambda: self._is_cancelled(exp.id),
                             )
                             cfg_llm_toks += int(out.get("llm_tokens_used") or 0)
                             cfg_api_reqs += int(out.get("api_request_count") or 0)
@@ -415,7 +419,8 @@ class ExperimentRunner:
                     api_reqs_by_cfg[cfg_name].append(cfg_api_reqs)
                     retries_by_cfg[cfg_name].append(cfg_retries)
 
-                    run_obj = self.repo.save_run({
+                    existing_run = existing_runs_by_key.get((rep_idx, cfg_name))
+                    run_payload = {
                         "experiment_id": exp.id,
                         "run_number": rep_idx,
                         "configuration_name": cfg_name,
@@ -427,7 +432,19 @@ class ExperimentRunner:
                         "llm_tokens_used": cfg_llm_toks if is_live_cfg and cfg_llm_toks > 0 else None,
                         "llm_cost_usd": None,
                         "raw_outputs": ds_outputs,
-                    })
+                    }
+                    if existing_run is not None:
+                        for k, v in run_payload.items():
+                            setattr(existing_run, k, v)
+                        self.db.execute(
+                            delete(EvaluationResult).where(EvaluationResult.experiment_run_id == existing_run.id)
+                        )
+                        self.db.commit()
+                        self.db.refresh(existing_run)
+                        run_obj = existing_run
+                    else:
+                        run_obj = self.repo.save_run(run_payload)
+                        existing_runs_by_key[(rep_idx, cfg_name)] = run_obj
 
                     cost_note = (
                         "Actual provider cost unknown/unverified under free-tier policy; never fabricated."
@@ -503,6 +520,13 @@ class ExperimentRunner:
                     })
                 summary_table[cfg_name] = cfg_summary
             if agg_rows:
+                self.db.execute(
+                    delete(EvaluationResult).where(
+                        EvaluationResult.experiment_id == exp.id,
+                        EvaluationResult.experiment_run_id.is_(None),
+                    )
+                )
+                self.db.commit()
                 self.repo.save_results_batch(agg_rows)
 
             # Statistical Paired Comparisons against Full Framework
@@ -592,6 +616,12 @@ class ExperimentRunner:
             exp.error_message = str(exc)
             self.db.commit()
             raise
+
+    def _is_cancelled(self, experiment_id: str) -> bool:
+        status = self.db.execute(
+            select(Experiment.status).where(Experiment.id == experiment_id)
+        ).scalar_one_or_none()
+        return status == "cancelled"
 
     def resume_experiment(self, experiment_id: str, transient_api_key: Optional[str] = None) -> Experiment:
         """Safely resumes a paused or partially completed experiment preserving completed cases."""

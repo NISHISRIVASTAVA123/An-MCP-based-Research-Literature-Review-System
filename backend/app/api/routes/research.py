@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.app.services.persistence.database import get_db
+from backend.app.services.workflow.workflow_locks import ensure_no_active_workflow_lock
 from backend.app.services.persistence.repositories import (
     ResearchRequestRepository,
     PaperRepository,
@@ -95,6 +96,7 @@ def update_research_request(
     db: Session = Depends(get_db),
 ):
     """Updates an existing research request."""
+    ensure_no_active_workflow_lock(db, request_id)
     repo = ResearchRequestRepository(db)
     paper_repo = PaperRepository(db)
 
@@ -119,6 +121,7 @@ def delete_research_request(
     db: Session = Depends(get_db),
 ):
     """Deletes a research request and all related strategies, queries, and papers."""
+    ensure_no_active_workflow_lock(db, request_id)
     repo = ResearchRequestRepository(db)
     success = repo.delete(request_id)
     if not success:

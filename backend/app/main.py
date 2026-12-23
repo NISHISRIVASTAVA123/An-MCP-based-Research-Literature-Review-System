@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from backend.app.core.config import settings
 from backend.app.core.logging import logger
 from backend.app.services.persistence.database import init_db
+from backend.app.services.workflow.workflow_orchestrator import recover_interrupted_workflows_on_startup
 from backend.app.api.routes import (
     research,
     strategy,
@@ -31,6 +32,7 @@ from backend.app.api.routes import (
     gap_assessment_routes,
     report_routes,
     evaluation_routes,
+    workflow_routes,
 )
 
 
@@ -39,6 +41,12 @@ async def lifespan(app: FastAPI):
     """Lifecycle event handler for database initialization and cleanup."""
     logger.info(f"Starting {settings.APP_NAME} (v{settings.APP_VERSION}) in {settings.APP_ENV} mode...")
     init_db()
+    try:
+        recovered_count = recover_interrupted_workflows_on_startup()
+        if recovered_count:
+            logger.warning(f"Recovered {recovered_count} interrupted workflow run(s) on startup.")
+    except Exception as exc:
+        logger.warning(f"Workflow startup recovery check skipped: {exc}")
     logger.info("Application startup sequence complete.")
     yield
     logger.info("Application shutdown completed.")
@@ -82,6 +90,7 @@ app.include_router(claim_verification_routes.router)
 app.include_router(gap_assessment_routes.router)
 app.include_router(report_routes.router)
 app.include_router(evaluation_routes.router)
+app.include_router(workflow_routes.router)
 
 
 @app.get("/api/health", tags=["Health"])

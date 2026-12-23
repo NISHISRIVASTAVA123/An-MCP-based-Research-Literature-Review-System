@@ -11,6 +11,7 @@ from fastapi.responses import PlainTextResponse, Response
 from sqlalchemy.orm import Session
 
 from backend.app.services.persistence.database import get_db
+from backend.app.api.routes.workflow_routes import ensure_no_active_workflow_lock
 from backend.app.schemas.synthesis import (
     SynthesisRunCreate,
     SynthesisRunResponse,
@@ -68,6 +69,7 @@ def create_synthesis_run(
     db: Session = Depends(get_db),
 ):
     """Executes a full, versioned literature synthesis pipeline for a research request."""
+    ensure_no_active_workflow_lock(db, request_id)
     orchestrator = SynthesisOrchestrator(db)
     repo = SynthesisRepository(db)
     try:
@@ -251,6 +253,7 @@ def review_candidate_gap(
     db: Session = Depends(get_db),
 ):
     """Records a researcher review action (accept, reject, request_evidence, edit) on a candidate gap."""
+    ensure_no_active_workflow_lock(db, request_id)
     review_service = SynthesisReviewService(db)
     try:
         review_service.review_candidate_gap(gap_id, payload)

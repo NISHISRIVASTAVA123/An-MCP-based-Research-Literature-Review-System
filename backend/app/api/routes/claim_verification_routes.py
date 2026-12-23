@@ -6,6 +6,13 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from backend.app.services.persistence.database import get_db
+from backend.app.services.workflow.workflow_locks import (
+    ensure_no_active_workflow_lock,
+    ensure_no_workflow_lock_for_claim,
+    ensure_no_workflow_lock_for_claim_assessment,
+    ensure_no_workflow_lock_for_claim_relationship,
+    ensure_no_workflow_lock_for_gap,
+)
 from backend.app.services.persistence.claim_verification_repository import ClaimVerificationRepository
 from backend.app.services.verification.claim_decomposer import ClaimDecompositionAgent
 from backend.app.services.verification.graph_traversal_service import EvidenceGraphTraversalService
@@ -85,6 +92,7 @@ def generate_atomic_claims_for_gap(
     gap_id: str,
     db: Session = Depends(get_db),
 ):
+    ensure_no_active_workflow_lock(db, request_id)
     gap = db.get(CandidateResearchGap, gap_id)
     if not gap or gap.research_request_id != request_id:
         raise HTTPException(status_code=404, detail=f"Candidate gap '{gap_id}' not found for request '{request_id}'.")
@@ -142,6 +150,7 @@ def start_request_claim_verification(
     payload: Optional[ClaimVerificationStartRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_active_workflow_lock(db, request_id)
     cfg = payload or ClaimVerificationStartRequest()
     try:
         run = ClaimVerificationOrchestrator(db).verify_request(
@@ -170,6 +179,7 @@ def start_gap_claim_verification(
     payload: Optional[ClaimVerificationStartRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_gap(db, gap_id)
     cfg = payload or ClaimVerificationStartRequest()
     try:
         run = ClaimVerificationOrchestrator(db).verify_gap(
@@ -307,6 +317,7 @@ def reassess_claim(
     payload: Optional[ClaimReassessRequest] = None,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_claim(db, claim_id)
     cfg = payload or ClaimReassessRequest()
     try:
         ass = ClaimVerificationOrchestrator(db).reassess_claim(
@@ -333,6 +344,7 @@ def review_claim_assessment(
     payload: ClaimVerificationReviewRequest,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_claim_assessment(db, assessment_id)
     repo = ClaimVerificationRepository(db)
     try:
         if payload.rejected_relationship_id:
@@ -376,6 +388,7 @@ def review_evidence_relationship(
     payload: EvidenceRelationshipRejectRequest,
     db: Session = Depends(get_db),
 ):
+    ensure_no_workflow_lock_for_claim_relationship(db, relationship_id)
     repo = ClaimVerificationRepository(db)
     updated = repo.update_relationship_rejection(
         relationship_id,

@@ -1,0 +1,172 @@
+{
+  "manifest": {
+    "report_id": "90b95c13-aec6-4773-81cd-f230cf0c3b0a",
+    "report_version": 1,
+    "research_request_id": "req-live-l1-track-c",
+    "snapshot_hash": "252181f6192cd0302c2c27594b6f70a4c5edf92fc1617c20bafb2e2d9e1533be",
+    "generated_at_utc": "2026-12-21T18:43:16.895337+00:00",
+    "upstream_versions": {
+      "search_execution_ids": [
+        "3b5ef65b-83b3-4e2a-a90d-6cbaa0a70b54"
+      ],
+      "latest_screening_run_id": "7903ef8e-685b-48c4-b12c-8ffd25514f54",
+      "latest_graph_build_run_id": "7e8d1c58-5a5c-434b-88ca-3089589558ec",
+      "latest_synthesis_run_id": "f52eccd6-cf61-49ef-a41f-579923dcaabe",
+      "synthesis_run_ids": [
+        "f52eccd6-cf61-49ef-a41f-579923dcaabe"
+      ],
+      "counterevidence_run_ids": [
+        "9d5ae71a-add6-475a-a533-7cf0096ca6d1",
+        "7856bc99-c5b9-4a6c-aaa8-e99b7437ad43",
+        "7e9063df-ea1a-4808-a2ad-a8d3703f8012"
+      ],
+      "latest_coverage_assessment_id": "a8226df8-23c2-49e9-b348-54d6fdddfe5a",
+      "canonical_gap_ids": [
+        "f611a824-1442-41f4-8636-a44fb1f3c594",
+        "e48bf960-72c0-458b-b00a-55b810ddb1e0",
+        "a9be33e4-bec0-4fbe-bc68-7da2683c9505"
+      ]
+    }
+  },
+  "population_counts": {
+    "initial_raw_retrieved": 15,
+    "initial_duplicates_removed": 0,
+    "initial_unique_papers": 15,
+    "counterevidence_only_papers": 55,
+    "total_db_paper_rows": 70,
+    "screened_initial_papers": 15,
+    "included_papers": 10,
+    "excluded_papers": 0,
+    "needs_review_papers": 5,
+    "unscreened_initial_papers": 0,
+    "in_timeframe_initial_papers": 15,
+    "out_of_timeframe_initial_papers": 0,
+    "in_timeframe_included_papers": 10,
+    "initial_evidence": {
+      "total": 15,
+      "fulltext_parsed": 9,
+      "fulltext_failed": 0,
+      "abstract_only": 2,
+      "metadata_only": 4,
+      "structured_extracted": 15
+    },
+    "included_evidence": {
+      "total": 10,
+      "fulltext_parsed": 8,
+      "fulltext_failed": 0,
+      "abstract_only": 2,
+      "metadata_only": 0,
+      "structured_extracted": 10
+    },
+    "unique_evidence_passages": 107,
+    "graph_nodes": 334,
+    "graph_edges": 840,
+    "total_gap_rows_in_db": 3,
+    "canonical_gaps_count": 3,
+    "duplicate_gaps_superseded": 0,
+    "malformed_canonical_gaps_count": 0,
+    "assessed_canonical_gaps": 3,
+    "gap_classification_distribution": {
+      "strong_research_opportunity": 0,
+      "promising_requires_further_investigation": 1,
+      "partially_addressed_research_gap": 2,
+      "already_addressed_or_substantially_resolved": 0,
+      "insufficiently_supported_research_gap": 0,
+      "inconclusive_due_to_insufficient_coverage": 0
+    },
+    "claims_assessed_total": 12,
+    "claims_total": 12,
+    "claim_outcomes": {
+      "supported": 0,
+      "partially_supported": 11,
+      "qualified": 1,
+      "contradicted": 0,
+      "conflicting_evidence": 0,
+      "insufficient_evidence": 0
+    },
+    "ce_queries_total": 27,
+    "ce_queries_success": 10,
+    "ce_queries_failed": 0,
+    "ce_queries_pending": 0,
+    "ce_relevance_counts": {
+      "direct_counterevidence": 0,
+      "partial_counterevidence": 1,
+      "related_evidence": 4,
+      "not_relevant": 50,
+      "insufficient_information": 0
+    }
+  },
+  "provider_execution_log": {
+    "planned_providers": [
+      "arxiv",
+      "crossref",
+      "openalex",
+      "semantic_scholar"
+    ],
+    "attempted_providers": [
+      "arxiv",
+      "crossref",
+      "openalex",
+      "semantic_scholar"
+    ],
+    "succeeded_providers": [
+      "arxiv",
+      "crossref",
+      "openalex"
+    ],
+    "partial_providers": [],
+    "failed_providers": [
+      "semantic_scholar"
+    ],
+    "unselected_providers": [],
+    "not_attempted_providers": [],
+    "details": {
+      "openalex": {
+        "provider": "openalex",
+        "raw_status": "success",
+        "retrieved_count": 4,
+        "errors": [],
+        "has_success": true,
+        "has_zero_success": false,
+        "has_error": false,
+        "normalized_status": "success"
+      },
+      "semantic_scholar": {
+        "provider": "semantic_scholar",
+        "raw_status": "failed",
+        "retrieved_count": 0,
+        "errors": [
+          "[SEMANTIC_SCHOLAR] Rate limit exceeded (HTTP 429)"
+        ],
+        "has_success": false,
+        "has_zero_success": false,
+        "has_error": true,
+        "normalized_status": "failed"
+      },
+      "crossref": {
+        "provider": "crossref",
+        "raw_status": "success",
+        "retrieved_count": 4,
+        "errors": [],
+        "has_success": true,
+        "has_zero_success": false,
+        "has_error": false,
+        "normalized_status": "success"
+      },
+      "arxiv": {
+        "provider": "arxiv",
+        "raw_status": "success",
+        "retrieved_count": 7,
+        "errors": [],
+        "has_success": true,
+        "has_zero_success": false,
+        "has_error": false,
+        "normalized_status": "success"
+      }
+    }
+  },
+  "gap_lineage_aliases": {},
+  "screening_log": [],
+  "claim_verification_ledger": [],
+  "complete_counterevidence_audit": []
+}

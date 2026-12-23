@@ -1,0 +1,90 @@
+[
+  {
+    "id": "5bff1b51-07e3-4f38-9dd5-37325e6593c1",
+    "tool": "workflow_plan_strategy",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 4483.35,
+    "digest": "a5883b26d5059dcc71e8ed8d6422397f2e9457b9a9201dca46e909b13515db3a"
+  },
+  {
+    "id": "d3f0ad40-2732-4dd3-89da-c775b71c4d29",
+    "tool": "workflow_retrieve_literature",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 6864.78,
+    "digest": "a5883b26d5059dcc71e8ed8d6422397f2e9457b9a9201dca46e909b13515db3a"
+  },
+  {
+    "id": "e1cbb21b-d19b-42d1-93aa-b58e96d15d30",
+    "tool": "workflow_screen_literature",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 4170.67,
+    "digest": "a5883b26d5059dcc71e8ed8d6422397f2e9457b9a9201dca46e909b13515db3a"
+  },
+  {
+    "id": "a8dc4a24-3dc8-4d83-847d-f10559b26b13",
+    "tool": "workflow_retrieve_documents",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 10513.03,
+    "digest": "a5883b26d5059dcc71e8ed8d6422397f2e9457b9a9201dca46e909b13515db3a"
+  },
+  {
+    "id": "457b8b42-d2b0-4fe9-a810-046cb6f55e6b",
+    "tool": "workflow_extract_evidence",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 6680.93,
+    "digest": "a5883b26d5059dcc71e8ed8d6422397f2e9457b9a9201dca46e909b13515db3a"
+  },
+  {
+    "id": "cc5ccdd6-e3df-4c7e-b2b2-bb531067f9bf",
+    "tool": "workflow_build_evidence_graph",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 4036.92,
+    "digest": "a5883b26d5059dcc71e8ed8d6422397f2e9457b9a9201dca46e909b13515db3a"
+  },
+  {
+    "id": "723b0fce-fec8-43d3-8237-ecb98dbf414d",
+    "tool": "workflow_synthesize_literature",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 3515.72,
+    "digest": "a5883b26d5059dcc71e8ed8d6422397f2e9457b9a9201dca46e909b13515db3a"
+  },
+  {
+    "id": "f532927b-1952-484a-a072-addac3543af9",
+    "tool": "workflow_retrieve_counterevidence",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 78487.81,
+    "digest": "a5883b26d5059dcc71e8ed8d6422397f2e9457b9a9201dca46e909b13515db3a"
+  },
+  {
+    "id": "410293f4-6c1f-4c2d-8478-7cba995b9a57",
+    "tool": "workflow_verify_claims",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 8518.38,
+    "digest": "a5883b26d5059dcc71e8ed8d6422397f2e9457b9a9201dca46e909b13515db3a"
+  },
+  {
+    "id": "017ea46a-2105-43bb-a417-2cc94b4c42d4",
+    "tool": "workflow_assess_gaps",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 3537.88,
+    "digest": "a5883b26d5059dcc71e8ed8d6422397f2e9457b9a9201dca46e909b13515db3a"
+  },
+  {
+    "id": "b212cadf-e12b-40d6-bfc3-d06d93ddb08a",
+    "tool": "workflow_generate_report",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 4883.8,
+    "digest": "a5883b26d5059dcc71e8ed8d6422397f2e9457b9a9201dca46e909b13515db3a"
+  }
+]

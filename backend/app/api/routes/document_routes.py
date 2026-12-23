@@ -3,12 +3,12 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
 from sqlalchemy.orm import Session
 from backend.app.services.persistence.database import get_db
+from backend.app.services.workflow.workflow_locks import ensure_no_workflow_lock_for_paper
 from backend.app.services.persistence.repositories import PaperRepository
 from backend.app.services.persistence.document_repository import DocumentRepository
-from backend.app.services.document.downloader import DocumentDownloader
+from backend.app.services.document.downloader import DocumentDownloader, MAX_PDF_BYTES
 from backend.app.services.document.pdf_processor import ScientificPdfProcessor
 from backend.app.schemas.document import DocumentStatusResponse, DocumentRetrieveResponse
-from backend.app.core.logging import logger
 
 router = APIRouter(tags=["Document Processing"])
 
@@ -23,6 +23,7 @@ async def retrieve_full_text(
     db: Session = Depends(get_db),
 ):
     """Attempts legal open-access retrieval from academic provider URLs or arXiv repository."""
+    ensure_no_workflow_lock_for_paper(db, paper_id)
     paper_repo = PaperRepository(db)
     doc_repo = DocumentRepository(db)
     downloader = DocumentDownloader()
@@ -88,6 +89,7 @@ async def upload_paper_pdf(
     db: Session = Depends(get_db),
 ):
     """Processes user-uploaded PDF file for papers without open-access URLs."""
+    ensure_no_workflow_lock_for_paper(db, paper_id)
     paper_repo = PaperRepository(db)
     doc_repo = DocumentRepository(db)
     downloader = DocumentDownloader()
@@ -97,14 +99,29 @@ async def upload_paper_pdf(
     if not paper:
         raise HTTPException(status_code=404, detail=f"Paper {paper_id} not found")
 
-    content = await file.read()
+    chunks = []
+    total_bytes = 0
+    chunk_size = 1024 * 1024
+    while True:
+        chunk = await file.read(chunk_size)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > MAX_PDF_BYTES:
+            raise HTTPException(status_code=400, detail="File exceeds maximum size limit (35 MB)")
+        chunks.append(chunk)
+
+    content = b"".join(chunks)
     if len(content) == 0:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
-    if len(content) > 35 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="File exceeds maximum size limit (35 MB)")
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="Invalid PDF file: missing %PDF- magic header")
 
-    # Save to disk
-    file_path, file_size, file_hash = downloader.save_pdf(paper.id, content)
+    # Save atomically to disk with path containment checks
+    try:
+        file_path, file_size, file_hash = downloader.save_pdf(paper.id, content)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
 
     # Process with PyMuPDF
     parsed = processor.process_pdf(content)

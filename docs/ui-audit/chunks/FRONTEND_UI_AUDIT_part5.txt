@@ -1,0 +1,160 @@
+[AUDIT REPORT PART 5 OF 5 -- FINAL PART. NOW YOU HAVE THE COMPLETE AUDIT REPORT (PARTS 1-5). PROCEED TO ANALYZE.]
+
+## 24. Proposed Redesign Feasibility Matrix
+
+Evaluating every requested feature strictly against verified codebase support:
+
+| Proposed Redesign Feature | Classification | Existing Support | Reusable Code | Frontend Changes Needed | Backend Changes Needed | Complexity | Risk |
+|---|---|---|---|---|---|---|---|
+| **Remove 9-phase sidebar timeline + collapsible sidebar** | **Frontend-only restructuring** | 100% safe; `PhaseRoadmap` has 0 execution coupling | `App.tsx`, `Header.tsx` | Replace `PhaseRoadmap` with collapsible global/project sidebar drawer | **None** | Low–Med | **Low** (if all Phase 1–8 links move cleanly!) |
+| **Global Navigation (`Home`, `New Research`, `My Research`, `Paper Library`, `Evidence Explorer`, `Research Gaps`, `Reports`, `Evaluation Lab`, `Settings`)** | **Frontend restructuring (+ minor backend for cross-project library if global)** | **Project-scoped:** 100% ready for `/projects/:id/...`. **Cross-project global** (`Paper Library`, `Evidence Explorer` across *all* projects): **Needs global API endpoints** | `EvaluationDashboardView`, `SearchDashboard`, etc. | Global nav + `/projects/:id/...` router; keep `Paper Library`/`Evidence`/`Gaps`/`Reports` project-scoped OR add backend multi-project queries | **None** if project-scoped; **Backend required** for cross-project Paper/Gap search | Medium | Medium (scope clarity: project vs global!) |
+| **Project-Specific Workspace (`Overview`, `Literature`, `Evidence`, `Research Gaps`, `Report`)** | **Frontend-only restructuring** | All phase data keyed cleanly by `request_id` in SQLite | All Phase 1–8 views | URL route `/projects/:requestId/:tab` + Overview status hydrator; nested sub-views inside tabs | **None** (optional: `PUT` rename already in `research.py`!) | Medium | Low–Med |
+| **Simplified 5-Stage Journey (`Define -> Discover -> Analyze -> Explore Gaps -> Review/Export`)** | **Frontend-only restructuring** | All underlying endpoints support sequential stage chaining | `api.ts`, Phase 1–8 handlers | Group Strategy+Search (`Discover`), Screen+Extract+Graph+Claims (`Analyze`), Synthesis+CE+Assessment (`Explore Gaps`) | **None** (true 1-click *autonomous* background run would require new backend orchestrator) | Medium | Medium (preserve human gates!) |
+| **Minimal Homepage + Expandable Advanced Settings** | **Frontend-only restructuring** | Backend defaults cover optional params (`domain`, `years`, `questions`, criteria) | `ResearchForm.tsx` | Clean Perplexity prompt box, empty placeholders + sample chip, collapsible advanced drawer | **None** | Low | Low |
+| **Temporary Live Activity Panel (progress + logs)** | **Frontend restructuring** | Discrete run statuses & timestamps exist; **% progress & SSE do NOT exist** | Top-level task context in `App.tsx` | Global non-blocking activity drawer showing discrete stage checklist (`Done`/`Running`/`Failed`) + retry | **None** for discrete status; **Backend required** for background queue or true `%` telemetry | Medium | Low (never fake percentages!) |
+| **Dedicated Paper Detail Page & Contextual Evidence Drawer** | **Frontend-only restructuring** | `GET /api/papers/{id}`, `/document-status`, `/evidence`, `/evidence-passages` exist | `PaperModal`, `EvidenceViewModal` | Combine into `/projects/:id/literature/:paperId` + slide-over Evidence Drawer in Graph/Claims | **None** | Medium | Low |
+| **Dedicated Research-Gap Detail Page** | **Frontend-only restructuring** | `/candidate-gaps/{gapId}`, `/counterevidence/gaps/{id}/*`, `/gaps/{id}/claims`, `/phase7-results` exist | Phases 4, 5, 6, 7 gap cards | Route `/projects/:id/gaps/:gapId` aggregating synthesis, counterevidence, claims, coverage & direction | **None** | Medium | Low |
+| **Integrated Report Reader + TOC + Inline Citations** | **Frontend-only restructuring (enhanced markdown)** | `activeReport.sections`, `citations[]`, `ReportClaim[]`, 7 exports exist | `ReportGenerationView.tsx`, `FormattedSectionMarkdown` | Document canvas layout, clickable citation pills opening right drawer, fix italics/links | **None** | Low–Med | Low |
+| **Independent Evaluation Lab & Clickable Metric Pages** | **Existing functionality (visual restyling)** | Already built & verified (`/evaluation/:id/metrics/:slug`) | `EvaluationDashboardView`, `MetricDetailView`, `MathFormula`, `metricRegistry` | Apply unified theme tokens & declutter runner form into modal/collapsible header | **None** | Low | Very Low |
+| **Light & Dark Themes + Unified Design Tokens** | **Frontend-only restructuring** | Only ad-hoc dark/light colors today; 0 theme switching | `index.css` `:root` | Define semantic CSS variables (`--bg-app`, `--surface`, `--text-primary`, `--accent`) + `[data-theme="dark"]` & convert inline styles | **None** | Medium | Low (eliminates contrast bugs!) |
+
+### Ideas Unlikely to Be Worth Extra Complexity Initially
+* **Cross-project global `Paper Library` / `Evidence Explorer` / `Research Gaps` across multiple unrelated topics:** Mixing papers from Medicine and Fake News into one un-scoped table blurs domain scope and requires several new backend search endpoints. **Keeping `Overview | Literature | Evidence | Research Gaps | Report` scoped to a selected project inside `My Research`, alongside standalone global `Evaluation Lab`, matches the backend data model cleanly.**
+* **Fake progress % bar or full Celery migration right now:** Building a distributed job queue before UI restyling delays delivery and risks breaking synchronous SQLite transactions; a clean client-side stage orchestrator with real discrete stage indicators gives 90% of the UX benefit safely.
+
+---
+
+## 25. Recommended Information Architecture & Page Mapping
+
+### Proposed Minimal Global Sidebar (Collapsible: `240px` expanded / `64px` icon rail / Drawer on `<1024px`)
+* **Primary Nav:**
+  1. `New Research` (`/`) — Perplexity-style minimal intake + expandable settings
+  2. `My Research` (`/projects`) — Saved projects hub (`HistoryModal` promoted; rename via `PUT`, delete, open workspace)
+  3. *(When project active)* **Project Workspace (`/projects/:requestId/...`):**
+     * `Overview` — Request summary, 5-stage discrete status tracker, quick actions
+     * `Literature` — Search Strategy, Corpus, Screening & PDF/Evidence Extraction (+ `/literature/:paperId`)
+     * `Evidence Explorer` — Interactive Knowledge Graph & Atomic Claim Verification (+ Contextual Evidence Drawer)
+     * `Research Gaps` — Candidate Gaps, Counterevidence Challenges & Coverage-Gated Classifications (+ `/gaps/:gapId`)
+     * `Report` — Integrated Academic Reader, Traceability Inspector, Quality Audit & 7 Exports
+  4. `Evaluation Lab` (`/evaluation`) — Benchmark datasets, experiments, Live LLM comparison, clickable Metric Explorer (`/evaluation/:id/metrics/:slug`)
+* **Secondary Footer Rail:** `MCP Tools` (inspector modal), `Settings` (Theme Light/Dark toggle, default Live LLM status).
+
+### Complete Existing Page -> Proposed Destination Mapping
+
+| Existing Page / Phase | Proposed Destination | Existing Functionality Preserved | Dependencies | Required Changes |
+|---|---|---|---|---|
+| `ResearchForm` (`Step 1 / P1`) | `New Research` (`/`) | All 13 fields, DB selectors, validation, strategy creation | `POST /research-requests`, `POST /strategy` | Clean prompt card + expandable Advanced settings; fix `<label htmlFor>` |
+| `StrategyEditor` (`Step 2 / P1`) | `Literature -> Search Strategy` tab/drawer | Concepts, keywords, query toggle/edit/add, search trigger | `currentRequest`, `PUT /strategy`, `POST /search` | Move query editor into collapsible drawer/sub-tab inside `Literature` |
+| `SearchDashboard` + `ScreeningView` (`Step 3 / P1 & P2`) + `PaperModal` + `EvidenceViewModal` | `Literature` workspace tab + Paper Detail page (`/projects/:id/literature/:paperId`) | Server search/filter/sort/pagination, provider status, CSV/JSON, screening run, overrides, PDF fetch/upload, extraction & passage verify/flag | `/papers`, `/screening-*`, `/retrieve-full-text`, `/extract-evidence` | Consolidate Paper + Screening status into unified Library cards/table; fix silent 100-paper limit; fix Rules-of-Hooks |
+| `EvidenceGraphView` (`P3`) + `ClaimVerificationView` (`P6`) + `GraphBuildModal` | `Evidence Explorer` workspace tab (`/projects/:id/evidence`) + Contextual Drawer | Rebuild/Sync graph, node filters, provenance chain, integrity audit, claim generation, verification run, contradictions, human overrides | `/evidence-graph/*`, `/claim-verification/*`, `/claims/*` | Sub-tabs (`Graph Canvas \| Claim Verification \| Contradictions`) + improved graph layout + right slide-over Evidence Drawer |
+| `LiteratureSynthesisView` (`P4`) + `CounterevidenceView` (`P5`) + `GapAssessmentView` (`P7`) | `Research Gaps` workspace tab (`/projects/:id/gaps`) + `/gaps/:gapId` | Matrix + CSV/MD export, themes, trends, narrative, gap review, counterevidence queries/assessments, 7-dim scores, 8-dim coverage, residual gaps, 6-class ranking, directions | `/synthesis/*`, `/counterevidence/*`, `/phase7-results`, `/gap-ranking` | Default summary shows **Canonical Ranked/Classified Gaps** cleanly grouped by 6 classes; deep synthesis matrix/themes/queries as clean sub-views |
+| `ReportGenerationView` (`P8`) | `Report` workspace tab (`/projects/:id/report`) | Readiness & adequacy gates, outline editor, 17-section generation, live section editing/regeneration, citation style switch, claim traceability, 12-dim quality, 7 exports | `/report-prerequisites`, `/reports*` | Document-first reader canvas; collapse generation cockpit once generated; fix `*italic*` & raw disclosure lists |
+| `EvaluationDashboardView` + `MetricDetailView` (`P9`) | Global `Evaluation Lab` (`/evaluation` & `/evaluation/:id/metrics/:slug`) | Benchmark datasets, snapshots, saved runs, Live LLM opt-in + budget, Metric Explorer (41), Stats, Calibration, MCP/Stress, Human eval, A–S metric pages | `/api/evaluation/*` | Align visual tokens (`--surface` / dark mode); tuck Experiment Creator into expandable bar/modal when inspecting saved results |
+| `PhaseRoadmap.tsx` + `Header` 11-step bar | **Removed** (replaced by Collapsible App Sidebar + Project Tabs + Temporary Activity Banner) | Quick switching between workspace stages | Project route hydration | Fix mobile drawer & route hydration before removal |
+
+---
+
+## 26. Redesign Risk Assessment & Incremental Migration Order
+
+| Risk | Affected Functionality | Likelihood | Impact | Mitigation Strategy | Verification Guardrails |
+|---|---|---|---|---|---|
+| **Breaking modal rendering (`PaperModal`, etc.)** | Paper, Evidence, History, MCP modals | **High** (bug already exists!) | **High** | Fix Rules-of-Hooks early returns first; test opening/closing all modals cleanly | Manual + automated browser test toggling modals from closed -> open |
+| **Loss of phase access if `PhaseRoadmap` deleted early** | Phases 4–8 navigation | **High** | **Critical** | Implement unified `ProjectWorkspace` tabs + routes *before* removing `PhaseRoadmap` | Browser check navigating across all 5 project tabs & sub-views |
+| **Orphaned empty states or broken F5 refresh** | Phases 1–8 (`currentRequest` null) | **High** | **High** | Add `/projects/:requestId/:tab` route hydration from `GET /api/research-requests/{id}` + friendly Empty State fallback | Reload (`F5`) on every workspace tab |
+| **Breaking Phase 9 Metric Explorer deep links** | `/evaluation/:id/metrics/:slug?config=...` | Medium | **High** | Preserve `parseEvaluationLocation` / URL structure verbatim; move `EvaluationLab` cleanly | Re-run `test_phase9_metric_explorer.py` + browser context check |
+| **Screening `>100` paper silent truncation & `getDocumentStatus` N+1 burst** | Literature Library / Phase 2 | Medium | Medium | Preserve backend contracts; paginate or load document/evidence status lazily or per visible page (15–25 rows) | Verify network request count drops cleanly on `Literature` load |
+| **Misleading scientific labels in simplified UI** | Research Gaps / Report Readiness | Medium | **High** (scientific validity!) | Keep all 6 Phase 7 classifications distinct; never promote `insufficiently_supported` or `already_addressed` gaps as opportunities; keep single-study & preliminary badges prominent | Regression review against Section 27 checklist |
+| **Breaking PDF/DOCX/CSV/JSON downloads** | Exports in Step 3, Phase 4, Phase 8, Phase 9 | Low | High | Preserve exact backend download URLs (`getExportUrl`, `/api/report-exports/{id}/download`, `/api/evaluation/.../export`) | Download verification across exports |
+
+### Safest Incremental Implementation Order
+1. **Stage 0 (Foundation Fixes):** Fix Rules-of-Hooks in the 4 modals, add `ErrorBoundary`, fix `.sidebar-col` inline `display` override, and define semantic Light/Dark CSS tokens in `index.css`.
+2. **Stage 1 (Routing & Project Persistence):** Wire `PUT /api/research-requests/{id}` into `api.ts`, add URL routing for `/` (`New Research`), `/projects` (`My Research`), `/projects/:requestId/:tab`, and `/evaluation*`, with automatic hydration on refresh.
+3. **Stage 2 (New Shell & Safe Removal of `PhaseRoadmap`):** Introduce collapsible Linear-style sidebar + Project Workspace tab shell + temporary discrete Activity Log panel; remove `PhaseRoadmap.tsx` and Header's clipped 11-step bar cleanly.
+4. **Stage 3 (Domain Consolidations):** Restyle `New Research`, build unified `Literature` tab (Corpus + Screening + Paper Detail), build `Evidence Explorer` + improved graph layout, build `Research Gaps` + Gap Detail drawer, and upgrade `Report` reader canvas + `Evaluation Lab` theming.
+5. **Stage 4 (Performance & QA):** Apply `React.lazy` code splitting across Phases/Evaluation tabs to shrink initial JS chunk below `500 kB`, fix `ScreeningView` burst loading, add ARIA/keyboard tests, and run full backend + multi-viewport browser QA.
+
+---
+
+## 27. Scientific & Functional Preservation Checklist
+
+Verified against actual backend/frontend capabilities to ensure zero loss during redesign:
+
+- [x] Research planning (`POST /strategy`, editable queries, concepts, keywords) — *Assign to Literature -> Search Strategy drawer*
+- [x] Literature discovery & 4 academic database integrations (OpenAlex, Semantic Scholar, Crossref, arXiv) — *Assign to New Research + Literature -> Provider Status*
+- [x] Literature screening & human override audit trail — *Assign to unified Literature workspace*
+- [x] Full-text PDF fetch/upload & structured evidence extraction + passage verification — *Assign to Paper Detail / Evidence Drawer*
+- [x] Evidence knowledge graph construction, sync, provenance trace & integrity validation — *Assign to Evidence Explorer -> Graph Canvas*
+- [x] Literature synthesis (matrix, themes, trends, narrative, candidate gap generation & review) — *Assign to Research Gaps -> Synthesis sub-views*
+- [x] Explicit counterevidence retrieval & human auditor override — *Assign to Research Gaps -> Counterevidence / Gap Detail*
+- [x] Evidence-graph-based atomic claim verification & contradiction inspection — *Assign to Evidence Explorer -> Claims & Contradictions*
+- [x] Coverage-aware 8-dim audit & 7-dim research-gap classification (all 6 canonical classes intact) — *Assign to Research Gaps -> Classified Assessment*
+- [x] Report generation, readiness gates, citation style switching (`APA/IEEE/Harvard/Vancouver`), traceability, finalization, 7 export formats — *Assign to Report Reader*
+- [x] Phase 9 evaluation (comparative benchmarks, Live LLM opt-in + budget guard, ablations, statistics, calibration, MCP/stress, human evaluation, dedicated metric detail pages) — *Assign to Evaluation Lab*
+- [x] Historical research projects (`GET /research-requests`, `DELETE`), historical reports (`v1..vN`), and project parameter updates (`PUT`) — *Assign to My Research + Report Versions*
+- [x] MCP tools inspector (`/api/mcp/tools`) — *Assign to Global Utility / Settings*
+
+---
+
+## 28. Existing Automated Test & Build Baseline
+
+Executed safely with **no file modifications, no paid LLM calls, and no mutation of persistent DB records**:
+
+* **Backend Full Suite (`backend\env\Scripts\pytest.exe backend/tests/ -q --tb=line`):**
+  * **Result:** **`143 passed, 0 failed, 0 skipped`** in **`191.73s` (`0:03:11`)**.
+  * **Warnings:** `612` deprecation warnings (primarily Pydantic V2 class `config` & `from_orm` in `backend/app/schemas/counterevidence.py` / `counterevidence_routes.py`, plus `datetime.utcnow()` in `backend/app/services/reporting/snapshot_and_readiness_service.py`).
+* **Frontend Production Build (`cd frontend; npm.cmd run build`):**
+  * **Result:** **`tsc && vite build` exited `0`** (`1613 modules transformed` in `4.81s`).
+  * **Output Artifacts:** `dist/index.html` (`0.98 kB` / `0.56 kB` gzip), `dist/assets/index-BMMYR035.css` (`9.98 kB` / `2.97 kB` gzip), `dist/assets/index-vMpm4rC7.js` (`678.66 kB` / `161.49 kB` gzip).
+  * **Build Warning:** Vite `> 500 kB` single chunk warning (`ManualChunks` / dynamic `import()` suggested).
+* **Frontend Unit / Lint Checks:** **None configured** in `frontend/package.json`.
+
+---
+
+## 29. Complete Screenshot Index (27 Captured States)
+
+**Storage & Path Restriction Note:** The audit directory `d:\projects\An-MCP-based-Research-Literature-Review-System\docs\ui-audit\screenshots\` was created cleanly. During browser automation, Chrome DevTools MCP `take_screenshot` denied direct writes to workspace paths outside the MCP agent sandbox root and offloaded all 27 verified lossless PNGs under the browser audit session artifact tree (`C:\Users\bhavy\.gemini\antigravity\brain\7601456f-6768-4929-9261-df4f40debb58\.system_generated\steps\<step>\media_0.png`). Representatives (`01`, `10`, `12`, `17`, `18`, `19`, `24`, `27`) were directly visually inspected via `read_file`. **Loading progress overlay** and **Dark mode toggle** were not captured because no background progress screen can be observed safely without mutating execution state and no global dark-mode toggle exists.
+
+| # | Logical Filename | Exact Captured File (`steps/<N>/media_0.png`) | Route & Project State | Viewport | Brief Description & Key Observed Issues |
+|---|---|---|---|---|---|
+| 1 | `01_homepage_intake_and_sidebar.png` | `...\steps\27\media_0.png` | `/` (fresh load) | `1440×900` | Homepage + `PhaseRoadmap` + `ResearchForm`. Shows clipped header (`7 Coun`), `P9` glowing active, muted P1–P8 contrast, stale footer copy, hardcoded fake-news inputs. |
+| 2 | `02_research_input_advanced.png` | `...\steps\317\media_0.png` | `/` (`Advanced Options` open) | `1440×900` | Shows semicolon-separated Inclusion/Exclusion criteria & DOI box. 9 unlabeled form controls flagged by DevTools. |
+| 3 | `03_mcp_tools_modal.png` | `...\steps\47\media_0.png` | `/` (`McpModal` open) | `1440×900` | Lists 96 MCP tools from `/api/mcp/tools`. Missing `role="dialog"` / Escape key; hooks-after-return risk. |
+| 4 | `04_history_modal.png` | `...\steps\56\media_0.png` | `/` (`HistoryModal` open) | `1440×900` | Lists persisted research requests + trash icons. Only entry point to saved projects; lacks search/filter/rename UI. |
+| 5 | `05_phase1_literature_corpus.png` | `...\steps\68\media_0.png` | `/` Step 3 (`Federated Learning...` loaded) | `1440×900` | Corpus KPIs (25 / 31), provider badges, paper cards. Shows raw `"Partial_failure"` status. |
+| 6 | `06_phase1_strategy_editor.png` | `...\steps\78\media_0.png` | `/` Step 2 Strategy | `1440×900` | Concept/keyword pills + DB queries. Shows `"DomainHealthcare & Biomedical Informatics"` missing space typo. |
+| 7 | `07_paper_detail_modal.png` | `...\steps\92\media_0.png` | `/` Step 3 (`PaperModal` open) | `1440×900` | 3-tab paper inspector + citation copy. Clean modal styling; needs Escape key & hook-order fix. |
+| 8 | `08_phase2_screening_extraction.png` | `...\steps\103\media_0.png` | `/` Step 4 / P2 Screening | `1440×900` | Screening KPIs & paper decisions. Shows silent 100-paper cap vs 147 corpus, trailing bullet, broken tooltip text. |
+| 9 | `09_phase2_evidence_modal.png` | `...\steps\116\media_0.png` | `/` Step 4 (`EvidenceViewModal` open) | `1440×900` | 6-tab structured evidence inspector + verbatim passage verification. Clean domain density; hooks-after-return risk. |
+| 10 | `10_phase3_evidence_graph.png` | `...\steps\127\media_0.png` | `/` Step 5 / P3 Graph (137 nodes, 537 edges) | `1440×900` | Concentric SVG graph on dark canvas. **89 Paper nodes severely overlap**; legend covers bottom labels; `VERIFIED EVIDENCE` wraps orphan line. |
+| 11 | `11_phase3_graph_inspector.png` | `...\steps\140\media_0.png` | `/` Step 5 (`MIMIC-III` node selected) | `1440×900` | Right Node Inspector open. Shows raw keys (`DATASET_NAME`, `RESOLUTION_METHOD: exact_rule`) & literal `"null"`. |
+| 12 | `12_phase4_synthesis_overview.png` | `...\steps\149\media_0.png` | `/` Step 6 / P4 Synthesis | `1440×900` | **Critical:** White `<h1>` invisible on light `#f8fafc`; KPI `6` gaps mismatches active run badge `3`. |
+| 13 | `13_phase4_candidate_gaps.png` | `...\steps\156\media_0.png` | `/` P4 `Candidate Gaps` tab | `1440×900` | Candidate gap cards + category/status filters. Same invisible `<h1>` header issue. |
+| 14 | `14_phase5_counterevidence.png` | `...\steps\166\media_0.png` | `/` Step 7 / P5 Counterevidence | `1440×900` | Gap selector + resilience breakdown. Raw `"GENERALISATION_GAP"` identifier exposed. |
+| 15 | `15_phase5_assessed_publications.png` | `...\steps\173\media_0.png` | `/` P5 `Assessed Publications` tab | `1440×900` | Publication cards + audit button. **Very low contrast on inactive tabs**; many `"Unknown Publication Title"` cards. |
+| 16 | `16_phase6_claim_verification.png` | `...\steps\183\media_0.png` | `/` Step 8 / P6 Claim Verification | `1440×900` | Gap/claim lists + verdicts + evidence tabs. Dual sidebar nesting inside `<main>` is visually dense. |
+| 17 | `17_phase7_gap_assessment.png` | `...\steps\192\media_0.png` | `/` Step 9 / P7 Coverage & Assessment | `1440×900` | **Critical:** Active tab white/lavender-on-lavender unreadable; orphan KPI card & orphan tab; raw `evidence_support=30.0/100`. |
+| 18 | `18_phase8_report_preview.png` | `...\steps\201\media_0.png` | `/` Step 10 / P8 Report (`v5 finalized`) | `1440×900` | Readiness pills, Upstream Disclosures (`['crossref']`), Scope truncation (`"Complete Report (17"`), literal `*italic*` in Abstract. |
+| 19 | `19_phase9_evaluation_dashboard.png` | `...\steps\215\media_0.png` | `/evaluation` (`Charts & Ablations`) | `1440×900` | Clean metric cards, grouped bar SVG, interactive matrix. Minor orphan 9th card & 7th tab; dropdown text clipped slightly. |
+| 20 | `20_phase9_statistical_calibration.png` | `...\steps\228\media_0.png` | `/evaluation` (`Statistical & Calibration`) | `1440×900` | Paired McNemar/permutation/`Cohen's d` + ECE bins with clickable metric links. |
+| 21 | `21_phase9_metric_detail_fgr.png` | `...\steps\247\media_0.png` | `/evaluation/.../metrics/false-research-gap-rate` | `1440×900` | Clean top KPI, configuration switcher, `MathFormula` fraction, breakdown & bounded interpretation. |
+| 22 | `22_phase9_metric_detail_comparisons.png` | `...\steps\258\media_0.png` | `/evaluation/.../metrics/false-research-gap-rate` (scrolled) | `1440×900` | Baseline & Controlled Ablation horizontal bar charts and delta comparison tables. |
+| 23 | `23_laptop_1280x800.png` | `...\steps\267\media_0.png` | `/` (`1280×800`) | `1280×800` | `scrollWidth: 1277`. Header clips earlier at Step 6 (`Synthesis`). |
+| 24 | `24_tablet_768x1024.png` | `...\steps\273\media_0.png` | `/` (`768×1024`) | `770×732` | **Critical:** Sidebar fails to collapse (stacks `764.8×757px` above `<main>`), hiding homepage completely. |
+| 25 | `25_mobile_390x844_homepage.png` | `...\steps\281\media_0.png` | `/` (`390×844` mobile) | `390×844` | **Critical:** Stacked `756.8px` sidebar pushes form below fold; header wraps to `141.9px` height. |
+| 26 | `26_mobile_390x844_evaluation.png` | `...\steps\290\media_0.png` | `/evaluation` (`390×844` mobile) | `390×844` | Same stacked sidebar issue; `"Inspect Configuration"` `<select>` touches right card edge. |
+| 27 | `27_unloaded_phase_empty_state.png` | `...\steps\306\media_0.png` | `/` (fresh reload -> clicked P2) | `1440×900` | **Critical:** Clicking P2 marks Steps 1–3 green `✓` and renders a **100% blank page** when `currentRequest` is `null`. |
+
+---
+
+## 30. Unresolved Questions & Final Recommendations
+
+### Open Architecture Decisions Needed Before Implementation
+1. **Should Phases 1–8 execution stay manual step-by-step or offer a chained "Run Automated Pipeline" button?** Backend does not have a single autonomous end-to-end endpoint (`Section 10`). Frontend-only sequential chaining *is* possible, or keep manual step triggers with a prominent `"Continue to Next Step ->"` wizard?
+2. **Global vs. Project-Scoped Library:** Should `Paper Library`, `Evidence Explorer`, and `Research Gaps` operate strictly inside the currently selected project (`/projects/:requestId/...`, 100% ready in backend), or also aggregate across *all* saved projects (requires new backend cross-project query endpoints)?
+3. **Should `react-router-dom` be added or continue extending the zero-dependency router in `App.tsx`?** Adding `react-router-dom` (~`20 kB` gzipped) cleans up `/projects/:id/...` and `/evaluation/...` route matching, though `parseEvaluationLocation` already proves native `History` API works cleanly without adding dependencies.
+4. **Target Aesthetic & Color System:** Should the Perplexity × Notion × Linear makeover default to a crisp **Light academic surface** (with unified Dark Slate mode toggle persisted in `localStorage`) so Phases 1–9 share one cohesive palette instead of dark-cards-on-lavender?
+
+### Final Actionable Summary
+Do **not** touch backend algorithms, Phase 7 classification gates, Phase 8 report snapshots/exports, or Phase 9 `metric_registry.py` / `MetricDetailView.tsx` logic. Focus Stage 0 on fixing the 4 modal Rules-of-Hooks bugs, responsive `.sidebar-col` stacking bug, and contrast failures; Stage 1 on project URL routing (`/projects/:id/:tab`) + `PUT` rename; Stage 2 on retiring `PhaseRoadmap.tsx` + clipped Header stepper cleanly into the Linear-style collapsible shell; and Stage 3–4 on consolidating Phases 1–8 into `New Research`, `My Research`, `Literature`, `Evidence Explorer`, `Research Gaps`, `Report`, and `Evaluation Lab` with lazy-loaded bundles.
+
+[END OF AUDIT REPORT PART 5 OF 5]

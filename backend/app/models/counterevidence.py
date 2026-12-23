@@ -81,7 +81,9 @@ class CounterevidenceClaim(Base):
     candidate_gap_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("candidate_research_gaps.id", ondelete="CASCADE"), nullable=False
     )
+    search_run_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
     claim_text: Mapped[str] = mapped_column(Text, nullable=False)
+    normalized_claim: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     claim_type: Mapped[str] = mapped_column(
         String(80), default="unexplored_problem", nullable=False
     )  # unexplored_problem, missing_methodology, missing_dataset, missing_evaluation, untested_assumption, generalizability_constraint
@@ -302,6 +304,7 @@ class CounterevidenceEvidence(Base):
     verification_status: Mapped[str] = mapped_column(
         String(50), default="source_supported", nullable=False
     )
+    content_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 

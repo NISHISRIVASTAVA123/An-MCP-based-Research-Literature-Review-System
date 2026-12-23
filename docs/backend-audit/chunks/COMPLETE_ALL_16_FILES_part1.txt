@@ -1,0 +1,132 @@
+[COMPLETE BACKEND AUDIT BUNDLE (ALL 16 FILES) -- PART 1 OF 8 -- DO NOT ANALYZE YET. REPLY ONLY "READY FOR PART 2".]
+
+====================================================================
+FILE: docs/backend-audit/COMPREHENSIVE_BACKEND_AUTONOMY_AUDIT.md
+====================================================================
+
+# Comprehensive Backend Architecture, Execution Flow & Autonomy Readiness Audit
+
+**Project:** An MCP-Based Multi-Agent Framework for Autonomous Scientific Literature Review and Research Gap Assessment  
+**Audit Date:** 2026-12-20  
+**Scope:** Strictly read-only inspection of `backend/` source code, FastAPI routes, MCP server/tool wrappers, service orchestrators, SQLite/SQLAlchemy persistence (`65` tables), concurrency/recovery mechanics, safety controls, and automated tests (`27` test files). **Zero source files, schemas, configurations, or database records were altered; zero paid LLM calls were executed.**
+
+---
+
+## 1. Executive Summary & Headline Findings
+
+A comprehensive source-level audit establishes that the backend is **scientifically complete across all 9 phases (`VERIFIED IN SOURCE`)** yet operates as a **manual, human-driven modular monolith (`VERIFIED IN SOURCE`)** rather than an autonomous end-to-end multi-agent pipeline:
+
+1. **No End-to-End Orchestrator (`NOT IMPLEMENTED`):** There is zero central workflow engine coordinating Phases 1 -> 8 for a `ResearchRequest`. Each phase completes in isolation and persists results to SQLite; advancing from Strategy -> Search -> Screening -> PDF/Extraction -> Graph -> Synthesis -> Counterevidence -> Claim Verification -> Coverage/Gap Classification -> Report requires **explicit sequential HTTP POST triggers** from the frontend (or direct Python script calls).
+2. **MCP Layer Is Exposed Tooling, Not Runtime Agent Control Flow (`PARTIALLY IMPLEMENTED` / `VERIFIED IN SOURCE`):** `backend/app/services/mcp/server.py` registers **103** `@mcp_server.tool()` definitions over stdio (`mcp.server.mcpserver.MCPServer`), wrapping `103` helper functions in `backend/app/services/mcp/tools.py`. However, **0** FastAPI routes and **0** Phase 1–8 services connect to an MCP server or invoke `ClientSession.call_tool`. Production execution follows **Pattern B: API Route -> Python Service directly (with MCP tools exposed as parallel wrappers)**. Even Phase 9's `mcp_benchmark` only calls Python `tool_*` functions in-process while inspecting `mcp_server._tool_manager._tools.keys()`.
+3. **Phase-Specific Coordinators & Phase 9 Runner (`VERIFIED IN SOURCE`):** Five phase-scoped coordinators exist (`SynthesisOrchestrator`, `CounterevidenceOrchestrator`, `ClaimVerificationOrchestrator`, `GapAssessmentOrchestrator`, `ReportOrchestrator`, plus Phase 9 `ExperimentRunner`), all running **synchronously inline inside HTTP requests** (except concurrent `asyncio.gather` across 4 literature providers in Phase 1). There are **0** background workers, Celery/RQ queues, `asyncio.create_task` runners, cron schedulers, WebSockets, or SSE endpoints (`BackgroundTasks` is imported unused in `counterevidence_routes.py:4`).
+4. **Verified Autonomy Maturity Rating:**
+   * **Individual Scientific Tasks / Sub-Phases:** **Level 1 (`Individual Task Automation`)** — deterministic algorithms (or optional single-shot bounded LLM extraction/classification with deterministic fallbacks) execute inside one phase after manual API initiation.
+   * **Agent Autonomy (Dynamic Tool Selection):** **Level 0–1** (`NOT IMPLEMENTED` for dynamic multi-step reasoning/tool choice; named `*Agent` classes are bounded task processors).
+   * **End-to-End Production Research Workflow:** **Level 1 overall (Level 3 only inside isolated Phase 4 & Phase 9 scopes)** — no automatic cross-phase transitions, no persistent workflow job state across Phases 1–8, and no restart recovery.
+5. **Architectural Recommendation (`Verdict: Option C`):** Introduce a **lightweight, SQLite-compatible Persistent Workflow Orchestration Layer (`Option C`)** built as an additive extension *on top* of existing phase services (reusing Phase 9's budget/quota patterns and Phase 7/8's pull-based staleness & readiness gates) without Celery/Redis/PostgreSQL bloat—fixing critical idempotency and cancellation visibility bugs along the way.
+
+---
+
+## 2. Repository & Technology Stack Verification (`VERIFIED IN SOURCE`)
+
+### 2.1 Backend Tree Summary
+* **`backend/app/main.py`**: FastAPI entry point, lifespan `init_db()`, CORS middleware, 16 API routers, `/api/health`, SPA static fallback.
+* **`backend/app/core/`**: `config.py` (`pydantic-settings`), `logging.py`. *(Note: zero Alembic directory or `alembic.ini` exists despite `alembic==1.20.1` installed; additive migrations live in `persistence/database.py`.)*
+* **`backend/app/api/routes/`** (16 modules): `research.py`, `strategy.py`, `search.py`, `papers.py`, `exports.py`, `mcp_routes.py`, `screening_routes.py`, `document_routes.py`, `evidence_routes.py`, `graph_routes.py`, `synthesis_routes.py`, `counterevidence_routes.py`, `claim_verification_routes.py`, `gap_assessment_routes.py`, `report_routes.py`, `evaluation_routes.py`.
+* **`backend/app/models/`** (14 domain files + `base.py`, `__init__.py`): **65 SQLAlchemy ORM tables** (`Base.metadata.tables`) matching **65 physical SQLite tables** 1-to-1.
+* **`backend/app/schemas/`** (14 files): Pydantic v2 request/response DTOs.
+* **`backend/app/services/`**: `planner/` (3), `providers/` (5), `literature/` (3), `screening/` (2), `document/` (2), `extraction/` (5), `graph/` (4), `synthesis/` (7), `counterevidence/` (7), `verification/` (5), `assessment/` (4), `reporting/` (9), `evaluation/` (9 + `live_llm/` 10), `mcp/` (2), `persistence/` (12).
+* **`backend/tests/`**: `conftest.py` + 27 test modules (`143 passed`).
+* **`backend/scripts/`**: 9 phase verification/demo CLI scripts (`live_integration_test.py`, `phase2_live_test.py` .. `phase9_live_test.py`).
+
+### 2.2 Installed & Active Runtime Stack (Measured in `backend/env`)
+
+| Category | Package / Technology | Verified Version & Status | Actual Role & Usage |
+|---|---|---|---|
+| Runtime | Python | `3.14.5` (`VERIFIED`) | Host backend interpreter (`backend\env\Scripts\python.exe`). |
+| Web API | `fastapi` / `uvicorn` | `0.163.1` / `0.54.0` (`VERIFIED`) | Sync `def` (threadpool) & `async def` handlers; CORS; `FileResponse` / `StreamingResponse`. |
+| ORM / DB | `sqlalchemy` / SQLite | `2.1.8` / SQLite `3.50.4` (`VERIFIED`) | Local file `literature_review.db`; `check_same_thread=False`; `PRAGMA journal_mode=delete` (**not WAL**); `PRAGMA foreign_keys=0` (**OFF**); `busy_timeout=5000`. |
+| Migrations | `alembic` / custom helper | `alembic 1.20.1` (**Unused**) | Declared & installed but unconfigured; `database.py:_apply_additive_migrations()` handles 14 `ALTER TABLE ADD COLUMN` entries. |
+| Validation | `pydantic` / `pydantic-settings` | `2.14.3` / `2.16.3` (`VERIFIED`) | Request schemas, `Settings()` from `.env`, strict validators on `ResearchRequestCreate` & Live LLM configs. |
+| MCP SDK | `mcp` (`mcp.server.mcpserver.MCPServer`) | `mcp 2.3.0` (`fastmcp` NOT separately installed) | `server.py:8,115` instantiates `MCPServer`; stdio entrypoint only (`if __name__ == "__main__"`). Zero `ClientSession` callers. |
+| HTTP Client | `httpx` | `0.28.1` (`VERIFIED`) | Async academic search (`15s` timeout) & PDF fetch (`20s`); sync `httpx.post` for Phases 6/7/8 optional LLM polish; async Live LLM adapters in Phase 9. |
+| PDF / DOCX | `pymupdf` (`fitz`) / stdlib `zipfile` | `2.1` (`python-docx` NOT installed) | PyMuPDF extracts PDF text/layout & renders report charts (PNG); OOXML `.docx` built via raw `zipfile` + XML strings. |
+| LLMs | Optional direct HTTP/SDK clients | `google-genai`/`openai`/`anthropic` **NOT installed** | Phase 9 Live LLM uses raw `httpx` adapters (Gemini, Groq, OpenRouter, OpenAI, Ollama). Phase 2 `LLMEvidenceExtractor` lazily imports `groq`/`openai` (falls back deterministically). Phases 6/7/8 optional calls use raw `httpx`. |
+| Vector / Cache / Queues | None / SQLite table (`LLMResponseCache`) | **NOT IMPLEMENTED** (Redis/Celery/Vectors absent) | Deterministic string/graph normalization; SQLite `llm_response_cache` for Phase 9 replay; file-based JSON quota (`llm_quota_state.json`). |
+| Testing | `pytest` / `pytest-asyncio` | `9.2.0` / `1.5.0` (`VERIFIED`) | 143 tests across 27 files with isolated `test_literature_review.db` + HTTP mocks. |
+
+---
+
+## 3. Architecture Overview & Call Patterns (`VERIFIED IN SOURCE`)
+
+The backend is a **layered modular monolith** (`FastAPI -> Routes -> Orchestrators/Services -> Repositories -> SQLAlchemy/SQLite`). Every phase exposes REST endpoints on `app` that invoke domain services directly inside the HTTP request lifecycle:
+
+```mermaid
+flowchart LR
+    UI["React SPA / HTTP Client"] -->|"/api/* REST (148 ops)"| API["FastAPI App (backend/app/main.py)"]
+    API -->|"Sync def (Threadpool) / async def"| Domain["Phase 1-9 Services & Coordinators"]
+    Domain -->|"SQLAlchemy Session (sync)"| DB[("SQLite literature_review.db (65 tables, DELETE mode)")]
+    Domain -->|"httpx AsyncClient (P1, P2, P5, P9)"| Acad["OpenAlex / Semantic Scholar / Crossref / arXiv"]
+    Domain -->|"Opt-in httpx / lazy SDK (P2, P6, P7, P8, P9)"| LLM["Gemini / Groq / OpenRouter / OpenAI / Ollama"]
+    MCP["MCPServer (103 @mcp_server.tool stdio wrappers)"] -.->|"Wraps (NEVER called by FastAPI routes)"| Domain
+    P9Bench["Phase 9 BaselineAndAblationRunner"] -.->|"Imports 4 tool_* fns in-process (bypassing MCP protocol)"| MCP
+```
+
+* **Runtime MCP Finding (`VERIFIED IN SOURCE`):** Production execution is **100% Option B** (*API Route -> Service directly, with MCP tools exposed separately*). Searching the entire codebase shows **zero** imports or calls to `mcp.client`, `ClientSession`, or `call_tool`. `GET /api/mcp/tools` (`mcp_routes.py:8-708`) returns a **static hardcoded dictionary of 96 tools** (drifted by 7 tools compared to `server.py`'s **103** registered tools: missing `get_canonical_report_snapshot` and the 6 Live LLM tools).
+
+---
+
+## 4. API Endpoint, Agent & MCP Tool Inventory Summary (`VERIFIED IN SOURCE`)
+
+* **FastAPI Route Surface:** `app.openapi()` compiles **137 unique paths / 148 HTTP operations** (`147` across 16 routers + `/api/health`; plus hidden `spa_fallback`).
+  * `sync def` handlers dominate Phases 3, 4, 6, 7, 8, and most of Phase 9 (blocking anyio threadpool during execution).
+  * `async def` handlers exist **only** in `/api/research-requests/{id}/search`, `/api/papers/{id}/retrieve-full-text`, `/api/papers/{id}/upload-pdf`, `/api/papers/{id}/extract-evidence`, Phase 5 `/counterevidence/*/search*`, and `/api/evaluation/llm/test-connection`.
+  * **Cancel endpoints exist only in Phases 8 & 9:** `POST /api/reports/{report_id}/cancel` (`report_routes.py:235`) and `POST /api/evaluation/experiments/{experiment_id}/cancel` (`evaluation_routes.py:309`).
+  * **Resume endpoint exists only in Phase 9:** `POST /api/evaluation/experiments/{experiment_id}/resume` (`evaluation_routes.py:278`).
+  * **Workflow / progress / streaming endpoints:** **0** (`NOT IMPLEMENTED`).
+* **Agent Classification (No True Level-2 Autonomous Agents):**
+  * Zero classes perform iterative LLM ReAct loops, dynamic tool selection, or peer-to-peer agent messaging.
+  * Classes named `*Agent` (`ClaimDecompositionAgent`, `EvidenceClassificationAgent`, `ContradictionAnalysisAgent`, `AcademicWritingAgent`) and phase coordinators (`SynthesisOrchestrator`, `CounterevidenceOrchestrator`, `ClaimVerificationOrchestrator`, `GapAssessmentOrchestrator`, `ReportOrchestrator`) are **structured Python service pipelines** communicating solely via SQLite rows (`request_id`) and direct method calls, defaulting to **100% deterministic logic** unless optional `use_llm=True` flags are enabled.
+* **MCP Tools (103 total in `server.py` / `tools.py`):** 5 Search/DOI, 1 Strategy, 2 Screen/Extract, 12 Evidence Graph, 12 Literature Synthesis, 7 Counterevidence, 9 Claim Verification, 13 Coverage/Gap Assessment, 18 Report Generation/Validation/Export, 24 Phase 9 Evaluation/Benchmark/Live LLM.
+
+---
+
+## 5. End-to-End Execution Flow & Trigger Classification (`VERIFIED IN SOURCE`)
+
+There are **zero automatic cross-phase transitions** in Phases 1–8. Generating a report requires at least **9–11 discrete HTTP requests** triggered explicitly by the UI/user (plus N individual requests per paper if extracting PDFs/evidence across N included papers!):
+
+| Step | Current Operation | Completion State Persisted | Next Operation | Actual Trigger | Source Evidence |
+|---|---|---|---|---|---|
+| 1 | Create `ResearchRequest` (`POST /research-requests`) | Row in `research_requests` | Generate Strategy | **Automatic frontend chain** in `App.tsx:handleCreateRequest` (`App.tsx:165-171`) | `research.py:23`, `App.tsx:165` |
+| 2 | Generate Search Strategy (`POST .../strategy`) | Row in `search_strategies` + `strategy_queries` | Execute Search | **Explicit user action** (`StrategyEditor`: `"Start Literature Search"`) | `strategy.py:20`, `App.tsx:180` |
+| 3 | Literature Search (`POST .../search`) | `SearchExecution`, normalized `Paper` & `PaperSource` rows | Screening Run | **Explicit user action** (`SearchDashboard`: proceed + `ScreeningView` click) | `search.py:22`, `search_service.py:42` |
+| 4 | Automated Screening (`POST .../screening-runs`) | `ScreeningRun`, `ScreeningDecision` rows | Fetch PDF / Upload / Extract Evidence | **Explicit user action per paper** (`ScreeningView` has **no** batch fetch/extract button!) | `screening_routes.py:18`, `document_routes.py:16`, `evidence_routes.py:18` |
+| 5 | Extract Paper Evidence (`POST .../papers/{id}/extract-evidence`) | `ExtractionRun`, `EvidenceRecord`, `EvidencePassage` | Build Evidence Graph | **Explicit user action** (`EvidenceGraphView`: `"Build Evidence Graph"`) | `evidence_routes.py:18`, `graph_routes.py:27` |
+| 6 | Build Graph (`POST .../evidence-graph/build`) | `GraphNode`, `GraphEdge`, `GraphBuildRun`, `GraphValidationRecord` | Literature Synthesis | **Explicit user action** (`LiteratureSynthesisView`: `"Run Literature Synthesis"`) | `graph_builder.py:45`, `synthesis_routes.py:59` |
+| 7 | Synthesis Run (`POST .../synthesis/runs`) | `SynthesisRun`, themes, patterns, `CandidateResearchGap` | Counterevidence Search | **Explicit user action** (`CounterevidenceView` batch/per-gap button) | `synthesis_orchestrator.py:36`, `counterevidence_routes.py:109` |
+| 8 | Counterevidence (`POST /counterevidence/runs/batch` or `.../search`) | `CounterevidenceSearchRun`, claims, queries, assessments, profiles | Claim Verification | **Explicit user action** (`ClaimVerificationView`: `"Verify All Gaps"`) | `counterevidence_orchestrator.py:41`, `claim_verification_routes.py:134` |
+| 9 | Claim Verification (`POST .../claim-verification/start`) | `ClaimVerificationRun`, `ResearchClaim`, relationships, verdicts | Coverage & Gap Assessment | **Explicit user action** (`GapAssessmentView`: `"Assess All Gaps & Coverage"`) | `claim_verifier.py:57`, `gap_assessment_routes.py:189` |
+| 10 | Gap & Coverage Assessment (`POST .../gap-assessment/start`) | `LiteratureCoverageAssessment`, `ResearchGapAssessment`, rankings, recommendations | Create & Generate Report | **Explicit user action** (`ReportGenerationView`: `"Generate Complete Report"`) | `ranking_and_direction_service.py:52`, `report_routes.py:100,197` |
+| 11 | Report Generation -> Validate -> Finalize -> Export | `ResearchReport`, `ReportDataSnapshot`, sections, claims, exports | Download Artifact | **Explicit user/reviewer action** (Finalization gated by `validation_and_quality_service.py`) | `report_orchestrator.py:105,396,420` |
+
+```mermaid
+flowchart TD
+    P1A["1. Create Request + Strategy"] --> P1B["2. Multi-Provider Search (Async Gather: 4 APIs)"]
+    P1B --> P2A["3. Screening Run (Included / Excluded / Needs Review)"]
+    P2A --> P2B["4. Per-Paper Full-Text PDF Fetch/Upload (Sequential)"]
+    P2B --> P2C["5. Per-Paper Evidence Extraction (LLM or Rule Fallback)"]
+    P2C --> P3["6. Evidence Graph Build/Sync + Integrity Validation"]
+    P3 --> P4["7. Synthesis Run -> Candidate Gaps"]
+    P4 -->|"Optional soft dependency"| P5["8. Counterevidence Retrieval (Sequential w/ 150ms sleep)"]
+    P3 & P4 --> P6["9. Claim Verification (Graph Traversal + Contradictions)"]
+    P5 -.->|"Feeds queries/assessments if run"| P6
+    P1B & P2A & P3 & P4 & P5 & P6 --> P7["10. 8-Dim Coverage & 7-Dim Gap Classification + Residual + Ranking"]
+    P1B & P7 --> P8["11. Snapshot + Report Draft -> Quality Validation -> Finalize -> Export"]
+    P9["Phase 9 Evaluation Lab (Isolated in-memory DBs & Frozen BenchmarkDatasets)"] -.->|"Optional Snapshot Request only"| P1B
+```
+
+*(Note on circularity: Failed claim verification sets `"needs_reassessment"` or `"inconclusive"`, **NOT** automatic backward retrieval in Phase 2 or Phase 5.)*
+
+---
+
+[END OF PART 1 OF 8 -- REPLY ONLY "READY FOR PART 2".]

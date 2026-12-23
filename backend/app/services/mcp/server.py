@@ -85,6 +85,7 @@ from backend.app.services.mcp.tools import (
     tool_finalize_research_report,
     tool_export_research_report,
     tool_get_report_export_status,
+    tool_get_canonical_report_snapshot,
     tool_create_benchmark_dataset,
     tool_validate_benchmark_dataset,
     tool_create_experiment,
@@ -109,6 +110,7 @@ from backend.app.services.mcp.tools import (
     tool_run_live_llm_benchmark,
     tool_get_live_llm_experiment_results,
     tool_resume_live_llm_experiment,
+    tool_execute_workflow_stage_mcp,
 )
 
 # Initialize MCP server
@@ -1029,7 +1031,47 @@ def resume_live_llm_experiment(experiment_id: str) -> Dict[str, Any]:
     return tool_resume_live_llm_experiment(experiment_id)
 
 
+@mcp_server.tool()
+async def execute_workflow_stage(request_id: str, run_id: str, stage_key: str) -> Dict[str, Any]:
+    """Executes a Phase 1–8 autonomous workflow stage over genuine MCP protocol (Phase 10)."""
+    return await tool_execute_workflow_stage_mcp(request_id, run_id, stage_key)
+
+
+def _register_stage_mcp_tool(tool_name: str, fixed_stage_key: str, doc_text: str) -> None:
+    async def _stage_tool(request_id: str, run_id: str) -> Dict[str, Any]:
+        return await tool_execute_workflow_stage_mcp(request_id, run_id, fixed_stage_key)
+
+    _stage_tool.__name__ = tool_name
+    _stage_tool.__doc__ = doc_text
+    mcp_server.tool()(_stage_tool)
+
+
+for _sk in (
+    "plan_strategy",
+    "retrieve_literature",
+    "screen_literature",
+    "retrieve_documents",
+    "extract_evidence",
+    "build_evidence_graph",
+    "synthesize_literature",
+    "retrieve_counterevidence",
+    "verify_claims",
+    "assess_gaps",
+    "generate_report",
+):
+    _register_stage_mcp_tool(
+        f"workflow_{_sk}",
+        _sk,
+        f"Executes persistent Phase 10 workflow stage '{_sk}' via MCP protocol.",
+    )
+
+
 if __name__ == "__main__":
-    # Runs the MCP server with stdio transport
+    # Protect stdio JSON-RPC frames from diagnostic log lines on stdout
+    from backend.app.core.logging import switch_logging_to_stderr
+    from backend.app.services.persistence.database import init_db
+
+    switch_logging_to_stderr()
+    init_db()
     mcp_server.run()
 

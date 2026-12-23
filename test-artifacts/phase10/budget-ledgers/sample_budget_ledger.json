@@ -1,0 +1,36 @@
+{
+  "track_c_deterministic": {
+    "id": "de345b6d-8102-4656-a9ce-333cee269e5f",
+    "workflow_run_id": "ef9e4cd9-b89c-4a11-82e5-b629a1ccad71",
+    "authorize_llm": false,
+    "max_llm_calls": 0,
+    "used_llm_calls": 0,
+    "max_llm_tokens": 0,
+    "used_llm_tokens": 0,
+    "max_estimated_cost_usd": 0.0,
+    "used_estimated_cost_usd": 0.0,
+    "max_provider_queries": 40,
+    "used_provider_queries": 2,
+    "max_stage_retries": 2,
+    "max_total_runtime_seconds": 1800,
+    "elapsed_runtime_seconds": 131.13,
+    "active_reservations_count": 0
+  },
+  "track_d_live_bounded": {
+    "id": "c8484ef9-2c21-4733-9d5e-a5604c40593d",
+    "workflow_run_id": "68dd0cb9-04c4-4019-bac4-5d7c203cee8d",
+    "authorize_llm": true,
+    "max_llm_calls": 2,
+    "used_llm_calls": 2,
+    "max_llm_tokens": 9000,
+    "used_llm_tokens": 2475,
+    "max_estimated_cost_usd": 0.0,
+    "used_estimated_cost_usd": 0.0,
+    "max_provider_queries": 15,
+    "used_provider_queries": 2,
+    "max_stage_retries": 2,
+    "max_total_runtime_seconds": 1800,
+    "elapsed_runtime_seconds": 15.09,
+    "active_reservations_count": 0
+  }
+}

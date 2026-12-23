@@ -1,0 +1,160 @@
+[COMPLETE BACKEND AUDIT BUNDLE (ALL 16 FILES) -- PART 7 OF 8 -- DO NOT ANALYZE YET. REPLY ONLY "READY FOR PART 8".]
+
+====================================================================
+FILE: docs/backend-audit/AUTONOMY_FEASIBILITY_MATRIX.md
+====================================================================
+
+# Autonomy Classification & Feasibility Matrix
+
+## 1. Per-Phase & Overall Autonomy Maturity (Audit Rubric Levels 0–5)
+
+| Scope / Phase | Assigned Level | Evidence & Missing Capabilities (`VERIFIED IN SOURCE`) |
+|---|---|---|
+| **P1: Strategy & Literature Search** | **Level 1 (`Task Automation`)** | Deterministic query builder + async 4-provider retrieval after manual POST; **0** HTTP retries, **0** rate limits, **0** auto-advance to screening. Confidence: High (`strategy_generator.py`, `search_service.py`). |
+| **P2: Screening, PDFs & Extraction** | **Level 1 (`Task Automation`)** | Manual POST to screen; **manual per-paper POSTs** required for every PDF fetch/upload and evidence extraction; `LLMEvidenceExtractor` falls back to rules; **no** batch trigger, **no** OCR. Confidence: High (`screening_service.py`, `document_routes.py`, `extraction_service.py`). |
+| **P3: Evidence Graph Build & Validation** | **Level 1 (`Task Automation`)** | Manual POST builds & validates graph idempotently (`GraphValidationService` auto-runs inside `/build`); **never** auto-triggers on new extractions or cleans excluded papers. Confidence: High (`graph_builder.py`). |
+| **P4: Literature Synthesis** | **Level 3 (`Partial Intra-Phase Workflow`)** | `SynthesisOrchestrator` chains Themes -> Patterns -> Narrative -> Candidate Gaps automatically inside 1 sync POST; **sync-only, no auto-trigger from P3 or to P5**. Confidence: High (`synthesis_orchestrator.py`). |
+| **P5: Counterevidence Retrieval** | **Level 1–3 (`Partial Intra-Phase`)** | `CounterevidenceOrchestrator` chains claims -> queries -> sequential DB searches -> relevance -> evidence -> profile inside 1 request; **duplicate row inserts on re-run**, **0** retries. Confidence: High (`counterevidence_orchestrator.py`). |
+| **P6: Claim Verification** | **Level 3 (`Partial Intra-Phase`)** | `ClaimVerificationOrchestrator` chains decomposition -> traversal -> classification (opt `use_llm`) -> contradictions -> verdicts; **sync blocking, no auto-trigger**. Confidence: High (`claim_verifier.py`). |
+| **P7: Coverage & Gap Assessment** | **Level 3 (`Partial Intra-Phase`)** | `GapAssessmentOrchestrator` chains 8-dim coverage -> 7-dim scoring -> classification gates -> residual -> ranking -> directions; pull-based staleness checks on GET. Confidence: High (`ranking_and_direction_service.py`). |
+| **P8: Report Generation & Export** | **Level 3 (`Partial Intra-Phase`)** | `ReportOrchestrator` chains snapshot -> outline sync -> AST section loop -> validation, plus cooperative `/cancel`; **sync loop, misses concurrent `/cancel` (`no db.refresh`)**. Confidence: High (`report_orchestrator.py`). |
+| **P9: Benchmark Evaluation** | **Level 3–5 *(Isolated Benchmark Only)*** | Multi-config loop + `LiveLLMPrediction` checkpointing + quota pause + `/resume` + `/cancel`! **Coupled strictly to frozen benchmarks, volatile in-memory RPM limits, not usable for production Phases 1–8.** Confidence: High (`experiment_runner.py`). |
+| **OVERALL PRODUCTION RESEARCH WORKFLOW** | **Level 1 (`Manual Cross-Phase Choreography`)** | Complete pipeline requires 9–11+ explicit client API triggers; no central workflow state, background worker, restart recovery, or unified budget control. Confidence: High. |
+
+---
+
+## 2. Autonomous Workflow Feasibility Matrix (`Section 30`)
+
+| Required Capability | Status | Existing Implementation | Missing Functionality | Reusable Source Files | Changes Needed | Complexity | Risk |
+|---|---|---|---|---|---|---|---|
+| **Central workflow initiation** | Requires new | Separate per-phase POST routes | Single `POST /requests/{id}/workflows` entry point | `research.py`, `App.tsx` | Add workflow router + executor service | Medium | Low |
+| **Research planning** | **Available** | `DeterministicStrategyPlanner` | Policy toggle (auto-approve vs review) | `strategy_generator.py` | Minor policy check before Search | Low | Low |
+| **Automatic stage transitions** | Requires new | `SynthesisOrchestrator` intra-phase only | Cross-phase transition engine (`P1->P8`) | All coordinators | Chain services via dependency state machine | Medium | Medium |
+| **Dependency management** | Partially impl | Graph checks Screening; Phase 7/8 check staleness | Formal DAG/step dependency resolver + push invalidation | `graph_builder.py`, `validation_and_quality_service.py` | Stage dependency table/resolver | Medium | Low–Med |
+| **Persistent workflow state** | Requires new | Per-phase Run tables (no global workflow row) | `workflow_runs` & `workflow_steps` SQLite tables | `models/base.py`, `database.py` | Additive SQLAlchemy model | Low–Med | Low |
+| **Background execution** | Requires new | All execution blocks HTTP request (`BackgroundTasks` unused) | In-process FastAPI background worker / `ThreadPoolExecutor` + SQLite WAL | `database.py`, `main.py` | Enable WAL + bounded worker threadpool | Medium | Medium |
+| **Parallel processing** | Partially impl | `asyncio.gather` across 4 APIs in Phase 1 only | Per-paper (PDF/Extract) & per-gap (CE/Verif) bounded worker pool | `search_service.py`, `counterevidence_orchestrator.py` | Replace seq loops w/ semaphore + DB lock | Medium | Medium (SQLite lock!) |
+| **Checkpointing & Resume** | Partially impl | `LiveLLMPrediction` (P9 only); P2–P8 commit per phase/gap | Resume production run mid-phase across restart without repeating work | `live_llm_baseline_service.py`, `report_orchestrator.py` | Step checkpoint status + `idempotency_key` | Medium | Medium |
+| **Retry (transient failures)** | Partially impl | 2 tries in `EvidenceClassificationAgent` (P6) & P9 429 retry | Bounded exponential backoff for P1/P5 provider HTTP 429/timeout & PDF fetch | `base_provider.py`, `retrieval_service.py`, `downloader.py` | Shared `retry_async` wrapper honoring `settings.MAX_RETRIES` | Low | Low |
+| **Idempotency** | Partially impl | P3 graph & P6 claims upsert cleanly | **Bug fixes needed** in P2 `get_passages_by_paper` & P5 duplicate inserts & P9 live run dupes | `evidence_repository.py`, `counterevidence_repository.py` | Scope P2 queries by `evidence_record_id`; upsert P5 claims/queries | Medium | **High** (data bloat/cost) |
+| **Cancellation** | Partially impl | P8 `/reports/{id}/cancel` & P9 `/cancel` (both have session refresh gap!) | Global `/workflows/{id}/cancel` + `db.refresh` in loops + `asyncio` cancel token | `report_orchestrator.py`, `experiment_runner.py` | Propagate cancel flag via refreshed DB state | Low–Med | Low |
+| **Pause** | Partially impl | P9 `paused_quota_limit` auto-pause only | Explicit user pause (`POST /workflows/{id}/pause`) & checkpoint pause | `experiment_runner.py` | Poll `status == "paused"` between steps/items | Low | Low |
+| **Human review gates** | **Fully / Partially** | Non-destructive overrides across P2–P8; strict P8 finalize gate | Unified `"awaiting_human_review"` checkpoint state + resume API | `gap_assessment_routes.py`, `report_routes.py` | Resume workflow on checkpoint approval | Low–Med | Low |
+| **Budget enforcement** | Partially impl | Phase 9 `RequestQuotaManager` (volatile RPM!) & `LLMResponseCache` | Enforce unified token/call caps across P2, P6, P7, P8 LLM calls persisted in SQLite | `quota_manager.py`, `response_cache.py` | Move quota counters to SQLite table | Medium | **High** (if `use_llm=True`) |
+| **Progress & Event logging** | Partially impl | Per-run `status`, timestamps & counts (`SearchExecution` etc.) | Unified `workflow_events` log + `GET /workflows/{id}` status (discrete steps, no fake `%`) | `logging.py` | Emit structured `WorkflowEvent` rows per step | Low | Low |
+| **Artifact lineage & Recovery** | Partially impl | P7/P8 lazy timestamp staleness checks; `ReportDataSnapshot` hash | Push invalidation / input hash checks when P1–P3 rerun; boot-time stale `running -> interrupted` cleanup on `init_db` | `ranking_and_direction_service.py`, `main.py` | Lifespan crash-recovery reconciler + hash check | Medium | Medium |
+
+====================================================================
+FILE: docs/backend-audit/FAILURE_AND_RECOVERY_AUDIT.md
+====================================================================
+
+# Failure Handling, Recovery & Idempotency Risk Audit (`VERIFIED IN SOURCE`)
+
+## 1. Failure Handling & Recovery Matrix Across Phases 1–9
+
+| Failure Scenario | Current Behavior (`VERIFIED IN SOURCE`) | Retry Support? | Fallback? | Persisted Status | Downstream Effect & Recovery Gap |
+|---|---|---|---|---|---|
+| **Academic provider down / 429 / HTTP 15s timeout (Phase 1)** | `asyncio.gather(..., return_exceptions=True)` catches per-provider failures; logs partial vs full failure (`search_service.py:90-159`) | **No** (`settings.MAX_RETRIES=2` unused in `providers/*.py`) | Keeps successful providers | `SearchExecution.status = "partial_failure"` / `"failed"` | No automatic retry of failed provider later; Phase 7 coverage flags partial provider failure cleanly. |
+| **Academic provider fails / timeout (Phase 5 Counterevidence)** | `retrieval_service.py:68-76` logs warning, marks query `execution_status="failed"`, returns `[]`, continues sequential loop | **No** | Continues remaining queries | `CounterevidenceSearchQuery.execution_status="failed"` | Partial results usable; **GAP:** re-running duplicates all claims/queries/evidence rows! |
+| **Missing papers / 0 search hits** | `PaperRepository` saves empty set (`completed` or `failed`) | Manual edit & re-search | Phase 8 generates Preliminary Assessment (`snapshot_and_readiness_service.py`) | `SearchExecution` | **Scientifically valid insufficiency (NOT a crash):** orchestrator must stop/skip downstream synthesis gracefully instead of retrying indefinitely. |
+| **Missing abstract / PDF paywall (401/403)** | `downloader.py` logs failure cleanly without bypassing paywalls; `extraction_service.py:45` uses `abstract_only` or skips | Manual `"Upload PDF"` | `abstract_only` (`level_2` cap in P5/P6/P7!) | `FulltextDocument.extraction_status` | **Scientifically bounded:** Missing full-text limits claim/counterevidence certainty transparently. |
+| **Corrupted / Scanned PDF (`fitz` error or <50 chars w/ images)** | `pdf_processor.py:63-165` classifies `corrupt_unreadable` or `scanned_ocr_required` | **No** (no OCR installed) | Metadata/abstract fallback | `FulltextDocument.extraction_status` | Clear status; future orchestrator must not infinitely retry corrupt PDFs. |
+| **Phase 2 LLM extraction fail / missing `GROQ_API_KEY` or `OPENAI_API_KEY`** | `LLMEvidenceExtractor` catches any exception or missing key & falls back cleanly to `RuleBasedEvidenceExtractor` (`llm_extractor.py:48-114`) | **No explicit retry wrapper** | Deterministic `RuleBasedEvidenceExtractor` | `ExtractionRun.status="completed"` | Safe fallback; **GAP:** re-extracting leaves stale duplicate `EvidencePassage` rows visible in `get_passages_by_paper`! |
+| **Phase 6/7/8 Optional LLM fail / bad JSON** | P6 tries 2x (`evidence_classifier.py:390`) validating enum + level guards; P7 (`ranking_and_direction_service.py:382`) & P8 (`writing_agent.py:1557`) try 1x (`12–15s`) & verify invariants | 2 tries (P6) / 0 retries (P7, P8) | 100% deterministic engines | Normal completed statuses | Very resilient! Only missing piece is centralized quota enforcement. |
+| **Phase 9 LLM Quota / 429 Exhaustion** | `QuotaManager` checks caps; 429 sleeps up to 62s & retries once (`client.py:83-86`); daily cap pauses experiment saving completed `LiveLLMPrediction`s (`paused_quota_limit`) | 1x 429 retry + manual `/resume` | Replay cache if enabled | `Experiment.status="paused_quota_limit"` | **Resumable case-by-case!** **GAP:** volatile RPM/experiment counters reset across `/run` & `/resume`, and live resume creates duplicate `ExperimentRun` rows. |
+| **Graph construction failure (Phase 3)** | Missing `ScreeningRun` raises `ValueError -> HTTP 400`; DB exception rolls back session | None | None | No `GraphBuildRun` written | Fail-closed. |
+| **Report Section generation failure (Phase 8)** | Caught per section (`report_orchestrator.py:195-227`); writes `section.status="failed"` & continues rest of sections | Manual `/sections/{key}/regenerate` | Remaining sections still build | `ResearchReport.status="partially_generated"` | Validation (`finalize_report`) strictly blocks `422` until failed section is regenerated cleanly. |
+| **Database error / SQLite lock / Server crash mid-run** | Uncaught exceptions fail HTTP request / leave partial committed rows (`SynthesisRun` stuck in intermediate status like `"identifying_themes"`, `ExtractionRun` / `CounterevidenceSearchRun` partial) | None | None | Intermediate run status stays `"pending"` / `"running"` / `"identifying_themes"` **forever**! | **CRITICAL GAP:** On server restart, stalled runs have zero boot-time recovery, and no step checkpoints exist for Phases 1–8. |
+
+## 2. Idempotency Risk Summary for Autonomous Retries
+1. **`HIGH RISK` — Phase 2 Re-Extraction (`evidence_repository.py:115-121`):** `get_passages_by_paper` queries `EvidencePassage.paper_id` across ALL runs rather than scoping to `latest_record.id`, causing `GET /evidence` to accumulate duplicated passages on retry/re-extraction!
+2. **`HIGH RISK` — Phase 5 Re-Search (`counterevidence_repository.py:119-179,374-406`):** `save_claim`, `save_query`, `save_evidence_item` always perform raw `INSERT`s; re-running Phase 5 on a gap duplicates claims, queries, and evidence items while silently overwriting assessment fields.
+3. **`MEDIUM RISK` — Concurrent `run_number` / `is_current` Races:** Phases 2, 4, 5, 6, 7, 8, and 9 compute `max(run_number) + 1` or flip `is_current=False` without DB unique constraints or SQLite write locks.
+4. **`LOW RISK` — Phases 1, 3, 6, 7, 8 (sequentially):** Phase 1 `PaperRepository`, Phase 3 `GraphRepository` (keyed upserts!), Phase 6 upserts (`is_rejected_by_reviewer` preserved), Phase 7 `is_current` versions, and Phase 8 immutable `ReportSectionVersion`s behave cleanly under sequential retries.
+
+====================================================================
+FILE: docs/backend-audit/ARCHITECTURE_OPTIONS_COMPARISON.md
+====================================================================
+
+# Orchestration Architecture Options Comparison (`ANALYSIS ONLY`)
+
+Compares architectural alternatives A–F across all evaluation criteria required in Section 31 against the actual FastAPI + SQLAlchemy + SQLite codebase.
+
+| Dimension | **Option A: Frontend Sequential Loop** | **Option B: Sync Single Backend Endpoint** | **Option C: Lightweight Persistent Backend Engine (SQLite WAL + Background Worker)** *(RECOMMENDED)* | **Option D: External Broker + Celery / RQ / Dramatiq** | **Option E: LangGraph / Temporal / Prefect** | **Option F: Generalize Phase 9 `ExperimentRunner`** |
+|---|---|---|---|---|---|---|
+| **New Dependencies** | None | None | **None** (`asyncio`/`concurrent.futures` + existing SQLAlchemy) | `celery`/`rq`/`dramatiq` + `redis` | `langgraph` / `temporalio` / `prefect` | Heavy internal refactor |
+| **External Infra Required** | None | None | **None** (runs inside single FastAPI process w/ WAL enabled) | Redis / RabbitMQ server + separate worker process | Temporal cluster or Postgres server | None |
+| **Development Complexity** | Low (in `App.tsx`) | Low | **Medium** (clean 3 tables + executor + adapter hooks) | High (serialization, broker health, Windows Celery quirks) | Very High (paradigm rewrite of state/nodes) | High (decoupling `Experiment` & `:memory:` DBs) |
+| **Maintenance Complexity** | Medium (fragile timers) | Low | **Low–Medium** (pure Python + SQLite ORM like rest of repo) | High (2+ runtimes to start/monitor on Windows) | High | High |
+| **Runtime Infra Cost** | $0 | $0 | **$0** | Extra broker memory/host | Extra server/DB host | $0 |
+| **Browser-Close / Refresh Survival** | **Fails** (aborts immediately) | **Fails** (HTTP timeout / TCP drop aborts or orphans) | **Full Survival** (`workflow_runs` persisted; poll `/workflows/{id}`) | Full Survival | Full Survival | Partial (`LiveLLMPrediction` only) |
+| **Failure Recovery & Resume** | None | Poor (monolithic rollback/partial) | **Strong** (`workflow_steps` checkpointing + bounded retries) | Strong | Strong (built-in replay) | Benchmark-specific only |
+| **Human Review Checkpoints** | Easy UI pauses only | **Impossible mid-HTTP call** | **Native** (`status = "awaiting_human_review"` pause & `/approve`) | Native | Native (interrupts) | Quota pause only |
+| **Scientific Traceability** | Unchanged | Unchanged | **Enhanced** (links `workflow_step_id` -> `Run` IDs + lineage hashes) | Same via SQLite IDs | Extra abstraction indirection | Taints benchmark vs production boundary |
+| **Compatibility w/ Existing Services** | Direct REST calls | Direct Python calls | **100% Native** (calls existing `Synthesis*`, `Counterevidence*`, `ClaimVerification*`, `GapAssessment*`, `ReportOrchestrator` w/ injected `db`) | Needs Celery task serialization wrappers | Requires wrapping 65-table ORM into external state schemas | Low (`BenchmarkDataset` assumptions) |
+| **SQLite Compatibility** | Safe (sequential) | Safe (sequential) | **Safe with WAL** (`PRAGMA journal_mode=WAL` + bounded 1–2 writer threads) | **Poor** (multi-process Celery writers lock SQLite easily) | External DB typically expected | Uses ephemeral `:memory:` DBs |
+| **Deployment Complexity (Windows / Local)** | 1 command | 1 command | **1 command (`uvicorn`)** | Complex (Redis + Celery Windows `--pool=solo` + Uvicorn) | Complex (multi-service orchestration) | 1 command |
+| **Suitability for Semester Research Project** | **Unsuitable** | **Unsuitable** | **Optimal** | Over-engineered | Over-engineered | Unsuitable (risks benchmark validity) |
+
+====================================================================
+FILE: docs/backend-audit/PROPOSED_AUTONOMOUS_WORKFLOW.md
+====================================================================
+
+# Proposed Target Autonomous Workflow, Architecture Changes & Operational Safety *(PLANNING ONLY)*
+
+**All components described in Sections 1–4 below are `[PROPOSED / NOT IMPLEMENTED]` planning blueprints.** Zero code or migrations were modified.
+
+## 1. Proposed Target Workflow Diagram (`[PROPOSED]`)
+
+```mermaid
+flowchart TD
+    U["User Submits Scope (`POST /research-requests/{id}/workflows`)"] --> S0["[PROPOSED] Persist WorkflowRun (`running`) + Budget Ledger"]
+    S0 --> P1S["Stage 1: Strategy Generation (`DeterministicStrategyPlanner`)"]
+    P1S --> G1{"Policy: Review Strategy?"}
+    G1 -->|"Yes"| W1["Pause: `awaiting_human_review` -> `/approve-checkpoint`"]
+    G1 -->|"No (Auto-Draft)"| P1R["Stage 2: Multi-Provider Search (w/ Bounded Retries)"]
+    W1 -->|"Approved"| P1R
+    P1R --> CHK0{"Papers Retrieved > 0?"}
+    CHK0 -->|"0 Papers (Insufficiency)"| P8D["Skip Synthesis -> Generate Preliminary Adequacy Report Draft"]
+    CHK0 -->|">=1 Papers"| P2S["Stage 3: Automated Screening"]
+    P2S --> P2E["Stage 4: Bounded Per-Paper PDF Fetch & Evidence Extraction (Checkpoint per paper)"]
+    P2E --> P3["Stage 5: Evidence Graph Build & Validation"]
+    P3 --> P4["Stage 6: Literature Synthesis & Candidate Gaps"]
+    P4 --> P5["Stage 7: Per-Gap Counterevidence Search (Idempotent + Retry)"]
+    P5 --> P6["Stage 8: Atomic Claim Verification"]
+    P6 --> P7["Stage 9: 8-Dim Coverage & 7-Dim Gap Classification"]
+    P7 --> P8G["Stage 10: Snapshot + Complete Draft Report + Quality Validation"]
+    P8G --> FIN["Pause: `awaiting_final_approval` (User explicitly invokes existing `POST /reports/{id}/finalize`)"]
+```
+
+*(Phase 9 Evaluation stays **strictly isolated** in `Evaluation Lab` so production research workflows never contaminate comparative benchmarks.)*
+
+## 2. Autonomous Mode vs. Guided Mode
+* Both modes **MUST share the exact same underlying Phase 1–8 Python services (`SynthesisOrchestrator`, `CounterevidenceOrchestrator`, `ClaimVerificationOrchestrator`, `GapAssessmentOrchestrator`, `ReportOrchestrator`)**—zero duplicated scientific code.
+* **Single Engine with Approval Policy:** Rather than maintaining two diverging engines, represent Guided Mode (`manual checkpoints after every stage or manual phase endpoints`) and Autonomous Draft Mode (`auto_draft`, pausing only on user-chosen Strategy review, unrecoverable budget exhaustion, or final `POST /reports/{id}/finalize`) cleanly through `approval_policy` on `WorkflowRun`. Prevent concurrent mutation conflicts via a per-`research_request_id` active workflow lock/guard (`HTTP 409` if a run is already `running`).
+
+## 3. Proposed Database, Backend & API Additions *(Minimum Viable Option C)*
+
+### A. Essential Prerequisite Bug Fixes (Before Automation)
+1. Enable `PRAGMA journal_mode=WAL` + `PRAGMA foreign_keys=ON` on SQLAlchemy engine connect (`backend/app/services/persistence/database.py`).
+2. Fix `EvidenceRepository.get_passages_by_paper` to scope by latest `ExtractionRun`/`EvidenceRecord` (prevent duplicate passages on retry).
+3. Fix `CounterevidenceRepository` claim/query/evidence inserts to upsert/deduplicate cleanly by `(search_run_id, ...)` or natural keys.
+4. Persist `RequestQuotaManager` RPM sliding window & per-experiment/per-workflow counters in SQLite rather than per-request RAM (`quota_manager.py`).
+5. Add `db.refresh(...)` inside cancellation polling checks (`ReportOrchestrator.generate_complete_report`, `ExperimentRunner.run_experiment`, and new `WorkflowExecutor`).
+6. Harden `document_routes.upload_paper_pdf` + `downloader.save_pdf`: stream-check 35 MB size & verify `b"%PDF-"` magic header **before** writing to disk, and enforce `os.path.commonpath` on `paper_id`.
+
+### B. Proposed Additive Database Models (`[NOT IMPLEMENTED]` — `models/workflow.py`)
+* **`workflow_runs`:** `id` (UUID PK), `research_request_id` (FK CASCADE), `mode` (`autonomous`|`guided`), `approval_policy`, `status` (`created`, `running`, `awaiting_human_review`, `paused_budget`, `paused_user`, `cancelling`, `cancelled`, `completed`, `failed`, `interrupted`), `current_stage`, `use_llm` (bool, default `False`), `budget_limits_json`, `budget_usage_json`, `error_summary`, `worker_lease_id`, `started_at`, `completed_at`, `created_at`, `updated_at`.
+* **`workflow_steps`:** `id`, `workflow_run_id` (FK CASCADE), `stage_name`, `target_entity_type`, `target_entity_id`, `status`, `attempt_count`, `idempotency_key` (`UniqueConstraint`), `input_artifact_hash`, `output_artifact_ids_json`, `error_detail`, `started_at`, `completed_at`.
+* **`workflow_events`:** `id`, `workflow_run_id`, `step_id`, `event_type`, `message`, `metadata_json`, `created_at` (append-only feed for live Activity Panel).
+
+### C. Proposed REST Endpoints (`[NOT IMPLEMENTED]` — `routes/workflow_routes.py`)
+* `POST /api/research-requests/{request_id}/workflows` (start run with `mode`, `approval_policy`, `use_llm`, budget caps; enforces single active run per request -> `409` on conflict)
+* `GET /api/research-requests/{request_id}/workflows` & `GET /api/workflows/{run_id}` (status, discrete step counts, recent events — zero fabricated percentages!)
+* `POST /api/workflows/{run_id}/pause` | `resume` | `cancel` | `retry-step` | `approve-checkpoint`
+
+## 4. UI Modernization & Scientific Research Implications
+* **UI Coordination:** Visual shell cleanups (`Rules-of-Hooks` modal fixes, contrast fixes, unified tokens, `My Research` routes) can start **immediately**, whereas adding the homepage *"Autonomous vs Guided"* toggle, live `Activity Panel`, Strategy approval pause card, and Pause/Cancel workflow controls should coordinate directly with `POST/GET /workflows`.
+* **Hypothesis Integrity Preserved:** Existing Phase 7 non-compensatory gates, Phase 8 snapshot/validation rules, and Phase 9 benchmarks remain untouched—orchestration improves **operational efficiency metrics** (fewer mandatory clicks, completion/recovery rate, cost control) without altering classification accuracy or False Research-Gap Rate logic.
+
+[END OF PART 7 OF 8 -- REPLY ONLY "READY FOR PART 8".]

@@ -1,0 +1,40 @@
+# Phase-by-Phase Backend Execution Traces (Phases 1–9)
+
+Verified source call chains across every phase (`MCP calls: None` on all FastAPI HTTP paths).
+
+## Phase 1 — Research Planning & Literature Retrieval
+* **Request & Strategy (`research.py:23`, `strategy.py:20`):** `ResearchForm submit` -> `POST /api/research-requests` + `POST .../strategy` (`App.tsx:165-171` auto-chains these 2 calls only) -> `DeterministicStrategyPlanner.generate` (`strategy_generator.py:24`) -> `expand_keywords` (`DOMAIN_SYNONYM_MAP`) -> `generate_database_queries` -> `StrategyRepository.create_or_update` -> JSON response.
+* **Literature Search (`search.py:22` `async def`):** User clicks `"Start Literature Search"` -> `POST /api/research-requests/{id}/search` -> `LiteratureSearchService.execute_search` (`search_service.py:42`) -> `await asyncio.gather(*tasks, return_exceptions=True)` (`L90`) across enabled providers (`OpenAlexProvider`, `SemanticScholarProvider`, `CrossrefProvider`, `ArxivProvider`, `timeout=15.0s`, **0 HTTP retries**, **0 rate limiter**) -> `NormalizationService.normalize_records` -> filters `is_research_article` -> `DeduplicationService.deduplicate` (DOI, then title+year±1) -> `PaperRepository.save_normalized_papers` -> `SearchExecution` logged (`completed`/`partial_failure`/`failed`).
+* **Auto-transition to Search or Phase 2?** **No** (`NOT IMPLEMENTED`).
+
+## Phase 2 — Screening, PDF Retrieval & Evidence Extraction
+* **Screening (`screening_routes.py:18` `def`):** User click -> `POST .../screening-runs` -> `ScreeningService.execute_screening_run` -> `ScreeningCriteriaEvaluator.evaluate_paper` (7 deterministic rules, 0 LLM) -> creates new `ScreeningRun` + `ScreeningDecision` rows (**does not skip prior runs**). Human override via `PUT /api/papers/{id}/screening-decision` keeps `original_decision`.
+* **PDF Fetch / Upload (`document_routes.py:16,80` `async def`):** Single-paper `POST /api/papers/{id}/retrieve-full-text` (`DocumentDownloader`, `20s`, 0 retries) or `/upload-pdf` (`35MB` RAM buffer) -> `save_pdf` (overwrites disk before `%PDF-` check!) -> `ScientificPdfProcessor.process_pdf` (PyMuPDF `fitz`, detects headings/sections/corrupt/scanned; **no OCR**) -> inserts `FulltextDocument`.
+* **Evidence Extraction (`evidence_routes.py:18` `async def`):** Single-paper `POST /api/papers/{id}/extract-evidence` -> `EvidenceExtractionService.extract_paper_evidence` -> `LLMEvidenceExtractor` (env `GROQ_API_KEY` / `OPENAI_API_KEY`, fallback `RuleBasedEvidenceExtractor`) -> inserts `ExtractionRun`, `EvidenceRecord`, `EvidencePassage` (**Note:** `get_passages_by_paper` omits `evidence_record_id` filter -> duplicates if re-run!).
+* **Auto-transition / Batch endpoints?** **No batch PDF/extraction endpoint exists; zero auto-triggers.**
+
+## Phase 3 — Evidence Knowledge Graph Construction
+* **Build/Sync (`graph_routes.py:27,51` `def`):** User click -> `POST .../evidence-graph/build` or `/synchronize` -> `EvidenceGraphBuilder.build_graph` (`graph_builder.py:45`) -> checks `latest_screening_run` exists (else `400`), excludes `counterevidence` & `excluded` papers, normalizes via `EntityNormalizationService` (`EntityAlias` -> curated dicts -> fallback), upserts 14 node types & edges (`graph_repository.py`, idempotent keyed on `(request_id, entity_key)` / `(request_id, edge_key)`) -> `GraphBuildRun` -> auto-runs `GraphValidationService.validate_graph` (`GraphValidationRecord`).
+* **Caveat:** Re-syncing never deactivates `PAPER` nodes overridden to `excluded`, and `GET /validation` always writes a new `GraphValidationRecord`. Does **not** trigger Phase 4.
+
+## Phase 4 — Literature Synthesis & Candidate Gaps
+* **Execution (`synthesis_routes.py:59` `def`):** User click -> `POST .../synthesis/runs` -> `SynthesisOrchestrator.execute_synthesis_run` (`synthesis_orchestrator.py:36`) checks `eligible_papers` (else `400`), creates `SynthesisRun` (`status` transitions `identifying_themes` -> `analysing_patterns` -> `generating_synthesis` -> `generating_candidate_gaps` -> `completed` cleanly **within single sync call**), runs Themes, Patterns, Narrative Engine, and `CandidateResearchGapGenerator`, supersedes prior `SynthesisRun`/`CandidateResearchGap` rows (`is_current=False`), commits. **100% deterministic (0 LLM). Does not trigger Phase 5.**
+
+## Phase 5 — Adversarial Counterevidence Retrieval
+* **Execution (`counterevidence_routes.py:35,109` `async def`):** User click -> `POST /counterevidence/runs/batch` (or per-gap `/search`) -> `CounterevidenceOrchestrator.execute_search_for_gap` (`counterevidence_orchestrator.py:41`) checks gap exists -> `GapClaimDecomposer` (**always INSERTs new `CounterevidenceClaim`**) -> `CounterevidenceQueryGenerator` (**always INSERTs new queries**) -> **sequential** query loop with `await asyncio.sleep(0.15)` (`15s` provider timeout, **0 retries**) -> `CounterevidenceRelevanceAssessor` (metadata=`level_3`, abstract capped `partial_counterevidence`, `direct` needs full-text + overlap>=0.55) -> `save_assessment` (upserts `(gap_id, paper_id)`) -> `EvidenceLinker` (**INSERTs duplicate items**) -> `ProfileAggregator` -> sets Run=`completed`. Does **not** enforce Phase 2/3 or trigger Phase 6.
+
+## Phase 6 — Claim Verification & Contradictions
+* **Execution (`claim_verification_routes.py:134,162` `def`):** User click -> `POST .../claim-verification/start` -> `ClaimVerificationOrchestrator.verify_request` (`claim_verifier.py:57`) -> sequential gap loop: `ClaimDecompositionAgent` (uses Phase 5 claims if available, else candidate gaps -> `upsert_claim`) -> `EvidenceGraphTraversalService.retrieve_evidence_for_claim` (excludes screened-out papers) -> `EvidenceClassificationAgent` (default deterministic; optional `use_llm=True` calls Groq/OpenAI `15s`, 2 attempts, metadata guard -> deterministic fallback; preserves `is_rejected_by_reviewer=True`) -> `ContradictionAnalysisAgent` -> `_synthesize_claim_assessment` (`is_current=False/True` flip) -> `_generate_gap_report`. Does **not** trigger Phase 7.
+
+## Phase 7 — Coverage & Gap Assessment
+* **Execution (`gap_assessment_routes.py:189` `def`):** User click -> `POST .../gap-assessment/start` -> `GapAssessmentOrchestrator.assess_request` (`ranking_and_direction_service.py:52`) -> `LiteratureCoverageService.assess_coverage` (8 dims, marks missing phases `not_assessable`) -> per-gap `GapAssessmentEngine.assess_gap` (7 dims + non-compensatory classification gates -> flips `is_current`) -> `ResidualGapService.analyze_residual_gap` -> `generate_rankings` -> `generate_research_direction` (optional `use_llm` `15s`, 0 retries). Lazy pull-based staleness check `check_and_mark_staleness` runs on `GET` endpoints. Does **not** trigger Phase 8.
+
+## Phase 8 — Report Generation, Validation & Export
+* **Execution (`report_routes.py:100,197,362,391` `def`):**
+  1. `POST .../reports` -> `CanonicalSnapshotAndReadinessService` persists immutable `ReportDataSnapshot` + `ResearchReport(vN)` + draft outline.
+  2. `POST /reports/{id}/generate` -> syncs outline if needed -> loops sections checking `rep.status == "cancelled"` (**lacks `db.refresh(rep)`!**) -> `AcademicWritingAgent` AST blocks + optional `_try_llm_academic_polish` (`12s`, 0 retries, verifies `[CITE:...]` & numbers unchanged) -> catches per-section failures (`partially_generated`) -> auto-runs `ReportValidationService.run_full_validation`.
+  3. `POST /reports/{id}/finalize` -> strictly blocks `HTTP 422` if `critical_failures` > 0 or `report.is_stale` (`check_and_mark_staleness` checks upstream `is_stale`).
+  4. `POST /reports/{id}/export` -> `ReportExportService` exports PDF/HTML/Markdown (w/ charts) or OOXML DOCX (`zipfile`, captions only) -> SHA-256 `ReportExport`.
+
+## Phase 9 — Evaluation & Benchmarking
+* **Execution (`evaluation_routes.py:263,278,309` `def`):** Completely isolated on `BenchmarkDataset` + ephemeral `sqlite:///:memory:` DBs (`BaselineAndAblationRunner`) or rate-limited Live LLM HTTP adapters (`LiveLLMBaselineService`, saving per-gap `LiveLLMPrediction` + `LLMResponseCache` + JSON quota file). Only optional connection to production workflow is `POST /evaluation/datasets/snapshot/{request_id}`.

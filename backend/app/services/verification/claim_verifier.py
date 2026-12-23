@@ -138,6 +138,7 @@ class ClaimVerificationOrchestrator:
         use_llm: bool = False,
         model_version: str = "deterministic-verifier-v1.0",
         prompt_version: str = "v1.0-claim-verify",
+        preserve_human_override: bool = True,
     ) -> ClaimVerificationAssessment:
         """Executes graph retrieval, classification, contradiction analysis, and synthesis for 1 claim."""
         claim = self.db.get(ResearchClaim, claim_id)
@@ -180,6 +181,7 @@ class ClaimVerificationOrchestrator:
                 traversal_summary=trav_res["traversal_summary"],
                 model_version=model_version,
                 prompt_version=prompt_version,
+                preserve_human_override=preserve_human_override,
             )
             if owns_run and run:
                 self._generate_gap_report(
@@ -219,6 +221,7 @@ class ClaimVerificationOrchestrator:
             claim_id=claim.id,
             initiated_by=initiated_by,
             max_traversal_depth=max_traversal_depth,
+            preserve_human_override=False,
         )
 
     def _execute_for_gaps(
@@ -296,8 +299,22 @@ class ClaimVerificationOrchestrator:
         traversal_summary: Dict[str, Any],
         model_version: str,
         prompt_version: str,
+        preserve_human_override: bool = True,
     ) -> ClaimVerificationAssessment:
         """Applies explicit verification rules to produce an explainable, traceable verdict."""
+        # Preserve human-reviewed verdicts if a previous assessment was confirmed/overridden/flagged
+        existing_current = self.repo.get_current_assessment(claim.id)
+        if (
+            preserve_human_override
+            and existing_current
+            and existing_current.human_review_status in ("confirmed", "overridden", "flagged")
+        ):
+            logger.info(
+                f"Preserving human-reviewed claim assessment {existing_current.id} "
+                f"(status={existing_current.human_review_status}) for claim {claim.id}."
+            )
+            return existing_current
+
         supporting = [r for r in relationships if r.evidence_classification == "supporting"]
         partial_sup = [r for r in relationships if r.evidence_classification == "partially_supporting"]
         contradicting = [r for r in relationships if r.evidence_classification == "contradicting"]

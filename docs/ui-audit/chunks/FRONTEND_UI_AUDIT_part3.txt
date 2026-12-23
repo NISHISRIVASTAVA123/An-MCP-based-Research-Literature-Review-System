@@ -1,0 +1,149 @@
+[AUDIT REPORT PART 3 OF 5 -- DO NOT ANALYZE YET. REPLY ONLY "READY FOR PART 4" AFTER STORING THIS PART.]
+
+## 8. Individual Phase UI Audit (Phases 1–9)
+
+| Phase / Component | Inputs & Actions | Outputs | Interaction / Errors / Loading | What Works Well vs. Problems & Progressive Disclosure |
+|---|---|---|---|---|
+| **P1 Intake** (`ResearchForm.tsx`, 370L) | 13 fields (Topic, Objective, dynamic RQs, Domain, Years, 4 DBs, Max Papers, Citation, collapsible Inclusion/Exclusion/DOIs); `Generate Search Strategy` CTA. | None (navigates to Strategy). | Parent `App.tsx` handles loading spinner & error banner; inline validation on 5 fields. | **Works:** DB summary tiles, collapsible Advanced section. **Problems:** Hardcoded fake-news defaults encourage accidental test runs; unlabeled inputs (no `htmlFor`/`id`); overly form-heavy first screen compared to Perplexity prompt UX. |
+| **P1 Strategy** (`StrategyEditor.tsx`, 270L) | Per-query enable checkbox, inline query editor (`Enter` save), `Add Custom Query`, `Edit Scope`, `Start Literature Search`. | Concept chips, first 10 Keywords, Review Parameters card, Query syntax table. | Spinner inside button; **no local error handling**. | **Works:** Transparent query auditability & quick toggle. **Problems:** Missing CSS spacing `"DomainHealthcare &..."` (`06_phase1_strategy_editor.png`); technical Boolean query syntax dominates initial screen (can be condensed under an editable "Inspect Search Queries" drawer). |
+| **P1 Corpus** (`SearchDashboard.tsx`, 599L) | Search box, DB filter, Year/Citations/Title sort + order, Abstract/PDF checkboxes, CSV/JSON links, `Modify Strategy`, `Screening & Evidence ->`. | 4 KPI cards, Provider status pills (`Partial_failure`), paginated paper cards (15/pg), `PaperModal`. | `spinner` while loading; **`console.error` only (no UI error/retry)**. | **Works:** Server pagination, clean DB border accents, provider failure visibility. **Problems:** Unbound `yearFrom`/`yearTo` dead state; raw `"Partial_failure"`; `Inspect Details` uses clickable `<h3>` (not keyboard accessible). |
+| **P2 Screening** (`ScreeningView.tsx`, 862L) | Title/author filter, 6 filter tabs, `Run Automated Screening`, per-paper Override select + notes, `Fetch PDF`, hidden `Upload PDF`, `Extract Evidence` / `Inspect Evidence`. | 6 KPI cards, criteria chips (`✓`/`✗`), expandable rationale, Doc badge, `EvidenceViewModal`. | `Loader2` spinners; **`window.alert()` on errors**; `listPapers` silently capped at 100. | **Works:** Auditable criterion-level pass/fail & human overrides. **Problems:** No pagination (`>100` papers silently hidden, e.g., `100` shown vs `147` corpus papers in `08_phase2_screening_extraction.png`); no batch "Fetch All PDFs / Extract All"; trailing `"Years: 2020-2026 •"`. |
+| **P3 Graph** (`EvidenceGraphView.tsx`, 922L) | Entity search, 8 node-type filter pills, zoom +/-/reset, drag-pan canvas, `Rebuild`, `Sync Extractions`, `Audit Report`, `Export`, `Trace Provenance`. | 8 KPIs, `<svg viewBox="0 0 1400 1000">` concentric graph, Node Inspector drawer, Provenance modal, `GraphBuildModal`. | `RefreshCw` spin; **`errorMsg` state never rendered in JSX** + `alert()`. | **Works:** Clear provenance chain (`Claim -> Verbatim Passage -> Paper`) & graph integrity modal. **Problems:** Concentric rings crush 89 papers into unreadable label soup (`10_phase3_evidence_graph.png`); legend overlaps bottom nodes; inspector prints raw `"null"` and snake_case (`DATASET_NAME`). |
+| **P4 Synthesis** (`LiteratureSynthesisView.tsx`, 1171L) | Matrix filter + sort, Gap Category & Status selects, Run A/B diff selects, Gap Review form (`accept`/`request_evidence`/`edit`/`reject`), `Run Literature Synthesis`. | 4 KPIs, Active Run summary, Comparison Matrix + CSV/MD export, Themes, CSS Trends charts, Narrative, Candidate Gaps + modal, History. | Button text swap; `isLoading` state **never rendered in JSX**; inline red error box. | **Works:** Rich multi-angle synthesis (matrix, trends, narrative, gap review + audit history). **Problems:** **White `<h1>` on light `#f8fafc` is unreadable** (`12_phase4_synthesis_overview.png`); KPI `6` gaps (cumulative) vs tab badge `3` (active run) mismatch; no CTA to Phase 5. |
+| **P5 Counterevidence** (`CounterevidenceView.tsx`, 1050L) | Gap switcher cards, `Search Counterevidence for All Gaps` / `For This Gap`, `Rebuild Profile`, 5 relevance filters, `Human Audit` modal. | Resilience banner, 4-metric breakdown, claims/queries cards, assessed publications + verbatim passage cards. | `Clock` spin on search buttons; success/error banners. | **Works:** Clear distinction between direct, partial, and related counterevidence with passage traceability. **Problems:** Very low contrast on inactive tabs (`15_phase5_assessed_publications.png`); raw `"GENERALISATION_GAP"`; irrelevant retrieval metadata renders `"Unknown Publication Title"`. |
+| **P6 Claim Verif.** (`ClaimVerificationView.tsx`, 1105L) | Gap switcher, `Verify Selected` / `Verify All Gaps`, Claim switcher, 4 sub-tabs, `Reject Mismatch`/`Restore Evidence`, 8 subgraph edge filters, Human Review form. | Verification Report counts, Run history (`.slice(0,4)`), Claim verdict box, quotes, SVG subgraph, Contradictions split-view, Audit history. | `RefreshCw` spin + `"Refreshing..."`; error/status banners. | **Works:** Contradiction pairs side-by-side & non-destructive human override preserving automated original. **Problems:** Requires manual navigation to reach; raw backend field names visible; dense 2-sidebar selection inside an already small main frame. |
+| **P7 Gap Assessment** (`GapAssessmentView.tsx`, 798L) | `Assess All Gaps & Coverage`, `Reassess Selected`, 6 sub-tabs, Sort Dimension select, Human Review form (7 actions + 6 classes + description). | 7 KPI cards, Phase 6 summary embed, 7-dim score bars, 8-dim coverage bars, Original vs. Residual Gap diff, Ranked list, Directions, Audit log. | `RefreshCw` spin + `"Loading..."`; staleness banner + `Reassess Now`. | **Works:** Clear 7-dim scoring, 8-dim coverage audit & residual refinement comparison. **Problems:** **Active tab white/lavender-on-pale-lavender unreadable** (`17_phase7_gap_assessment.png`); 7 KPI cards + 6 tabs leave single orphan items wrapping; raw prose tokens (`evidence_support=30.0/100`, `'moderate_coverage'`). |
+| **P8 Report** (`ReportGenerationView.tsx`, 825L) | Title, Scope (7), Depth (4), Citation Style (4), Authors, `Draft Outline First`, `Generate Complete Report`, `Run Quality Audit`, `Finalize`, section editor, 7 export buttons. | Readiness/Adequacy pills, 7 prerequisite KPIs, Disclosures banner, Outline toggle list, 17-section TOC + Markdown reader, Claim Traceability, 12-dim Quality audit, Exports. | Disables controls + `statusNote` banner (no visual spinner). | **Works:** Immense academic rigor (readiness gates, immutable versioning, section diffs, traceability, 12-dim quality checks, 7 exports). **Problems:** Overwhelming cockpit above the fold; Scope dropdown truncates `"Complete Report (17"`; Disclosures render Python list syntax `['crossref']`; literal `*` italics leak in Abstract (`18_phase8_report_preview.png`). |
+| **P9 Evaluation** (`EvaluationDashboardView.tsx` 1314L, `MetricDetailView.tsx` 802L) | Experiment Creator bar, Saved Runs pills, Live LLM collapsible opt-in + budget estimator, Configuration switcher, 7 tabs (`Charts`, `Explorer`, `Cases`, `Stats`, `Datasets`, `MCP/Stress`, `Human`), `JSON/CSV/MD/PDF` links. | Clickable KPI cards, dual-bar SVG chart, interactive comparison matrix, 41-metric searchable Explorer, Statistical tests, Calibration bins, MCP/Stress audit, Human rubric form + `MetricDetailView` (A–S). | Loading text banner / disabled buttons; explicit error/status strips; `latest` comparison report & `0` fabricated values. | **Works:** Best-architected section in app: genuine Metric Registry, clean formulas (`MathFormula.tsx`), full context-preserving drill-down routes, honest small-N disclosures. **Problems:** 9 metric cards & 7 tabs each wrap 1 orphan item; runner dropdown text truncates; dark slate blocks sit harshly inside light `#f0f2ff` shell; Phase 9 toolbar visually heavier than needed when inspecting an existing run. |
+
+---
+
+## 9. Research Input & Homepage Audit
+
+Detailed field-by-field audit of `frontend/src/components/ResearchForm.tsx` mapped against backend `ResearchRequestCreate` (`backend/app/schemas/research.py`):
+
+| Field | Identifier (`ResearchRequestCreate`) | Display Label | Data Type | Req / Opt | Default Value in UI | Frontend Validation Rules | Move to Expandable "Advanced" Panel? |
+|---|---|---|---|---|---|---|---|
+| **Research Topic** | `topic` | `Research Topic *` | `string` | **Required** | `'Explainable AI for Fake News Detection'` *(hardcoded)* | Non-empty trimmed (`!topic.trim()`) | **No** — Essential primary prompt |
+| **Research Objective** | `objective` | `Research Objective & Scope *` | `string` | **Required** | `'Identify limitations and verification gaps...'` *(hardcoded)* | Required, `length >= 10` | **Hybrid** — Keep visible (or auto-derive / optional expandable prompt helper if backend accepts relaxed creation, *must remain non-empty >=10 chars unless backend schema changes*) |
+| **Research Questions** | `research_questions` | `Research Questions` (`RQ1`, `RQ2`) | `string[]` | Optional | 2 hardcoded XAI strings | Filters blank trimmed strings | **Yes** — Collapsible or chip-adder ("Add specific research questions") |
+| **Domain** | `domain` | `Scientific Domain` | `string` | Optional (`nullable`) | `'Artificial Intelligence'` | `domain === 'Other' ? customDomain.trim() : domain` | **Yes** (or compact inline pill selector) |
+| **Start / End Year** | `start_year`, `end_year` | `Publication Timeframe` | `number`, `number` | Optional (defaults in UI) | `2018` to `2026` | `1990..2030`, `startYear <= endYear` | **Yes** (compact pill or advanced drawer) |
+| **Academic Databases** | `preferred_databases` | `Target Academic Databases` | `string[]` | **Required in UI** (at least 1) | All 4 (`openalex`, `semantic_scholar`, `crossref`, `arxiv`) | `preferredDbs.length > 0` | **Yes** — Safe default all-4 selected; put DB toggles in expandable settings |
+| **Max Papers** | `max_papers` | `Max Papers per Search` | `number` | Required/Bounded | `25` | Integer `5 <= n <= 100` | **Yes** — Safe default `25` in settings drawer |
+| **Citation Style** | `citation_style` | `Citation Format` | `'IEEE' \| 'APA' \| 'Harvard' \| 'ACM'` | Optional | `'IEEE'` | Fixed select | **Yes** — Safe default, editable later in Report too |
+| **Inclusion Criteria** | `inclusion_criteria` | `Inclusion Criteria (semicolon separated)` | `string[]` | Optional | Hardcoded fake-news string | Split `;`, trim, filter empty | **Already in `Advanced Options`** |
+| **Exclusion Criteria** | `exclusion_criteria` | `Exclusion Criteria (semicolon separated)` | `string[]` | Optional | Hardcoded fake-news string | Split `;`, trim, filter empty | **Already in `Advanced Options`** |
+| **Specific DOIs** | `specific_dois` | `Specific DOIs to Include` | `string[]` | Optional | `''` | Split newline/comma | **Already in `Advanced Options`** |
+| **Publication Types** | `publication_types` | *Not exposed in UI* | `string[]` | Optional | `['journal', 'conference', 'preprint']` (sent in `payload`? No—omitted, uses backend default) | — | Keep in Advanced if exposed |
+
+**Homepage Feasibility Conclusion:** Yes—a **Perplexity-style minimal homepage** (clean Topic input + concise Objective field, empty placeholders instead of prefilled fake-news defaults so users don't accidentally run sample queries, plus a crisp `"Search Settings / Advanced Criteria"` drawer preserving defaults for all 4 DBs, 2018–2026 timeframe, 25 papers, IEEE, RQs, criteria, and DOIs) is **100% feasible on the frontend without changing backend validation contracts**. Note also that 9 of 13 controls currently lack `<label htmlFor>` / `id` / `name` attributes, triggering Chromium DevTools accessibility issues.
+
+---
+
+## 10. Research Session & Project Management Audit
+
+Verified against `backend/app/api/routes/research.py`, `backend/app/models/`, `backend/app/services/persistence/repositories.py`, `HistoryModal.tsx`, `App.tsx`, and `EvaluationDashboardView.tsx`.
+
+| Capability | Classification | Evidence & Current Implementation Details | Required Work for Project-Based Workspace |
+|---|---|---|---|
+| **Create new research project** | **Fully implemented** | `POST /api/research-requests` + `createResearchRequest()` in `api.ts` | Visual restyling + empty placeholder defaults |
+| **View / list previous projects** | **Fully implemented** | `GET /api/research-requests` returns `ResearchRequestSummary[]`; displayed in `HistoryModal.tsx` (`listResearchRequests`) | Surface prominently in `My Research` view instead of hidden behind a top-right modal |
+| **Reopen completed / saved results** | **Fully implemented** (session-only state) | Clicking a card in `HistoryModal` fetches `getResearchRequest(id)` + `getSearchStrategy(id)` + `getSearchHistory(id)` and restores `dashboard` or `strategy` | Add deep-link route `/projects/:requestId` with hydration on page load so refresh preserves the project! |
+| **Resume incomplete project** | **Partially implemented** | All persisted runs (`ScreeningRun`, `GraphBuildRun`, `SynthesisRun`, `CounterevidenceSearchRun`, `ClaimVerificationRun`, `ResearchReport`) remain in SQLite per `request_id`; however, the frontend has no checklist showing which phase ran last when reopening | Build a frontend "Project Overview" hydrator fetching strategy + search + screening + graph + synthesis + report statuses for a `requestId` |
+| **Rename / edit project parameters** | **Backend-supported, NOT exposed in frontend** | `PUT /api/research-requests/{request_id}` (`update_research_request` in `research.py`) already exists in backend, **missing from `api.ts` and UI** | Add `updateResearchRequest()` to `api.ts` + inline rename/edit drawer in `My Research` / `Project Overview` |
+| **Delete project** | **Fully implemented** | `DELETE /api/research-requests/{id}` (`cascade="all, delete-orphan"`) wired to `Trash2` icon in `HistoryModal.tsx` | Replace `window.confirm`/`alert` with proper accessible confirmation modal |
+| **Duplicate / clone project** | **Not implemented** | No clone endpoint in backend or frontend | Requires new backend endpoint if desired |
+| **Save research findings / reports** | **Fully implemented** | Every phase auto-persists to `literature_review.db`; Reports preserve immutable finalized versions (`v1`–`v5`) | Visual surfacing only |
+| **Switch between projects** | **Partially implemented** | Possible via `HistoryModal`, **but wipes `selectedPaper`, `selectedEvidence`, and unsaved edits cleanly only through explicit `handleSelectSavedRequest`**, while non-Phase-9 browser tabs cannot hold separate project URLs | URL routing (`/projects/:requestId/...`) enables native browser tabs per project! |
+| **Multi-user accounts / Auth / Ownership** | **Not implemented** | Single-user local workspace; zero auth/JWT/user models | Out of scope unless multi-user deployment requested |
+| **Historical evaluation experiments** | **Fully implemented** | `Experiment`, `ExperimentRun`, `EvaluationResult` persisted in DB; `/evaluation/:experimentId` URL routing works | Ready to move directly into `Evaluation Lab` |
+
+---
+
+## 11. Frontend State Management & Coupling Analysis
+
+### Global vs. Local State Map
+* **Root State (`App.tsx`):**
+  * `activeStep` (`'form' | 'strategy' | 'dashboard' | 'screening' | 'graph' | 'synthesis' | 'counterevidence' | 'verification' | 'assessment' | 'report' | 'evaluation'`)
+  * `evalRoute` (`ParsedEvalRoute` synced with `window.location.pathname` & `popstate`)
+  * `lastDashboardTab`, `lastDashboardExpId` (Phase 9 context retention)
+  * `currentRequest` (`ResearchRequest | null` — **single source of truth for Phases 1–8**)
+  * `currentStrategy` (`SearchStrategy | null`)
+  * `lastExecution` (`SearchExecutionSummary | undefined`)
+  * Overlay state: `selectedPaper`, `selectedEvidence`, `inspectPaperTitle`, `isHistoryOpen`, `isMcpOpen`
+  * Global `isLoading` & `errorMsg` (used *only* for Intake, Strategy execute, and History open)
+* **Local Component State:** Every view from Phase 1 Corpus through Phase 9 maintains its own independent React `useState` caches (`papersData`, `screeningRun`, `graphData`, `overview`, `runs`, `assessments`, `claims`, `summary`, `activeReport`, `selectedExp`), re-fetching on mount (`useEffect` on `[requestId]`) with **zero cross-component cache**, **zero `localStorage`/`sessionStorage` usage**, and **zero theme/preference persistence**.
+* **Navigation vs. Execution Coupling:** Navigation inside Phases 1–8 is **NOT coupled to workflow execution mechanics**, *except* through `App.tsx`'s dependency on `currentRequest !== null` and URL-less `activeStep`. Moving from phase-based navigation to task-based tabs requires **zero changes to execution handlers** once `requestId` comes from the URL (`/projects/:requestId/...`).
+
+```mermaid
+flowchart TB
+    BrowserURL["window.location (/ or /evaluation/:id/metrics/:slug)"] <-->|"popstate / pushState (Eval ONLY)"| AppState["App.tsx State (activeStep, currentRequest, currentStrategy)"]
+    Sidebar["PhaseRoadmap (Click only)"] -->|"navigateStep()"| AppState
+    Header["Header Stepper / HistoryModal / New Review"] -->|"navigateStep() / load Request"| AppState
+    AppState -->|"currentRequest.id prop"| PhaseViews["Phases 1-8 Views (Local useState + useEffect refetch on mount)"]
+    AppState -->|"evalRoute props"| EvalViews["Phase 9 Dashboard & MetricDetailView (URL-synced)"]
+    PhaseViews <-->|"106 async fetch() calls"| FastAPI["FastAPI Backend + SQLite (literature_review.db)"]
+    EvalViews <-->|"Phase 9 endpoints (no mutation on view)"| FastAPI
+```
+
+---
+
+## 12. Frontend-to-Backend API Integration Audit (106 Client Functions / 147 Backend Endpoints)
+
+* **Client Architecture (`frontend/src/services/api.ts`):** All **106** helpers except `McpModal.tsx` (`fetch('/api/mcp/tools')`), Phase 9 Export `<a>` tags, and Report artifact `download_url` `<a>` links live in `api.ts` under `const API_BASE = '/api'`.
+* **HTTP Inventory by Phase (`api.ts` vs `backend/app/api/routes/`):**
+  * **Phase 1 (`research.py`, `strategy.py`, `search.py`, `papers.py`, `exports.py`, `mcp_routes.py`):** `POST/GET/DELETE /api/research-requests*` (`PUT` unused in `api.ts`), `POST/GET/PUT .../strategy`, `POST .../search`, `GET .../search-history`, `GET .../papers`, `GET /api/papers/{id}`, `GET .../export`, `GET /api/mcp/tools`.
+  * **Phase 2 (`screening_routes.py`, `document_routes.py`, `evidence_routes.py`):** `POST/GET .../screening-runs`, `GET .../screening-results`, `PUT /api/papers/{id}/screening-decision`, `POST .../retrieve-full-text`, `POST .../upload-pdf`, `GET .../document-status`, `POST/GET .../extract-evidence`, `.../evidence`, `.../evidence-passages`, `PUT /api/evidence/passages/{id}`.
+  * **Phase 3 (`graph_routes.py`):** `build`, `synchronize`, `GET evidence-graph`, `statistics`, `validation`, `build-history`, `claims/{id}/provenance` (Backend `nodes/{id}`, `query`, `entity-resolution` unused).
+  * **Phase 4 (`synthesis_routes.py`):** All 11 endpoints wired (`runs`, `overview`, `comparison` CSV/MD/JSON, `themes`, `patterns`, `candidate-gaps`, `review`, `history`).
+  * **Phase 5 (`counterevidence_routes.py`):** 11 of 23 routes used (shorthand `/api/counterevidence/...` paths used; `404` on `/profile` gracefully returns `null`; redundant alias routes `/api/gaps/{id}/counterevidence/...` unused).
+  * **Phase 6 (`claim_verification_routes.py`):** 13 of 16 endpoints wired (`claims/generate`, `start`, `runs`, `evidence-graph`, `contradictions`, `reassess`, `review`, `report`).
+  * **Phase 7 (`gap_assessment_routes.py`):** 10 of 18 routes wired (`start`, `phase7-results`, `reassess`, `gap-ranking`, `residual-gap`, `research-direction/generate`, `review`).
+  * **Phase 8 (`report_routes.py`):** 12 of 18 routes wired (`report-prerequisites`, `reports`, `outline`, `generate`, `sections/...`, `citation-style`, `validate`, `finalize`, `export` + direct `download_url`; `/report-snapshot` & `/cancel` unused in `api.ts`).
+  * **Phase 9 (`evaluation_routes.py`):** 18 of 26 routes wired (`datasets`, `snapshot`, `experiments`, `run/resume/cancel`, `llm-status/test-connection/estimate`, `mcp-benchmark`, `robustness-stress`, `human-evaluations`, `metrics/definitions*`, `experiments/{id}/metrics/{id}`).
+* **Resilience & Real-Time Capabilities (Audit Facts):**
+  * **Retrying:** None.
+  * **Timeouts / Cancellation (`AbortController`):** None in `api.ts`.
+  * **Polling / SSE / WebSockets / Background Workers:** **None exist** in either frontend or backend. `BackgroundTasks` is imported once in `counterevidence_routes.py` but never called. Long-running requests block the HTTP call until completion.
+  * **Response Validation:** TypeScript interfaces only (`as Type` casts); no runtime schema validation (no Zod/Valibot). Error parsing is inconsistent (18 functions parse `err.detail`, ~86 throw static strings).
+
+---
+
+## 13. Research Execution & Live Progress Tracking Audit
+
+Because removing `PhaseRoadmap` raises the question of how users track multi-step execution:
+
+* **Actual Source of Truth:** Individual SQLite run tables (`SearchExecution`, `ScreeningRun`, `GraphBuildRun`, `SynthesisRun`, `CounterevidenceSearchRun`, `ClaimVerificationRun`, `ResearchReport.generation_stage`, `Experiment.current_stage`) store discrete run statuses (`completed`, `failed`, `running`, `paused_quota_limit`, `partial_failure`) and timestamps/counts.
+* **What Does NOT Exist:**
+  1. **No percentage progress (`0–100%`)** exists on any Phases 1–8 table or response schema.
+  2. **No agent-level streaming events or SSE/WebSocket push** exist for UI activity feeds.
+  3. **No autonomous "single click run-all Phases 1–8" endpoint** exists in the backend.
+* **Recommended Execution & Progress Design (Strict Adherence to Actual Telemetry):**
+  * **Do NOT invent fake percentage bars** (e.g., mapping `P3 = 33%`).
+  * Instead, implement a **Task Completion Counter / Stage Stepper** driven cleanly by a client-side orchestrator or discrete stage actions: **indeterminate pulse/spinner** during active HTTP execution + **discrete stage status badges** (`Pending` / `Running...` / `Done (31 papers)` / `Failed — Retry`) inside a **temporary dismissible Activity Panel** (Notion/Linear toast/drawer style) plus a **collapsible technical log** displaying persisted timestamps, provider status pills, and error `detail` strings!
+  * Add `AbortController` support cleanly in `api.ts` for UI navigation safety (noting backend synchronous calls continue on server unless cancel endpoints like `/api/reports/{id}/cancel` or `/api/evaluation/experiments/{id}/cancel` are expanded).
+
+---
+
+## 14. Literature Library & Paper Interface Audit
+
+* **Components:** `SearchDashboard.tsx` (Step 3 corpus), `ScreeningView.tsx` (Phase 2 screening & docs), and `PaperModal.tsx`.
+* **Metadata Fields Available (`Paper` / `PaperResponse`):** Canonical `id`, `title`, `authors`, `year`, `venue`, `doi`, `abstract`, `citation_count`, `pdf_url`, `source_databases[]`, `publication_type`, `sources[]` (`PaperSource` provenance with raw URL/ID), plus screening fields (`decision`, `confidence_score`, `matched_inclusion_criteria`, `failed_exclusion_criteria`, `human_override`), document status (`pdf_retrieval_status`, `parse_status`), and structured extraction (`EvidenceRecord`: objective, problem, methodology, datasets, metrics, findings, limitations, future directions, verbatim passages).
+* **Split Brains Between Step 3 and Phase 2:** Currently a researcher must inspect papers in **two separate places**: Step 3 (`SearchDashboard`, paginated 15/pg, card view, DOI/PDF/Abstract, `PaperModal`) and Phase 2 (`ScreeningView`, unpaginated max 100 papers, screening decisions, PDF upload/fetch, extraction, `EvidenceViewModal`).
+* **Unified Literature Library Feasibility:** Existing backend endpoints (`GET .../papers`, `GET .../screening-results`, `GET /api/papers/{id}/document-status`, `GET /api/papers/{id}/evidence`) **fully support consolidating into one rich Literature Library** with Card/Table view toggle, Screening Status filter pills, search/sort/pagination, inline PDF upload/fetch, and a **dedicated Paper Detail page/drawer** combining `PaperModal` metadata/provenance + `EvidenceViewModal` extracted methods/findings/passages. **Backend addition needed only if** joint filtering across `papers` + `screening_decision` + `has_evidence` is desired server-side beyond `page_size: 100` (currently `ScreeningView` hard-caps `listPapers` at `100` without pagination).
+
+---
+
+## 15. Evidence Graph & Claim Verification Audit
+
+* **Phase 3 Graph (`EvidenceGraphView.tsx`):**
+  * **Implementation:** Custom `<svg viewBox="0 0 1400 1000">`, concentric layout across 4 radii (`0`, `260`, `450`, `660`), 14 `NODE_COLORS`, arrowheads on `SUPPORTS` (`#10b981`) vs other edges, button zoom (`0.4–2.5`) + drag-pan, 8 entity pills, substring search, Node Inspector panel, Claim Provenance trace modal, client JSON download, and `GraphBuildModal`.
+  * **Visual Bottleneck Verified (`10_phase3_evidence_graph.png`):** With 137 nodes (89 `PAPER` nodes on radius `260px`), nodes overlap nearly 100%, turning labels into illegible noise. SVG legend covers bottom nodes.
+* **Phase 6 Claim Verification (`ClaimVerificationView.tsx`):**
+  * Renders decomposed atomic claims, verdict outcomes (6 classes), evidence strength/level, elliptical SVG subgraph (`720x380`), side-by-side Cross-Paper Contradictions cards, verbatim `<blockquote>` passages, `Reject Mismatch`/`Restore` controls, and non-destructive Human Audit review form.
+* **Evidence Explorer Feasibility:** **Yes—frontend-only.** Merging Phase 3 Graph + Phase 6 Claim Verification into a unified **Evidence Explorer** with a cleaner Canvas + right-hand contextual Inspector Drawer works cleanly on existing endpoints (`/evidence-graph`, `/claims/{id}/provenance`, `/claims/{id}/evidence-graph`, `/claims/{id}/contradictions`), though replacing the concentric ring layout with a force-directed or Paper-hub clustered layout (or progressive neighborhood expansion) is strongly recommended so 80+ paper corpora remain legible.
+
+---
+
+[END OF PART 3 OF 5 -- REPLY ONLY "READY FOR PART 4".]

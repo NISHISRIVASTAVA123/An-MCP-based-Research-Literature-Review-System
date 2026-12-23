@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 from typing import Optional, List
-from sqlalchemy import select, desc
+from sqlalchemy import select, desc, update
 from sqlalchemy.orm import Session
 from backend.app.models.evidence import ExtractionRun, EvidenceRecord, EvidencePassage
 
@@ -56,7 +56,17 @@ class EvidenceRepository:
         future_work: list,
         contributions: list,
         uncertainties: list,
+        is_current: bool = True,
     ) -> EvidenceRecord:
+        if is_current:
+            self.db.execute(
+                update(EvidenceRecord)
+                .where(
+                    EvidenceRecord.paper_id == paper_id,
+                    EvidenceRecord.is_current == True,
+                )
+                .values(is_current=False)
+            )
         record = EvidenceRecord(
             extraction_run_id=extraction_run_id,
             paper_id=paper_id,
@@ -69,6 +79,7 @@ class EvidenceRepository:
             future_work=future_work,
             contributions=contributions,
             uncertainties=uncertainties,
+            is_current=is_current,
         )
         self.db.add(record)
         self.db.commit()
@@ -104,6 +115,15 @@ class EvidenceRepository:
         return passage
 
     def get_latest_evidence_by_paper(self, paper_id: str) -> Optional[EvidenceRecord]:
+        stmt_current = (
+            select(EvidenceRecord)
+            .where(EvidenceRecord.paper_id == paper_id, EvidenceRecord.is_current == True)
+            .order_by(desc(EvidenceRecord.created_at))
+            .limit(1)
+        )
+        current = self.db.scalars(stmt_current).first()
+        if current is not None:
+            return current
         stmt = (
             select(EvidenceRecord)
             .where(EvidenceRecord.paper_id == paper_id)
@@ -112,7 +132,21 @@ class EvidenceRepository:
         )
         return self.db.scalars(stmt).first()
 
-    def get_passages_by_paper(self, paper_id: str) -> List[EvidencePassage]:
+    def get_passages_by_paper(self, paper_id: str, include_historical: bool = False) -> List[EvidencePassage]:
+        if not include_historical:
+            latest = self.get_latest_evidence_by_paper(paper_id)
+            if latest is None:
+                return []
+            stmt = (
+                select(EvidencePassage)
+                .where(
+                    EvidencePassage.paper_id == paper_id,
+                    EvidencePassage.evidence_record_id == latest.id,
+                )
+                .order_by(EvidencePassage.category.asc(), EvidencePassage.page_number.asc())
+            )
+            return list(self.db.scalars(stmt).all())
+
         stmt = (
             select(EvidencePassage)
             .where(EvidencePassage.paper_id == paper_id)

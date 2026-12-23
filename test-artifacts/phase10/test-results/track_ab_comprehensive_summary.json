@@ -1,0 +1,71 @@
+{
+  "MCP_02_05_stdio_benchmark": {
+    "discovered_tools": 115,
+    "direct_stage_ms": 8.31,
+    "stdio_subprocess_stage_ms": 6579.48,
+    "trace_count": 1,
+    "secret_redacted_cleanly": true
+  },
+  "INF_01_03_sqlite_migration": {
+    "pragma_integrity_check": "ok",
+    "pragma_foreign_key_check_count": 0,
+    "pragma_journal_mode": "wal",
+    "pragma_foreign_keys": 1,
+    "pragma_busy_timeout": 5000,
+    "legacy_records_preserved": true,
+    "workflow_tables_added": 6
+  },
+  "PERF_01_03_benchmarks": {
+    "scaling_ms": {
+      "5_papers_ms": 3109.49,
+      "10_papers_ms": 4200.61,
+      "25_papers_ms": 5488.76,
+      "50_papers_ms": 6614.0
+    },
+    "avg_poll_latency_ms": 6.16,
+    "full_10_paper_ms": 4200.61,
+    "selective_recompute_ms": 570.7,
+    "recompute_savings_pct": 86.4
+  },
+  "SCI_01_to_08": {
+    "canonical_papers": 6,
+    "dedup_merged_confirmed": true,
+    "out_of_timeframe_flagged": true,
+    "irrelevant_excluded": "excluded",
+    "metadata_only_relationships_blocked": true,
+    "malformed_pdf_status": "corrupt_unreadable",
+    "scanned_pdf_status": "scanned_ocr_required",
+    "report_readiness": "ready_with_limitations"
+  },
+  "E2E_02_03_mode_parity": {
+    "auto": {
+      "gates_stopped": 0,
+      "paper_count": 2,
+      "gap_count": 2,
+      "rejected_then_regenerated": false
+    },
+    "collaborative": {
+      "gates_stopped": 3,
+      "paper_count": 2,
+      "gap_count": 2,
+      "rejected_then_regenerated": true
+    },
+    "guided": {
+      "gates_stopped": 10,
+      "paper_count": 2,
+      "gap_count": 2,
+      "rejected_then_regenerated": false
+    }
+  },
+  "HITL09_EVAL03_MCP05_06_SCI02": {
+    "hitl09_finalized_v1_immutable_checksum_match": true,
+    "hitl09_new_report_versions_created": 2,
+    "eval03_benchmark_datasets_unchanged": true,
+    "sci02_provenance_hops_verified": true,
+    "mcp05_crash_recorded_and_reconnected": true,
+    "mcp06_stdio_tools_count": 115,
+    "mcp06_rest_static_catalog_count": 115,
+    "mcp06_stdio_only_tools_count": 0,
+    "mcp06_rest_only_tools_count": 0
+  }
+}

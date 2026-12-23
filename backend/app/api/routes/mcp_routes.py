@@ -1,17 +1,20 @@
 """FastAPI routes exposing MCP tool definitions and server metadata."""
 
 from fastapi import APIRouter
+from backend.app.services.mcp.server import mcp_server
 
 router = APIRouter(prefix="/api/mcp", tags=["Model Context Protocol (MCP)"])
 
 
-@router.get("/tools")
-def list_mcp_tools():
-    """Returns metadata for all exposed academic MCP tools."""
-    return {
-        "mcp_server": "academic-literature-review-mcp",
-        "protocol_version": "2024-11-05",
-        "tools": [
+def _live_server_tools_map() -> dict:
+    try:
+        return {t.name: t for t in mcp_server._tool_manager.list_tools()}
+    except Exception:
+        return {}
+
+
+def _build_static_catalog():
+    return [
             {
                 "name": "search_openalex",
                 "description": "Searches OpenAlex works index (250M+ scientific publications)",
@@ -702,7 +705,41 @@ def list_mcp_tools():
                 "description": "Returns complete Phase 9 evaluation metrics, statistical comparisons & calibration bins",
                 "parameters": {"experiment_id": "string (required)"},
             },
+        ]
 
-        ],
+
+@router.get("/tools")
+def list_mcp_tools():
+    """Returns live-discovered MCP server tools merged with curated parameter documentation."""
+    catalog = _build_static_catalog()
+    live_map = _live_server_tools_map()
+    by_name = {}
+    for entry in catalog:
+        tname = entry["name"]
+        enriched = dict(entry)
+        live_obj = live_map.get(tname)
+        enriched["registered_live"] = live_obj is not None
+        if live_obj is not None and getattr(live_obj, "parameters", None):
+            enriched["inputSchema"] = live_obj.parameters
+        by_name[tname] = enriched
+
+    for tname, live_obj in live_map.items():
+        if tname not in by_name:
+            props = (getattr(live_obj, "parameters", None) or {}).get("properties", {})
+            by_name[tname] = {
+                "name": tname,
+                "description": (getattr(live_obj, "description", "") or "").strip(),
+                "parameters": {k: v.get("type", "any") for k, v in props.items()},
+                "inputSchema": getattr(live_obj, "parameters", None) or {},
+                "registered_live": True,
+            }
+
+    tools_list = list(by_name.values())
+    return {
+        "mcp_server": "academic-literature-review-mcp",
+        "protocol_version": "2024-11-05",
+        "tool_count": len(tools_list),
+        "live_registered_count": len(live_map),
+        "tools": tools_list,
     }
 

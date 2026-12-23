@@ -74,6 +74,19 @@ from backend.app.models.evaluation import (
     LiveLLMPrediction,
     LLMResponseCache,
 )
+from backend.app.models.workflow import (
+    ResearchWorkflowRun,
+    WorkflowStageExecution,
+    WorkflowCheckpoint,
+    WorkflowEvent,
+    HumanIntervention,
+    ArtifactLineageRecord,
+    McpInvocationTrace,
+)
+from backend.app.models.workflow_budget import (
+    WorkflowBudgetPolicy,
+    WorkflowBudgetReservation,
+)
 
 __all__ = [
     "Base",
@@ -139,4 +152,13 @@ __all__ = [
     "EvaluationResult",
     "HumanEvaluationRecord",
     "Phase9ComparisonReport",
+    "ResearchWorkflowRun",
+    "WorkflowStageExecution",
+    "WorkflowCheckpoint",
+    "WorkflowEvent",
+    "HumanIntervention",
+    "ArtifactLineageRecord",
+    "McpInvocationTrace",
+    "WorkflowBudgetPolicy",
+    "WorkflowBudgetReservation",
 ]

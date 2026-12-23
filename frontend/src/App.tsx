@@ -35,6 +35,7 @@ import { EvidenceViewModal } from './components/EvidenceViewModal';
 import { PaperModal } from './components/PaperModal';
 import { HistoryModal } from './components/HistoryModal';
 import { McpModal } from './components/McpModal';
+import { WorkflowControlModal } from './components/WorkflowControlModal';
 import { AlertCircle, FlaskConical } from 'lucide-react';
 
 interface ParsedEvalRoute {
@@ -116,6 +117,7 @@ export function App() {
   const [inspectPaperTitle, setInspectPaperTitle] = useState('');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isMcpOpen, setIsMcpOpen] = useState(false);
+  const [isWorkflowOpen, setIsWorkflowOpen] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -263,6 +265,7 @@ export function App() {
         onNewReview={handleNewReview}
         onOpenHistory={() => setIsHistoryOpen(true)}
         onOpenMcp={() => setIsMcpOpen(true)}
+        onOpenWorkflow={() => setIsWorkflowOpen(true)}
         activeStep={activeStep}
         onSelectStep={navigateStep}
       />
@@ -420,6 +423,13 @@ export function App() {
       <McpModal
         isOpen={isMcpOpen}
         onClose={() => setIsMcpOpen(false)}
+      />
+
+      <WorkflowControlModal
+        isOpen={isWorkflowOpen}
+        requestId={currentRequest?.id || null}
+        requestTopic={currentRequest?.topic}
+        onClose={() => setIsWorkflowOpen(false)}
       />
 
       {/* Academic Footer */}

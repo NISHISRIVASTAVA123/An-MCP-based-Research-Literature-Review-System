@@ -1,0 +1,180 @@
+[AUDIT REPORT PART 1 OF 5 -- DO NOT ANALYZE YET. REPLY ONLY "READY FOR PART 2" AFTER STORING THIS PART.]
+
+# Frontend UI/UX Pre-Implementation Audit Report
+
+**Project:** An MCP-Based Multi-Agent Framework for Autonomous Scientific Literature Review and Research Gap Assessment (`ResearchMind`)  
+**Audit Date:** 2026-12-19  
+**Audit Scope:** Strict read-only inspection of the existing React/TypeScript frontend, FastAPI API integration surface, database persistence capabilities, automated test/build baselines, and live multi-viewport UI screenshots. **No application source files, schemas, or evaluation records were modified.**  
+**Git Working Tree Status (at audit start):** Clean (`git status --short` returned empty).
+
+---
+
+## Table of Contents
+1. [Standalone Executive Hand-Off Summary (UI Designer & Agent Brief)](#1-standalone-executive-hand-off-summary-ui-designer--agent-brief)
+2. [Frontend Technology Stack Audit](#2-frontend-technology-stack-audit)
+3. [Complete Frontend Directory Structure & Core Controllers](#3-complete-frontend-directory-structure--core-controllers)
+4. [Existing Application Layout Audit](#4-existing-application-layout-audit)
+5. [Detailed Sidebar & Nine-Phase Timeline Analysis (Critical Priority)](#5-detailed-sidebar-and-nine-phase-timeline-analysis-critical-priority)
+6. [Complete Route Inventory & Navigation Diagram](#6-complete-route-inventory--navigation-diagram)
+7. [Current End-to-End User Journey (Steps 1–16)](#7-current-end-to-end-user-journey-steps-116)
+8. [Individual Phase UI Audit (Phases 1–9)](#8-individual-phase-ui-audit-phases-19)
+9. [Research Input & Homepage Audit](#9-research-input--homepage-audit)
+10. [Research Session & Project Management Audit](#10-research-session--project-management-audit)
+11. [Frontend State Management & Coupling Analysis](#11-frontend-state-management--coupling-analysis)
+12. [Frontend-to-Backend API Integration Audit (106 Client Functions / 147 Backend Endpoints)](#12-frontend-to-backend-api-integration-audit-106-client-functions--147-backend-endpoints)
+13. [Research Execution & Live Progress Tracking Audit](#13-research-execution--live-progress-tracking-audit)
+14. [Literature Library & Paper Interface Audit](#14-literature-library--paper-interface-audit)
+15. [Evidence Graph & Claim Verification Audit](#15-evidence-graph--claim-verification-audit)
+16. [Research-Gap Interface Audit](#16-research-gap-interface-audit)
+17. [Report Generation & Export Interface Audit](#17-report-generation--export-interface-audit)
+18. [Phase 9 Evaluation Dashboard & Metric Explorer Audit](#18-phase-9-evaluation-dashboard--metric-explorer-audit)
+19. [Existing Design System Audit](#19-existing-design-system-audit)
+20. [Reusable Component Inventory & Code Health](#20-reusable-component-inventory--code-health)
+21. [Responsiveness & Accessibility Audit (4 Viewports)](#21-responsiveness--accessibility-audit-4-viewports)
+22. [Consolidated UI/UX Problem Register](#22-consolidated-uiux-problem-register)
+23. [Frontend Performance & Bundle Audit](#23-frontend-performance--bundle-audit)
+24. [Proposed Redesign Feasibility Matrix](#24-proposed-redesign-feasibility-matrix)
+25. [Recommended Information Architecture & Page Mapping](#25-recommended-information-architecture--page-mapping)
+26. [Redesign Risk Assessment & Incremental Migration Order](#26-redesign-risk-assessment--incremental-migration-order)
+27. [Scientific & Functional Preservation Checklist](#27-scientific--functional-preservation-checklist)
+28. [Existing Automated Test & Build Baseline](#28-existing-automated-test--build-baseline)
+29. [Complete Screenshot Index (27 Captured States)](#29-complete-screenshot-index-27-captured-states)
+30. [Unresolved Questions & Final Recommendations](#30-unresolved-questions--final-recommendations)
+
+---
+
+## 1. Standalone Executive Hand-Off Summary (UI Designer & Agent Brief)
+
+This section provides a self-contained ~1,800-word technical brief summarizing every constraint, capability, dependency, and risk needed to plan the **Perplexity × Notion × Linear** frontend redesign without breaking any scientific workflow.
+
+### 1.1 Current Technology Stack & Tooling
+The frontend is a minimal **React 19.3.1 + TypeScript 5.9.3** single-page application bundled with **Vite 6.4.6** (`dist/assets/index-vMpm4rC7.js` = `678.66 kB`, single unsplit JS chunk; `dist/assets/index-BMMYR035.css` = `9.98 kB`). The only other runtime dependencies are **`lucide-react` (`0.475.0`)**, **`clsx` (`2.1.1`)**, and **`@rollup/wasm-node` (`4.68.2`)**. There is **no Tailwind CSS**, **no router library** (`react-router` is not installed), **no client/server state library** (no Redux/Zustand/React Query), **no charting or graph library** (SVG bar charts, reliability plots, and radial evidence graphs are hand-coded), **no KaTeX/MathJax binary** (`MathFormula.tsx` renders typographic JSX nodes), **no frontend test runner** (Vitest/Jest/Playwright are absent), and **no ESLint/Prettier**. All HTTP calls use native `fetch()` in a single `frontend/src/services/api.ts` module exposing **106 functions** mapped to Vite's `/api -> http://127.0.0.1:8000` dev proxy and FastAPI's SPA fallback in production (`backend/app/main.py`).
+
+### 1.2 Current Layout, Navigation Architecture & Sidebar Timeline Dependency
+The global shell in `frontend/src/App.tsx` renders a sticky top `<Header>` (`64px` height on desktop), a `.two-col-layout` CSS Grid (`280px 1fr`), `<main className="work-main">`, an academic `<footer>`, and 4 root-level overlays (`PaperModal`, `EvidenceViewModal`, `HistoryModal`, `McpModal`).
+
+A critical finding of this audit is that the **9-phase sidebar (`frontend/src/components/PhaseRoadmap.tsx`) is 100% presentational plus manual step-switching, with ZERO backend execution logic or live state tracking**:
+1. Its `PHASES` array hardcodes `P1`–`P8` as `{ active: false, done: true }` and `P9 Benchmark Evaluation` as `{ active: true, done: false }`, ignoring `currentRequest` completely.
+2. `P9 Benchmark Evaluation` remains highlighted as active even when viewing Step 1 Intake (`ResearchForm`) or Phases 1–8.
+3. Its footer still displays `"Phases 2–9 unlock as the framework is developed"` while the top header pill says `"PHASE 9 COMPLETE"`.
+4. Neither `PhaseRoadmap.tsx` nor `Header.tsx` controls prerequisites, polls tasks, triggers API calls, or blocks navigation. Instead, `Header.tsx` computes green checkmarks trivially from `i < STEPS.findIndex(s => s.id === activeStep)`—meaning clicking `4 Screening` or `11 Benchmark` marks earlier steps green even when no research request exists!
+5. Clicking `P2–P8` in the sidebar without a loaded `currentRequest` triggers conditional guards in `App.tsx` (`activeStep === 'screening' && currentRequest && ...`), producing a **completely blank white/lavender screen** (`27_unloaded_phase_empty_state.png`).
+6. On tablet (`768x1024`) and mobile (`390x844`), `PhaseRoadmap.tsx`'s inline `style={{ display: 'flex' }}` overrides `.sidebar-col { display: none; }` in `index.css`, stacking a ~`757px` full-width navy sidebar *above* `<main>` and pushing 100% of the actual workspace off the first screen.
+
+**Conclusion on Timeline Removal:** Removing `PhaseRoadmap.tsx` is **completely safe without refactoring backend or execution state**, provided its navigation responsibility (`navigateStep` into `dashboard`, `screening`, `graph`, `synthesis`, `counterevidence`, `verification`, `assessment`, `report`, `evaluation`) is re-housed into project-scoped workspace tabs + global navigation, and every view renders an explicit empty/project-selector state when `currentRequest === null`.
+
+### 1.3 Routing & Persistence Reality Check
+- **Routing:** Only Phase 9 Evaluation has true URL routes (`/evaluation`, `/evaluation/:experimentId`, `/evaluation/:experimentId/metrics/:metricSlug`, `/evaluation/:experimentId/runs/:runId/metrics/:metricSlug`), parsed manually via regex in `App.tsx` (`parseEvaluationLocation`) and served on hard refresh by FastAPI's SPA fallback (`backend/app/main.py`). **Phases 1–8 have zero URL routes**—they live entirely in React component state (`activeStep`, `currentRequest`), so browser refresh loses the active research project and returns to Step 1 (`/`).
+- **Project Persistence & History:** The backend *already* persists full `ResearchRequest` records in SQLite (`literature_review.db`) with cascade deletion, plus versioned `ResearchReport` records (`report_version`, `is_current`, `is_stale`) and per-section immutable revisions. Currently `HistoryModal.tsx` exposes **List**, **Reopen**, and **Delete**. **Rename/Edit** (`PUT /api/research-requests/{request_id}`) is **already implemented in the backend (`research.py`)** but not yet wired in `api.ts`. **Project Duplication** and **User Authentication** do **not** exist in either frontend or backend.
+- **Autonomous vs. Manual Execution:** Crucially, the backend **does NOT have a single end-to-end "run Phases 1–8 autonomously" pipeline endpoint**, nor any background worker queue (Celery/RQ/APScheduler), WebSockets, SSE streams, or numeric progress percentage columns. Every phase (`strategy -> search -> screening -> extraction -> graph -> synthesis -> counterevidence -> verification -> coverage & gap assessment -> report`) executes via discrete per-phase synchronous/`async` FastAPI POST requests returning DB-persisted run records.
+
+### 1.4 Existing UI/UX System & Top Usability Findings
+Visually, the frontend suffers from **severe aesthetic fragmentation**: Phase 1 intake/strategy/corpus and modals use light `.card` styling (`#ffffff` on `#f0f2ff`), Phases 4–7 mix bright `#f0f2ff` outer backgrounds with dark cards, Phase 8–9 render deep dark-slate cards (`#0f172a`/`#1e293b`), and **color contrast breaks in several screens**:
+- **Phase 4 (`LiteratureSynthesisView.tsx`):** White `<h1>` (`#fff`) sits directly on light `#f8fafc` background (`12_phase4_synthesis_overview.png`), rendering the title nearly invisible.
+- **Phase 7 (`GapAssessmentView.tsx`):** The active sub-tab renders pale lavender text on a pale lavender background (`17_phase7_gap_assessment.png`).
+- **Phase 5 (`CounterevidenceView.tsx`):** Inactive sub-tabs have faint light-gray text on light background (`15_phase5_assessed_publications.png`).
+- **Header (`Header.tsx`):** The 11-step bar clips behind the right action buttons at **every tested viewport** (`1440px`, `1280px`, `768px`, `390px`).
+- **React Bug Risk (Critical Latent Crash):** Four modals (`PaperModal.tsx`, `EvidenceViewModal.tsx`, `HistoryModal.tsx`, `McpModal.tsx`) execute `if (!openOrData) return null;` *before* calling `useState`/`useEffect`. When a mounted modal transitions from closed (`null`/`false`) to open, React 19 hook counts change, risking a fatal Rules-of-Hooks crash depending on mount conditions.
+- **Accessibility:** Zero ARIA modal roles (`role="dialog"`/`aria-modal`), no Escape-key closing, no `ErrorBoundary`, `<th ...>` missing `scope="col"`, 9 unlabeled form inputs on `/`, `h1` omitted or skipped in 8 views, and broken template literal `title` attributes (`")} view"`).
+- **Academic & Domain Integrity:** Phase 9 Metric Explorer *is* genuinely implemented (33 backend metrics / 41 client catalog entries, clickable cards, typographic LaTeX formulas, Context Switchers, 6-class confusion matrices, 5-bin calibration diagrams, baseline/ablation charts, `0` fabricated values). However, upstream Phases 2–8 still expose raw snake_case enum tokens (`Partial_failure`, `GENERALISATION_GAP`, `'moderate_coverage'`, `['crossref']`) and dense unpaginated lists (`ScreeningView` caps `page_size: 100` silently without pagination UI).
+
+### 1.5 Recommended Redesign Direction & Risks
+A **Perplexity × Notion × Linear** workspace is **highly feasible**, with the vast majority (`~85%`) achievable via **frontend-only restructuring**:
+- **Recommended Global Nav:** `Home / New Research` (Perplexity-style clean prompt box with expandable criteria/DBs), `My Research` (persistent workspace project hub), `Evaluation Lab` (`/evaluation` & `/evaluation/:id/metrics/:slug` preserved verbatim), `MCP Tools` & `Settings/Help`.
+- **Recommended Project Workspace (`/projects/:requestId/...`):** Contextual sub-nav with `Overview`, `Literature` (Corpus + Screening + PDF/Evidence inspector), `Evidence Graph & Claims` (Phase 3 Graph + Phase 6 Claim Verification), `Research Gaps` (Phase 4 Candidates + Phase 5 Counterevidence + Phase 7 Coverage/Ranking), and `Report` (Phase 8 reader/editor/exporter).
+- **Frontend vs. Backend Scope:** Removing the timeline, adding URL routes for projects (`/projects/:id/:tab`), building a client-side step-runner ("Run Next Stage" or chained sequential stage runner with clear stage stepper + collapsible technical logs), fixing contrast/ARIA/Rules-of-Hooks, splitting the `678 kB` bundle with `React.lazy`, and creating unified design tokens require **zero backend changes**. Only **true background autonomous orchestration**, **real-time % streaming**, **server-side pagination on Phase 2–7 tables**, **project duplication**, or **project search/filtering beyond `skip`/`limit`** require backend additions (plus wiring existing `PUT /api/research-requests/{id}` for rename).
+- **Verification Baseline:** Backend pytest suite passes **`143 passed, 0 failed, 0 skipped`** (`191.73s`), frontend Vite+TS build passes cleanly (`0` errors), and live Chrome DevTools inspection confirms **`0` runtime JS errors** and **`0` failed HTTP (`>=400`) requests**.
+
+---
+
+## 2. Frontend Technology Stack Audit
+
+Inspected from `frontend/package.json`, `frontend/package-lock.json`, `frontend/tsconfig.json`, `frontend/vite.config.ts`, `frontend/index.html`, and source imports across `frontend/src/`.
+
+| Category | Technology / Package | Declared (`package.json`) | Resolved (`package-lock.json`) | Current Purpose & Usage | Retain? & Notes |
+|---|---|---|---|---|---|
+| UI Framework | `react`, `react-dom` | `^19.0.0` | `19.3.1` | Core rendering, hooks (`useState`, `useEffect`, `useMemo`, `useRef`) across all 20 components (`App.tsx`, `main.tsx`). | **Retain.** Modern React 19; fix Rules-of-Hooks early returns in 4 modals before adding strict ESLint `react-hooks`. |
+| Language & Type Check | `typescript` (`@types/react`, `@types/react-dom`) | `^5.7.0` (`^19.0.0`) | `5.9.3` | Strict mode (`"strict": true`), though `"noUnusedLocals": false` and `"noUnusedParameters": false` in `tsconfig.json`. Several files use `any` in state/handlers (`api.ts`, `McpModal.tsx`, `EvaluationDashboardView.tsx`). | **Retain.** Enable `noUnusedLocals` incrementally to clean dead imports (`getGapCounterevidencePublications`, `startSingleGapAssessment`). |
+| Build Tool & Dev Server | `vite`, `@vitejs/plugin-react`, `@rollup/wasm-node` | `^6.2.0`, `^4.3.4`, `^4.68.2` | `6.4.6`, —, `4.68.2` | Fast HMR dev server on `:5173` proxying `/api -> http://127.0.0.1:8000`; builds production `frontend/dist/`. | **Retain.** Works reliably on Windows (`@rollup/wasm-node` avoids native binary issues). Add code-splitting via `React.lazy`. |
+| Icon Library | `lucide-react` | `^0.475.0` | `0.475.0` | Consistent vector UI icons used across all components (`Header`, `PhaseRoadmap`, Phases 1–9, modals). | **Retain.** Lightweight tree-shaken SVGs, matches Linear/Notion aesthetic cleanly. |
+| Class Utility | `clsx` | `^2.1.1` | `2.1.1` | Conditional CSS class joining (imported minimally; most components use template literals or inline styles). | **Retain** (or expand usage when eliminating inline styles). |
+| Routing Library | *None* (`window.history.pushState` + regex) | — | — | `App.tsx` manually parses `/evaluation*` paths; Phases 1–8 have **no routes** (`activeStep` state only). | **Recommend evaluating** lightweight routing (`react-router-dom`) *or* extending `App.tsx`'s router to handle `/projects/:id/:section` cleanly with browser history. |
+| Global / Server State | *None* (React `useState` + `useEffect`) | — | — | `App.tsx` holds `currentRequest`, `currentStrategy`, active step; each phase fetches via `api.ts` `fetch()` on mount. | **Evaluate:** Keep simple context/hooks or adopt lightweight request caching (`@tanstack/react-query`) only if cross-tab navigation re-fetching becomes noisy. |
+| API Communication | Native Fetch API (`frontend/src/services/api.ts`) | Built-in | Built-in | 106 exported `fetch()` wrappers & URL builders against `/api`. No retry/timeout/`AbortController`. | **Retain wrapper pattern**, add shared `apiFetch` helper with `AbortController` & unified error extraction during refactor. |
+| CSS & Styling | Vanilla CSS (`frontend/src/index.css`) + inline `style={{}}` | Built-in | Built-in | Mix of `:root` CSS variables/classes (`.card`, `.btn`, `.badge`) and heavy per-component inline `style` objects. **No Tailwind/CSS Modules.** | **Standardize:** Either formalize semantic design tokens in CSS variables/CSS Modules or introduce Tailwind deliberately if approved. |
+| Charts & Visualizations | Custom inline `<svg>` & HTML/CSS bars | Built-in | Built-in | `EvaluationDashboardView` (grouped bar SVG), `MetricDetailView` (horizontal bar SVG + 5-bin calibration scatter SVG), `LiteratureSynthesisView` (CSS progress/year bars). | **Retain for simple charts;** works cleanly with zero bloat. Consider lightweight helper abstractions if new multi-series charts are added. |
+| Knowledge Graph Viz | Custom inline `<svg>` (`EvidenceGraphView`, `ClaimVerificationView`) | Built-in | Built-in | Hand-coded concentric circular layout (`viewBox="0 0 1400 1000"` in Phase 3; `720x380` in Phase 6). Overlaps severely at 89+ Paper nodes. | **High-value upgrade candidate:** Keep SVG for small subgraphs or adopt a lightweight force/DAG layout (`elkjs`, `d3-force`, or canvas/WebGL) to fix node overlapping. |
+| Math Rendering | Custom JSX TeX Parser (`MathFormula.tsx`) | Custom | Custom | Renders stacked `\frac`, `\binom`, `\sum`, `\hat`, `\bar`, subscripts/superscripts with ARIA labels. | **Retain.** Zero-dependency, fast, offline-safe, verified working in Phase 9 audit. |
+| Markdown / Report Preview | Custom line parser (`FormattedSectionMarkdown` in `ReportGenerationView.tsx`) | Custom | Custom | Parses `#–####`, pipe tables, `>` quotes, `-`/`*`/`1.` lists, `**bold**`, `` `code` ``, stripping HTML comments. | **Retain or upgrade cautiously:** Does not support links `[text](url)`, italic `*...*` (literal `*` leaked into Phase 8 Abstract in `18_phase8_report_preview.png`), or footnotes. |
+| PDF / Document Preview | Native `<a>` download / backend PyMuPDF/DOCX generation | Backend | Backend | Frontend does not render PDFs in-browser (`ReportGenerationView` exports and links to `/api/report-exports/{id}/download`; `SearchDashboard` links externally to PDF URLs). | **Retain** download links; optionally embed native `<iframe>`/`<object>` preview if PDF inline viewing is desired. |
+| Theme System | *None* (fixed light shell + ad-hoc dark feature panels) | — | — | Only Light shell (`#f0f2ff`) + dark gradient hero/cards exists. No theme provider or toggle. | **Implement** unified CSS custom-property theme tokens (Light default + optional Dark mode) during redesign. |
+| Typography | Google Fonts (`index.html`) | External CDN | — | `Inter` (300–800), `Sora` (400–800), `JetBrains Mono` (400–500) loaded via `<link>` in `frontend/index.html`. | **Retain.** Matches modern academic/Linear aesthetic well; add local font fallback safety for offline environments. |
+| Testing / Linting | *None* in `frontend/` | — | — | Zero unit/component tests, no ESLint, no Prettier. | **Gap:** Recommend adding `vitest` + `@testing-library/react` + ESLint alongside redesign. |
+
+---
+
+## 3. Complete Frontend Directory Structure & Core Controllers
+
+```text
+frontend/
+├── index.html                          # Document entry point; loads Inter, Sora, JetBrains Mono Google Fonts
+├── package.json                        # Minimal Vite + React 19 + TS 5.7 + lucide-react + clsx manifest
+├── package-lock.json                   # Exact lockfile (React 19.3.1, Vite 6.4.6, TypeScript 5.9.3)
+├── tsconfig.json                       # TS config (ES2020, strict: true, noUnusedLocals: false)
+├── vite.config.ts                      # Dev server (:5173) with `/api -> http://127.0.0.1:8000` proxy
+└── src/
+    ├── main.tsx                        # React 19 StrictMode root mount (`#root`) + imports `index.css`
+    ├── index.css                       # Global design tokens (`:root`), buttons, badges, `.two-col-layout`, `.work-main`, modal styles
+    ├── App.tsx                         # Root shell, global state, phase router (`activeStep`), manual `/evaluation*` URL parser, modals, footer
+    ├── components/
+    │   ├── Header.tsx                  # Sticky top navbar: brand pill (`PHASE 9 COMPLETE`), 11-step bar, MCP Tools / History / New Review actions
+    │   ├── PhaseRoadmap.tsx            # Left 280px sidebar timeline (P1–P9): static hardcoded `done`/`active` status + click navigation
+    │   ├── ResearchForm.tsx            # Step 1 / Phase 1 intake form (core research details, RQs, search config, advanced options)
+    │   ├── StrategyEditor.tsx          # Step 2 / Phase 1 search strategy viewer, concept/keyword badges, & per-DB query editor
+    │   ├── SearchDashboard.tsx         # Step 3 / Phase 1 retrieved corpus dashboard, provider badges, search/filter/sort, paginated paper cards
+    │   ├── ScreeningView.tsx           # Phase 2 automated screening, human overrides, PDF fetch/upload, & structured extraction triggers
+    │   ├── EvidenceGraphView.tsx       # Phase 3 custom SVG knowledge graph canvas, concentric layout, node inspector, & provenance trace
+    │   ├── LiteratureSynthesisView.tsx # Phase 4 synthesis overview, paper matrix, themes, trends, narrative, candidate gaps, & history
+    │   ├── CounterevidenceView.tsx     # Phase 5 resilience profile, claims/queries, assessed publications, & ground-truth passage inspector
+    │   ├── ClaimVerificationView.tsx   # Phase 6 atomic claim verification, evidence subgraph SVG, contradictions, & human audit review
+    │   ├── GapAssessmentView.tsx       # Phase 7 7-dim scoring, 8-dim coverage, residual formulation, ranking, directions, & review
+    │   ├── ReportGenerationView.tsx    # Phase 8 prerequisite readiness, outline editor, markdown section preview/edit, traceability, quality & export
+    │   ├── EvaluationDashboardView.tsx # Phase 9 benchmark runner, Live LLM opt-in panel, metric cards, charts, stats, datasets, stress, human eval
+    │   ├── MetricDetailView.tsx        # Dedicated Phase 9 reusable metric explorer page (sections A–S, confusion matrix, reliability plot)
+    │   ├── MathFormula.tsx             # Custom zero-dependency TeX-to-JSX typographic renderer
+    │   ├── PaperModal.tsx              # Paper metadata, source provenance, BibTeX/plain copy, & raw JSON inspection modal
+    │   ├── EvidenceViewModal.tsx       # 6-tab extracted paper evidence & passage verification/flagging modal
+    │   ├── GraphBuildModal.tsx         # Phase 3 graph integrity audit & build-batch history modal
+    │   ├── HistoryModal.tsx            # Saved ResearchRequest list, reopen trigger, & cascade delete modal
+    │   └── McpModal.tsx                # Read-only MCP tool directory inspector (`fetch('/api/mcp/tools')`)
+    ├── services/
+    │   └── api.ts                      # Centralized 106-function HTTP API client (`fetch` wrappers & export URL builders)
+    ├── types/
+    │   ├── index.ts                    # Phase 1 & 2 types (`ResearchRequest`, `SearchStrategy`, `Paper`, `Screening*`, `EvidenceRecord`)
+    │   ├── graph.ts                    # Phase 3 types (`EvidenceGraphData`, `GraphNode`, `GraphEdge`, `ProvenanceChain`, `GraphValidationRecord`)
+    │   ├── synthesis.ts                # Phase 4 types (`SynthesisRun`, `SynthesisOverview`, `CandidateResearchGap`, `ComparisonRow`)
+    │   ├── counterevidence.ts          # Phase 5 types (`CounterevidenceClaim`, `CounterevidenceQuery`, `CounterevidenceAssessment`, `Profile`)
+    │   ├── claimVerification.ts        # Phase 6 types (`AtomicClaim`, `ClaimEvidenceSubgraph`, `VerificationOutcome`, `ClaimVerificationReport`)
+    │   ├── gapAssessment.ts            # Phase 7 types (`ResearchGapAssessment`, `LiteratureCoverageAssessment`, `ResidualGap`, `GapRanking`)
+    │   ├── report.ts                   # Phase 8 types (`ReportPrerequisites`, `ResearchReportDetail`, `ReportSection`, `ReportClaim`, `ReportExport`)
+    │   └── evaluation.ts               # Phase 9 types (`ExperimentDetail`, `BenchmarkDataset`, `MetricDefinition`, `MetricDetailResponse`, etc.)
+    └── utils/
+        ├── metricFormatters.ts         # Numeric, percentage, latency, p-value, CI, config display name & gap classification formatters
+        └── metricRegistry.ts           # Static 41-metric catalog, alias/slug lookup (`resolveClientMetricMeta`), and deep-link URL builder
+```
+
+*Excluded directories:* `frontend/node_modules/` and `frontend/dist/`. There are no test, hooks, store, context, or local image asset directories.
+
+### Primary Control Files Summary
+* **Application Layout & Shell:** `frontend/src/App.tsx` & `frontend/src/index.css`
+* **Sidebar & Timeline:** `frontend/src/components/PhaseRoadmap.tsx`
+* **Header:** `frontend/src/components/Header.tsx`
+* **Navigation & Routing:** `navigateStep`, `navigateEvaluationUrl`, `parseEvaluationLocation` inside `App.tsx` (plus backend `spa_fallback` in `backend/app/main.py`)
+* **Research Workflow & State:** `activeStep`, `currentRequest`, `currentStrategy`, `lastExecution` inside `App.tsx`
+* **Report Rendering:** `frontend/src/components/ReportGenerationView.tsx`
+* **Evidence Graph Rendering:** `frontend/src/components/EvidenceGraphView.tsx` & `ClaimVerificationView.tsx`
+* **Evaluation & Metric Detail:** `EvaluationDashboardView.tsx`, `MetricDetailView.tsx`, `metricRegistry.ts`
+
+---
+
+[END OF PART 1 OF 5 -- REPLY ONLY "READY FOR PART 2".]

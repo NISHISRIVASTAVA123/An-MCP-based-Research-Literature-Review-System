@@ -61,6 +61,7 @@ class EvidenceRecord(Base):
 
     is_human_edited: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     human_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_current: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now)

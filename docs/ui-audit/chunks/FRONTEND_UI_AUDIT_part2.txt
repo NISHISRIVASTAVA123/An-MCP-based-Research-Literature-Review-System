@@ -1,0 +1,148 @@
+[AUDIT REPORT PART 2 OF 5 -- DO NOT ANALYZE YET. REPLY ONLY "READY FOR PART 3" AFTER STORING THIS PART.]
+
+## 4. Existing Application Layout Audit
+
+### Shell Hierarchy (`App.tsx` lines 259–443)
+```text
+div.app-shell (flex column, min-height: 100vh)
+├── <Header /> (sticky top: 0, z-index: 40, height/min-height: 64px, dark indigo gradient)
+├── [Optional Error Banner] (`errorMsg` in #fef2f2 red strip, dismissible)
+├── div.two-col-layout (CSS Grid: `280px 1fr`, min-height: calc(100vh - 64px))
+│   ├── <PhaseRoadmap /> (`aside.sidebar-col`, 280px fixed track on desktop, `padding: 1.5rem 1rem`)
+│   └── <main className="work-main"> (`flex: 1; min-width: 0; background: #f0f2ff; padding: 2rem 2.5rem` [0.85rem <=768px])
+│       └── Conditionally mounted active phase view (`ResearchForm` .. `EvaluationDashboardView` / `MetricDetailView`)
+├── <PaperModal /> | <EvidenceViewModal /> | <HistoryModal /> | <McpModal /> (z-index: 50 overlays)
+└── <footer> (sticky bottom of flex shell, white `#fff`, border-top `#e2e8f0`, padding `0.85rem 1.5rem`)
+```
+
+### Key Layout Characteristics & Findings
+* **Dimensions & Spacing:** Desktop container `.app-container` caps at `max-width: 1420px; padding: 0 1.5rem`. Work area `.work-main` uses `padding: 2rem 2.5rem` on `>768px` and `0.85rem` on `<=768px`, though most inner phase cards enforce their own `maxWidth` (`1180px` in `MetricDetailView`, none in `ReportGenerationView` or `EvaluationDashboardView`), creating slight visual width shifts between views.
+* **Fixed vs. Scrollable Regions:** `<Header>` is `position: sticky; top: 0;`. Neither `<PhaseRoadmap>` nor `<main>` creates independent scrollable panes—the entire document body scrolls vertically together. (In `01_homepage_intake_and_sidebar.png` / `19_phase9_evaluation_dashboard.png`, when `<main>` grows very tall, the bottom of `PhaseRoadmap` stretches via `minHeight: '100%'` with empty dark-navy space between `P9` and the bottom note.)
+* **Collapsible Sidebar:** **Not supported.** There is no collapse toggle state or rail mode on desktop (`280px` permanent column).
+* **Mobile / Tablet Breakpoints (`index.css` lines 466–474):**
+  * `@media (max-width: 1024px)` intends to collapse `.two-col-layout` to `1fr` and hide `.sidebar-col { display: none; }`. **BROKEN IN PRACTICE:** `PhaseRoadmap.tsx` sets `style={{ ..., display: 'flex' }}` inline, overriding the CSS rule so the sidebar remains visible as a full-width `757px`-tall stacked block above `<main>` on `768px` and `390px` viewports (`24_tablet_768x1024.png`, `25_mobile_390x844_homepage.png`).
+  * Moreover, even if `.sidebar-col` hid properly, **there is no hamburger menu or drawer**, leaving users on `<=1024px` dependent entirely on the clipped horizontal step bar in `<Header>`.
+* **Global Notifications, Loading & Error Boundaries:**
+  * Only `App.tsx` steps 1–3 (`handleCreateRequest`, `handleExecuteSearch`, `handleSelectSavedRequest`) share the global top red error banner and full-button `.spinner`. Phases 2–9 each implement separate local `isLoading`, `errorMsg`, and alert boxes—meaning some views (`SearchDashboard`, `McpModal`, `GraphBuildModal`, `EvidenceViewModal`, `ScreeningView` `loadData`) fail silently to `console.error` or block the browser with `window.alert()`.
+  * **No React `ErrorBoundary`** wraps `<App />` or `<main>`, so any render exception (such as the Rules-of-Hooks violation in modals or malformed backend data) crashes the entire React tree to a blank screen.
+* **Breadcrumbs:** Only `MetricDetailView.tsx` has breadcrumbs (`Evaluation > Experiment > Metric Explorer > [Metric]`). No breadcrumb exists in Phases 1–8 to show which project (`topic`) or sub-section is active.
+
+---
+
+## 5. Detailed Sidebar & Nine-Phase Timeline Analysis (Critical Priority)
+
+This section dissects `frontend/src/components/PhaseRoadmap.tsx` (lines 1–151), its interaction with `frontend/src/components/Header.tsx` (lines 12–118), and `frontend/src/App.tsx`.
+
+### 5.1 How the Sidebar & Timeline Work Today
+* **Location:** Implemented in `PhaseRoadmap.tsx`, rendered inside `App.tsx` line 291 inside `.two-col-layout`.
+* **Phase Definitions (`PhaseRoadmap.tsx` lines 7–53):** Static module-level constant `PHASES` (9 entries `P1`–`P9`). Notice **Steps 1 (`Input`) and 2 (`Strategy`) have NO entries in `PhaseRoadmap.tsx`** — `P1 Literature Retrieval` maps directly to `stepId: 'dashboard'`.
+* **Phase Completion & Active Selection:**
+  * Every item in `PHASES` has **hardcoded booleans**: `P1`–`P8` have `active: false, done: true` (using `CheckCircle2` green icon + muted `#10b981` circle), while `P9 Benchmark Evaluation` has `active: true, done: false` (cyan `FlaskConical` icon + pulsing cyan dot).
+  * `PhaseRoadmapProps` accepts `{ currentActiveStep, onSelectStep }`. When rendering, `isCurrentView = phase.stepId && currentActiveStep === phase.stepId` adds class `active` (slightly lighter purple highlight box), **yet `phase.active` (`true` only on `P9`) still controls the bright white text, bright cyan circle, and pulsing status dot**, so `P9 Benchmark Evaluation` looks "currently active/running" at all times, including on `/`!
+* **Click Behavior & Prerequisites:**
+  * Clicking any `P1–P9` row invokes `onSelectStep(phase.stepId)` -> `navigateStep(step)` in `App.tsx`, which unconditionally runs `setActiveStep(step)` (and `pushState('/evaluation...')` only if `step === 'evaluation'`).
+  * **Does navigation check phase completion or prerequisites?** **NO.** Users can jump directly to `P8 Report Generation` or `P2 Screening` before creating or loading any research request—triggering the blank `<main>` screen (`27_unloaded_phase_empty_state.png`) because `App.tsx` guards `<ScreeningView />` through `<ReportGenerationView />` behind `&& currentRequest`.
+* **Parallel Top Header Stepper (`Header.tsx` lines 12–118):**
+  * `Header.tsx` renders a *second, conflicting* 11-step horizontal timeline (`1 Input` through `11 Benchmark`).
+  * Unlike `PhaseRoadmap`, `Header.tsx` computes `isDone = i < activeIdx` where `activeIdx = STEPS.findIndex(s => s.id === activeStep)`. Consequently, clicking `6 Synthesis` turns Steps 1–5 green even if no search or graph build was ever executed!
+  * As observed in screenshots `01`–`26`, the 11-step horizontal bar overflows and clips at `7 Coun` at `1440px` desktop behind the right-side action buttons (`MCP Tools`, `History`, `New Review`).
+
+### 5.2 Classification of All Timeline Responsibilities
+
+| Responsibility Area | Implemented in `PhaseRoadmap.tsx`? | Implemented in `Header.tsx` Stepper? | Actual Code Reference | Classification |
+|---|---|---|---|---|
+| **1. Purely visual presentation** | **Yes** (`PHASES` metadata, green checkmarks, `P9` pulse dot, `"Phases 2–9 unlock..."` footer) | **Yes** (11-step circles, connector lines, `activeIdx` visual checkmarks) | `PhaseRoadmap.tsx:7-53, 91-147`; `Header.tsx:78-118` | **Purely visual presentation** (misleadingly static) |
+| **2. Navigation** | **Yes** (calls `onSelectStep(phase.stepId)` directly to change `activeStep`) | **Yes** (calls `onSelectStep(step.id)`) | `PhaseRoadmap.tsx:87`; `Header.tsx:85`; `App.tsx:137-147` | **Navigation** |
+| **3. Workflow state management** | **No** (does not read `currentRequest` or store completion) | **No** (fakes `isDone` by array index) | `App.tsx:103-112` owns `currentRequest`/`currentStrategy` | *Not in timeline* |
+| **4. Backend execution control** | **No** (triggers 0 API calls) | **No** (triggers 0 API calls) | `api.ts` calls happen in `App.tsx` & each Phase view | *Not in timeline* |
+| **5. Progress reporting** | **No** (static `done: true` / `active: true` text) | **No** | No global progress store exists | *Not in timeline* |
+| **6. Error reporting** | **No** | **No** | Local error banners inside `App.tsx` & Phase views | *Not in timeline* |
+| **7. Other dependencies** | None; no other component imports or reads state from `PhaseRoadmap` | Only receives `activeStep` + click callbacks from `App.tsx` | Verified via project-wide structure | **Zero downstream coupling** |
+
+### 5.3 Impact of Immediate Removal & Safe Decoupling Plan
+* **What happens if `PhaseRoadmap.tsx` is removed right now?**
+  1. Nothing breaks in `ResearchForm`, `StrategyEditor`, Phase 1–8 components, Phase 9 components, `api.ts`, or the backend.
+  2. However, **because `Header.tsx`'s step strip clips Steps 8–11 (`Verify Claims`, `Gap Assessment`, `Report`, `Benchmark`) behind action buttons on `1440px` laptops/desktops, users would immediately lose visible mouse access to Phases 6–9** (unless stepping manually via per-view CTA buttons like `Explore Evidence Graph ->`, which currently stop after Phase 3!). Note that Phases 4 (`LiteratureSynthesisView`), 5 (`CounterevidenceView`), 6 (`ClaimVerificationView`), and 7 (`GapAssessmentView`) render **zero `"Proceed to next phase ->"` buttons** of their own—without the sidebar, a user in `Synthesis` cannot reach `Counterevidence`, `Verify Claims`, `Gap Assessment`, `Report`, or unclipped `Benchmark`!
+* **Required Relocation Before Removing `PhaseRoadmap.tsx`:**
+  1. Move `dashboard`, `screening`, `graph`, `synthesis`, `counterevidence`, `verification`, `assessment`, `report` navigation into a clear **project workspace sub-navigation** (e.g., `Overview | Literature | Evidence | Research Gaps | Report`, exposing nested views inside each domain tab).
+  2. Move `evaluation` (`Benchmark Evaluation`) into **global top-level navigation** (`Evaluation Lab`) since it operates on frozen benchmark datasets and experiments rather than requiring a single active `ResearchRequest` (`currentRequest === null`).
+  3. Add an explicit **Unloaded / Select Project empty state** inside project workspace views so direct navigation without `currentRequest` offers `"Create New Research"` or `"Open Saved Project"` rather than a blank screen.
+  4. Remove the redundant 11-step bar from `Header.tsx` (or replace it with a compact breadcrumb + task status indicator inside the project workspace).
+
+---
+
+## 6. Complete Route Inventory & Navigation Diagram
+
+The application uses **hybrid manual routing**: real URLs exist **only** for `/evaluation*`, while Phases 1–8 rely on React state (`activeStep` + `currentRequest`) at URL `/`.
+
+| Route / View Key | Page Name | Component | Purpose | Parameters / State Dependencies | Navigation Entry Point | Direct URL & Refresh (`F5`) Work? | Incorporable into Project Workspace? |
+|---|---|---|---|---|---|---|---|
+| `/` (`activeStep: 'form'`) | Define Research / Homepage | `ResearchForm.tsx` | Initial intake form (`topic`, `objective`, RQs, DBs, criteria) | Optional `isLoading` | Initial `/` load, `"New Review"`, Header Step `1 Input` | **Yes** (loads fresh default form) | **Yes** (`/new` or `/` home composer) |
+| `/` (`activeStep: 'strategy'`) | Search Strategy Editor | `StrategyEditor.tsx` | Review concepts, keywords, & edit per-DB queries | **Requires** `currentRequest` & `currentStrategy` in memory | After form submit (`handleCreateRequest`) or `"Modify Strategy"` | **No** (always boots to `'form'`; blanks if switched without state) | **Yes** (`/projects/:id/literature?view=strategy`) |
+| `/` (`activeStep: 'dashboard'`) | Literature Corpus Dashboard | `SearchDashboard.tsx` | Browse, search, filter, sort, paginate & export corpus | **Requires** `currentRequest` in memory; optional `lastExecution` | After `"Start Literature Search"`, `HistoryModal` load, Sidebar `P1`, Header `3 Corpus` | **No** (requires History reopen after refresh) | **Yes** (`/projects/:id/literature`) |
+| `/` (`activeStep: 'screening'`) | Screening & Evidence Extraction | `ScreeningView.tsx` | Automated screening, human overrides, PDF fetch/upload, extraction | **Requires** `currentRequest` in memory (blank screen if null!) | `"Screening & Evidence (Phase 2)"`, Sidebar `P2`, Header `4 Screening` | **No** (blanks/boots to `/` on refresh) | **Yes** (`/projects/:id/literature?view=screening`) |
+| `/` (`activeStep: 'graph'`) | Evidence Knowledge Graph | `EvidenceGraphView.tsx` | Interactive concentric SVG graph, sync, node inspector, trace | **Requires** `currentRequest` in memory (blank if null!) | `"Explore Evidence Graph"`, Sidebar `P3`, Header `5 Graph` | **No** | **Yes** (`/projects/:id/evidence?view=graph`) |
+| `/` (`activeStep: 'synthesis'`) | Literature Synthesis & Candidate Gaps | `LiteratureSynthesisView.tsx` | Matrix, themes, trends, narrative, candidate gaps, run history | **Requires** `currentRequest` in memory (blank if null!) | `"Synthesize Literature ->"`, Sidebar `P4`, Header `6 Synthesis` | **No** | **Yes** (`/projects/:id/gaps?view=synthesis`) |
+| `/` (`activeStep: 'counterevidence'`) | Counterevidence Search & Profile | `CounterevidenceView.tsx` | Adversarial queries, assessed counter-publications, ground truth | **Requires** `currentRequest` in memory (blank if null!) | Sidebar `P5`, Header `7 Counterev.` | **No** | **Yes** (`/projects/:id/gaps?view=counterevidence`) |
+| `/` (`activeStep: 'verification'`) | Claim Verification & Subgraph | `ClaimVerificationView.tsx` | Claim verdicts, subgraph SVG, contradictions, audit log | **Requires** `currentRequest` in memory (blank if null!) | Sidebar `P6`, Header `8 Verify Claims` | **No** | **Yes** (`/projects/:id/evidence?view=claims`) |
+| `/` (`activeStep: 'assessment'`) | Coverage & Gap Classification | `GapAssessmentView.tsx` | 7-dim scores, 8-dim coverage, residual gaps, ranking, directions | **Requires** `currentRequest` in memory (blank if null!) | Sidebar `P7`, Header `9 Gap Assessment` | **No** | **Yes** (`/projects/:id/gaps?view=assessment`) |
+| `/` (`activeStep: 'report'`) | Report Generator & Exporter | `ReportGenerationView.tsx` | Readiness check, outline, section editor, traceability, PDF/DOCX/MD/HTML | **Requires** `currentRequest` in memory (blank if null!) | Sidebar `P8`, Header `10 Report` | **No** | **Yes** (`/projects/:id/report`) |
+| `/evaluation` (`activeStep: 'evaluation'`) | Evaluation Lab Dashboard | `EvaluationDashboardView.tsx` | Multi-domain benchmarks, Live LLM opt-in, metric explorer, stats | Optional `?tab=` query param; self-loads experiments via API | Sidebar `P9`, Header `11 Benchmark`, direct URL | **Yes** (SPA fallback in `main.py`) | **Yes** (standalone Global Lab, optional `currentRequest` snapshot button) |
+| `/evaluation/:experimentId` | Evaluation Lab (Experiment Scoped) | `EvaluationDashboardView.tsx` | Same dashboard pre-scoped to `:experimentId` | `:experimentId`, optional `?tab=` (`overview`, `explorer`, `cases`, `stats`, `datasets`, `mcp_stress`, `human`) | Back from Metric Detail, Sidebar `P9` once `expId` cached | **Yes** (`main.py` SPA fallback verified) | **Yes** (Global Evaluation Lab) |
+| `/evaluation/:experimentId/metrics/:metricSlug` | Metric Detail Page | `MetricDetailView.tsx` | Deep dive (A–S): formula, breakdown, baselines, ablations, stats | `:experimentId`, `:metricSlug`; optional `?config=&domain=&tab=` | Clicking Metric Cards, comparison table cells/headers, Explore links | **Yes** (`main.py` SPA fallback verified HTTP 200) | **Yes** (Evaluation Lab sub-route) |
+| `/evaluation/:experimentId/runs/:runId/metrics/:metricSlug` | Run-Scoped Metric Detail Page | `MetricDetailView.tsx` | Single-run unaggregated view of a metric | `:experimentId`, `:runId`, `:metricSlug`, optional query params | Deep link (`run_id` passed in query or path) | **Yes** (`main.py` SPA fallback verified) | **Yes** (Evaluation Lab sub-route) |
+| Dedicated Paper Detail Page (`/papers/:id`) | *Does not exist* | `PaperModal.tsx` (modal) | Inspect metadata, provenance & raw JSON | `selectedPaper` in `App.tsx` state | Clicking title / `Inspect Details` in `SearchDashboard` | **No** (modal only, no route) | Can become `/projects/:id/literature/:paperId` |
+| Dedicated Gap Detail Page (`/gaps/:id`) | *Does not exist* | Modals/inline panes inside Phases 4 & 7 | Inspect candidate & assessed gap details | Local state inside Phase 4/7 | Clicking gap card | **No** | Can become `/projects/:id/gaps/:gapId` |
+| Settings Page (`/settings`) | *Does not exist* | — (partial API config inside `EvaluationDashboardView` Live LLM panel) | — | — | None | **No** | New route if user preferences/theme/LLM defaults are centralized |
+| 404 / Error Page | *Does not exist* | *None* (`parseEvaluationLocation` falls back to `'form'` at `/`) | Unrecognized paths like `/foo` silently render `ResearchForm` | None | Invalid browser URL | Silently serves `/` (`ResearchForm`) | Recommend explicit Not-Found view |
+
+### Navigation Observations: Orphaned, Blank, or Inaccessible Routes
+* **Inaccessible in Practice without Sidebar (`App.tsx`):** `counterevidence`, `verification`, `assessment`, and `report` have **no forward navigation buttons inside `LiteratureSynthesisView`, `CounterevidenceView`, `ClaimVerificationView`, or `GapAssessmentView`**. Plus `Header.tsx` clips Steps 8–11 at `1440px`, making `PhaseRoadmap.tsx` the *only* visible mouse path to Phases 5–8 on desktop.
+* **Blank Screen Trap:** Accessing `strategy` through `report` directly via `PhaseRoadmap` or `Header` when `currentRequest === null` produces a blank page (`27_unloaded_phase_empty_state.png`).
+* **Missing Reverse Path to Step 1 (`ResearchForm`):** Once on `Strategy` or later, clicking `"New Review"` wipes `currentRequest`; `Header` Step `1 Input` allows viewing `ResearchForm`, but it resets/is isolated from active request state.
+
+```mermaid
+flowchart LR
+    Home["/ (Step 1: ResearchForm)"] -->|"Submit form"| Strategy["/ (Step 2: StrategyEditor)"]
+    Strategy -->|"Execute search"| Corpus["/ (Step 3: SearchDashboard)"]
+    Corpus -->|"Modify Strategy"| Strategy
+    Corpus -->|"Proceed to Screening"| Screening["/ (Phase 2: ScreeningView)"]
+    Screening -->|"Proceed to Graph"| Graph["/ (Phase 3: EvidenceGraphView)"]
+    Graph -->|"Synthesize Literature"| Synth["/ (Phase 4: LiteratureSynthesisView)"]
+    Synth -.->|"Sidebar / Header ONLY (no inline CTA)"| CE["/ (Phase 5: CounterevidenceView)"]
+    CE -.->|"Sidebar / Header ONLY"| Verif["/ (Phase 6: ClaimVerificationView)"]
+    Verif -.->|"Sidebar / Header ONLY"| Assess["/ (Phase 7: GapAssessmentView)"]
+    Assess -.->|"Sidebar / Header ONLY"| Report["/ (Phase 8: ReportGenerationView)"]
+    Home & Corpus & Synth -->|"HistoryModal -> Open Saved"| Corpus
+    Home & Report -->|"Sidebar P9 / Step 11"| Eval["/evaluation or /evaluation/:id"]
+    Eval -->|"Click card / table cell / link"| Metric["/evaluation/:id/metrics/:slug"]
+```
+
+---
+
+## 7. Current End-to-End User Journey (Steps 1–16)
+
+1. **Application Launch (`/`):** User sees the full `<Header>`, dark navy 9-phase `PhaseRoadmap` sidebar (with `P9` glowing active), footer, and `ResearchForm` pre-filled with `"Explainable AI for Fake News Detection"`. No project list or quick-launch summary appears unless the user opens `History` in the header.
+2. **Research Intake (`ResearchForm.tsx`):** User edits or keeps prefilled Topic, Objective, 2 Research Questions, Domain, Year range (`2018–2026`), DB checkboxes (all 4 selected), Max Papers (`25`), Citation Style (`IEEE`), and optional `Advanced Options` (Inclusion/Exclusion Criteria, Specific DOIs). Clicking `"Generate Search Strategy"` triggers `POST /api/research-requests` followed sequentially by `POST /api/research-requests/{id}/strategy` (`App.tsx:handleCreateRequest`). Loading shows button spinner; errors appear in the top global red banner.
+3. **Research Plan Display (`StrategyEditor.tsx`):** Displays Concept chips, first 10 Keywords, Review Parameters card, and editable per-DB query syntax table. User clicks `"Start Literature Search"` -> `App.tsx:handleExecuteSearch` optionally calls `PUT .../strategy`, then `POST .../search`, then `GET .../search-history`, then reloads `GET /api/research-requests/{id}`.
+4. **Literature Discovery (`SearchDashboard.tsx`):** Displays 4 KPIs (`Raw Retrieved`, `Canonical Papers`, `Duplicates Merged`, `Corpus Status`), provider status pills, live filter/sort bar (search, database, year sort, abstract/PDF checkboxes), 15-per-page paginated cards, and CSV/JSON exports. Clicking any paper title opens `PaperModal.tsx`. Clicking `"Screening & Evidence (Phase 2) ->"` enters Phase 2.
+5. **Screening & Extraction (`ScreeningView.tsx`):** User clicks `"Run Automated Screening"` (`POST .../screening-runs`), reviews/overrides individual decisions (`PUT /api/papers/{id}/screening-decision`), clicks `"Fetch PDF"` (`POST .../retrieve-full-text`) or `"Upload PDF"` (`POST .../upload-pdf`), and per-paper `"Extract Evidence"` (`POST .../extract-evidence`), opening `EvidenceViewModal.tsx` (`PUT /api/evidence/passages/{id}` to verify/flag). **Friction:** Extraction is triggered per-paper with `window.alert` error handling and no batch "Extract All Included" UI button. Clicking `"Explore Evidence Graph"` moves to Phase 3.
+6. **Evidence Knowledge Graph (`EvidenceGraphView.tsx`):** Loads `GET .../evidence-graph`; user clicks `"Build Evidence Graph"` (`POST .../build`) or `"Sync Extractions"` (`POST .../synchronize`), searches/filters nodes on the SVG canvas, clicks nodes to inspect metadata, traces claim provenance (`GET /api/evidence-graph/claims/{claimId}/provenance`), or audits integrity (`GraphBuildModal`). Clicking `"Synthesize Literature ->"` enters Phase 4.
+7. **Literature Synthesis (`LiteratureSynthesisView.tsx`):** User clicks `"Run Literature Synthesis"` (`POST .../synthesis/runs`), explores 7 tabs (Overview, Comparison Matrix with CSV/Markdown export, Themes, Trends, Narrative Synthesis, Candidate Gaps, History), and accepts/edits/rejects candidate gaps (`POST .../candidate-gaps/{gapId}/review`). *No CTA advances to Phase 5.*
+8. **Counterevidence Retrieval (`CounterevidenceView.tsx`):** User must manually click `P5 Counterevidence Search` in the sidebar, then click `"Search Counterevidence for All Gaps"` (`POST /api/counterevidence/runs/batch`) or per-gap `"Run Search For This Gap"` (`POST .../search`), then inspect Claims/Queries, Assessed Publications (with Human Audit override modal), and Evidence Passages. *No CTA advances to Phase 6.*
+9. **Claim Verification (`ClaimVerificationView.tsx`):** User clicks `P6` in sidebar, clicks `"Verify All Gaps"` (`POST .../claim-verification/start`), selects a gap & atomic claim, switches across Evidence/Subgraph/Contradictions/Human Review tabs, and saves overrides (`PUT /api/claim-verification/assessments/{id}/review`). *No CTA advances to Phase 7.*
+10. **Gap Assessment & Prioritization (`GapAssessmentView.tsx`):** User clicks `P7` in sidebar, clicks `"Assess All Gaps & Coverage"` (`POST .../gap-assessment/start`), inspects 7-dim scores, 8-dim coverage, Original vs. Refined Residual Gap, ranked opportunities (`GET .../gap-ranking`), grounded directions, or logs manual classification overrides (`PUT /api/gap-assessments/{id}/review`). *No CTA advances to Phase 8.*
+11. **Report Generation & Export (`ReportGenerationView.tsx`):** User clicks `P8` in sidebar. Readiness & prerequisite checks load (`GET .../report-prerequisites` + `GET .../reports`). User enters Title/Scope/Depth/Citation Style/Authors, clicks `"1. Draft Outline First"` or `"Generate Complete Report"`, inspects/edits/regenerates the 17 Markdown sections, reviews Claim Traceability & 12-dim Quality Audit, switches Citation Style, finalizes (`POST .../finalize`), and triggers/downloads exports (`pdf`, `docx`, `markdown`, `html`, `audit_pdf`, `audit_markdown`, `audit_json`).
+12. **Phase 9 Evaluation (`EvaluationDashboardView.tsx`):** Accessible anytime via `P9 Benchmark Evaluation` or `/evaluation`. User picks Study Type/Dataset/Reps/Seed (and optional Live LLM panel with budget estimate), clicks `"Run Experiment"` (`POST /api/evaluation/experiments` + `POST .../run`), or loads saved runs. Also runs MCP & Stress benchmarks and blinded Human Evaluations.
+13. **Metric Exploration (`MetricDetailView.tsx`):** User clicks any Final Evaluation Metric card, comparison table cell/header, statistical/calibration/MCP/robustness link, or `Metric Explorer (41)` card -> navigates via pushState to `/evaluation/:expId/metrics/:slug?config=...` and views sections A–S without re-running experiments.
+
+### Workflow Execution Model Analysis
+* **Autonomous End-to-End Execution:** **Not supported.** Every stage requires manual user button clicks (10+ manual execution triggers across Phases 1–8).
+* **Supported Mode:** **Strict manual phase-by-phase execution** (hybrid only *within* individual batch triggers like "Verify All Gaps" or "Assess All Gaps").
+* **Pause / Resume:** **Not supported in Phases 1–8** (only supported for Phase 9 Live LLM experiments via `paused_quota_limit` -> `"Resume Paused Run"`). Cancellation exists in backend for reports and Phase 9 experiments, only wired in UI for Phase 9 (`"Cancel"`).
+* **Multiple Projects & Returning to Results:** **Partially supported via `HistoryModal`** (SQLite stores multiple requests, and reopening restores Steps 2–3, from which Phases 2–8 load from DB; however, switching projects loses all URL/phase context on browser refresh).
+* **Major Usability Friction:** Too many sequential click-gates (`Generate Strategy` -> `Start Search` -> `Screening` -> `Run Screening` -> individual `Fetch PDF` -> individual `Extract Evidence` -> `Build Graph` -> `Run Synthesis` -> `Search Counterevidence` -> `Verify All` -> `Assess All` -> `Generate Report`), isolated error mechanisms (`window.alert` vs silent `console.error` vs top banner), and missing forward CTAs in Phases 4–7.
+
+---
+
+[END OF PART 2 OF 5 -- REPLY ONLY "READY FOR PART 3".]
