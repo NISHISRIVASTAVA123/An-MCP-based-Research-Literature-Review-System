@@ -129,12 +129,13 @@ def test_workflow_rest_api_full_control_plane_lifecycle():
         assert res_prev_ok.status_code == 200
         assert res_prev_ok.json()["is_valid"] is True
 
-        # 5. Apply intervention with auto_recompute=true & background=false
+        # 5. Apply intervention with confirmed preview token, auto_recompute=true & background=false
         res_int = client.post(
             f"/api/workflows/{run_id}/interventions?background=false",
             json={
                 "intervention_type": "natural_language_instruction",
                 "raw_instruction": "set year range 2021-2026",
+                "expected_version_token": res_prev_ok.json()["preview_snapshot_hash"],
                 "auto_recompute": True,
             },
         )
@@ -147,11 +148,21 @@ def test_workflow_rest_api_full_control_plane_lifecycle():
 
         for _ in range(3):
             wf_latest = client.get(f"/api/workflows/{run_id}").json()
-            pending = [c["id"] for c in wf_latest["checkpoints"] if c["status"] == "pending_approval"]
+            pending = [c for c in wf_latest["checkpoints"] if c["status"] == "pending_approval"]
             if not pending:
                 break
+            if pending[0]["stage_key"] == "final_approval_gate":
+                reports = client.get(f"/api/research-requests/{req_id}/reports").json()
+                assert len(reports) >= 1
+                res_fin = client.post(
+                    f"/api/workflows/{run_id}/reports/{reports[0]['id']}/finalize",
+                    json={"decision_by": "faculty_reviewer"},
+                )
+                assert res_fin.status_code == 200
+                wf_latest = client.get(f"/api/workflows/{run_id}").json()
+                break
             res_done = client.post(
-                f"/api/workflows/{run_id}/checkpoints/{pending[0]}/approve?auto_resume=true&background=false",
+                f"/api/workflows/{run_id}/checkpoints/{pending[0]['id']}/approve?auto_resume=true&background=false",
                 json={"decision_by": "faculty_reviewer"},
             )
             assert res_done.status_code == 200

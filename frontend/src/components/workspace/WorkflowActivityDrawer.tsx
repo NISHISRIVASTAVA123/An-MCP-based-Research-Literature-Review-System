@@ -10,6 +10,7 @@ import {
   Coins,
   Activity,
   RefreshCw,
+  FileCheck2,
 } from 'lucide-react';
 import {
   approveWorkflowCheckpoint,
@@ -23,8 +24,10 @@ import {
   rejectWorkflowCheckpoint,
   resumeWorkflowRun,
   startAutonomousWorkflow,
+  startWorkflowRun,
 } from '../../services/api';
 import { ResearchRequest } from '../../types';
+import { isAbortError, toErrorMessage } from '../../types/state';
 import {
   HumanInterventionRecord,
   McpInvocationTrace,
@@ -32,6 +35,8 @@ import {
   WorkflowEvent,
   WorkflowRun,
 } from '../../types/workflow';
+import { isCheckpointPendingStatus, isWorkflowActiveStatus } from '../../utils/workflowLocks';
+import { getWorkflowCapabilities } from '../../utils/workflowCapabilities';
 import {
   Alert,
   Badge,
@@ -50,9 +55,19 @@ export interface WorkflowActivityDrawerProps {
   project: ResearchRequest;
   workflow: WorkflowRun | null;
   onWorkflowUpdated: (workflow: WorkflowRun) => void;
+  /** When true, ProjectWorkspaceLayout owns continuous polling and supplies live synced state. */
+  managedExternally?: boolean;
+  syncedEvents?: WorkflowEvent[];
+  syncedBudget?: WorkflowBudgetStatus | null;
+  syncedTraces?: McpInvocationTrace[];
+  syncedInterventions?: HumanInterventionRecord[];
+  syncedPollError?: string | null;
+  syncedLastUpdatedAt?: string | null;
+  syncedHasEarlierEvents?: boolean;
+  onLoadEarlierEvents?: () => Promise<number>;
+  onRequestSync?: () => Promise<WorkflowRun | null | void>;
+  onOpenReport?: () => void;
 }
-
-const ACTIVE_RUN_STATUSES = new Set(['queued', 'running', 'cancelling']);
 
 export const WorkflowActivityDrawer: React.FC<WorkflowActivityDrawerProps> = ({
   isOpen,
@@ -60,28 +75,55 @@ export const WorkflowActivityDrawer: React.FC<WorkflowActivityDrawerProps> = ({
   project,
   workflow,
   onWorkflowUpdated,
+  managedExternally = false,
+  syncedEvents,
+  syncedBudget,
+  syncedTraces,
+  syncedInterventions,
+  syncedPollError,
+  syncedLastUpdatedAt,
+  syncedHasEarlierEvents,
+  onLoadEarlierEvents,
+  onRequestSync,
+  onOpenReport,
 }) => {
   const { pushToast } = useToast();
   const [tab, setTab] = useState('stages');
-  const [events, setEvents] = useState<WorkflowEvent[]>([]);
-  const [budget, setBudget] = useState<WorkflowBudgetStatus | null>(workflow?.budget ?? null);
-  const [traces, setTraces] = useState<McpInvocationTrace[]>([]);
-  const [interventions, setInterventions] = useState<HumanInterventionRecord[]>([]);
+  const [localEvents, setLocalEvents] = useState<WorkflowEvent[]>([]);
+  const [eventSeverityFilter, setEventSeverityFilter] = useState('all');
+  const [eventSearch, setEventSearch] = useState('');
+  const [loadingOlderEvents, setLoadingOlderEvents] = useState(false);
+  const [localBudget, setLocalBudget] = useState<WorkflowBudgetStatus | null>(workflow?.budget ?? null);
+  const [localTraces, setLocalTraces] = useState<McpInvocationTrace[]>([]);
+  const [localInterventions, setLocalInterventions] = useState<HumanInterventionRecord[]>([]);
   const [actionBusy, setActionBusy] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [interventionOpen, setInterventionOpen] = useState(false);
   const [checkpointNote, setCheckpointNote] = useState('');
-  const [pollError, setPollError] = useState<string | null>(null);
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
+  const [localPollError, setLocalPollError] = useState<string | null>(null);
+  const [localLastUpdatedAt, setLocalLastUpdatedAt] = useState<string | null>(null);
+
   const lastSeqRef = useRef(0);
   const backoffRef = useRef(2500);
   const onWorkflowUpdatedRef = useRef(onWorkflowUpdated);
+  const onRequestSyncRef = useRef(onRequestSync);
 
   useEffect(() => {
     onWorkflowUpdatedRef.current = onWorkflowUpdated;
   }, [onWorkflowUpdated]);
 
-  const syncAll = useCallback(
+  useEffect(() => {
+    onRequestSyncRef.current = onRequestSync;
+  }, [onRequestSync]);
+
+  const events = managedExternally ? syncedEvents || [] : localEvents;
+  const budget = managedExternally ? (syncedBudget ?? workflow?.budget ?? null) : localBudget;
+  const traces = managedExternally ? syncedTraces || [] : localTraces;
+  const interventions = managedExternally ? syncedInterventions || [] : localInterventions;
+  const pollError = managedExternally ? syncedPollError ?? null : localPollError;
+  const lastUpdatedAt = managedExternally ? syncedLastUpdatedAt ?? null : localLastUpdatedAt;
+
+  const syncStandalone = useCallback(
     async (runId: string, signal?: AbortSignal): Promise<WorkflowRun> => {
       const [runRes, newEvents, budgetRes, traceRes, intRes] = await Promise.all([
         getWorkflowRun(runId, signal),
@@ -91,38 +133,43 @@ export const WorkflowActivityDrawer: React.FC<WorkflowActivityDrawerProps> = ({
         listWorkflowInterventions(runId, signal).catch(() => []),
       ]);
       onWorkflowUpdatedRef.current(runRes);
-      if (budgetRes) setBudget(budgetRes);
-      setTraces(traceRes);
-      setInterventions(intRes);
+      if (budgetRes) setLocalBudget(budgetRes);
+      setLocalTraces(traceRes);
+      setLocalInterventions(intRes);
       if (newEvents.length > 0) {
         const maxSeq = Math.max(...newEvents.map((e) => e.sequence_number));
         lastSeqRef.current = Math.max(lastSeqRef.current, maxSeq);
-        setEvents((prev) => {
+        setLocalEvents((prev) => {
           const seen = new Set(prev.map((p) => p.id));
           const merged = [...prev, ...newEvents.filter((n) => !seen.has(n.id))];
           return merged.slice(-250);
         });
       }
-      setLastUpdatedAt(new Date().toLocaleTimeString());
-      setPollError(null);
+      setLocalLastUpdatedAt(new Date().toLocaleTimeString());
+      setLocalPollError(null);
       backoffRef.current = 2500;
       return runRes;
     },
     []
   );
 
-  // Reset event cursor whenever workflow run changes
   useEffect(() => {
     lastSeqRef.current = 0;
-    setEvents([]);
-    setBudget(workflow?.budget ?? null);
-    setPollError(null);
+    setLocalEvents([]);
+    setLocalBudget(workflow?.budget ?? null);
+    setLocalPollError(null);
     backoffRef.current = 2500;
   }, [workflow?.id]);
 
-  // Initial load on open + incremental polling only while drawer open AND status active
+  // When drawer opens while managed by ProjectWorkspaceLayout, fetch auxiliary traces/interventions once
   useEffect(() => {
-    if (!isOpen || !workflow?.id) return;
+    if (!isOpen || !workflow?.id || !managedExternally) return;
+    void onRequestSyncRef.current?.();
+  }, [isOpen, workflow?.id, managedExternally]);
+
+  // Standalone fallback sync/poll only when NOT managed externally by ProjectWorkspaceLayout
+  useEffect(() => {
+    if (managedExternally || !isOpen || !workflow?.id) return;
     const controller = new AbortController();
     let timerId: number | undefined;
     let cancelled = false;
@@ -130,14 +177,14 @@ export const WorkflowActivityDrawer: React.FC<WorkflowActivityDrawerProps> = ({
 
     const runCycle = async () => {
       try {
-        const latestRun = await syncAll(workflow.id, controller.signal);
+        const latestRun = await syncStandalone(workflow.id, controller.signal);
         currentStatus = latestRun.status;
       } catch (err: unknown) {
-        if ((err as { name?: string })?.name === 'AbortError') return;
-        setPollError(err instanceof Error ? err.message : 'Connection error while polling workflow.');
+        if (isAbortError(err)) return;
+        setLocalPollError(toErrorMessage(err, 'Connection error while polling workflow.'));
         backoffRef.current = Math.min(15000, backoffRef.current * 2);
       }
-      if (!cancelled && ACTIVE_RUN_STATUSES.has(currentStatus)) {
+      if (!cancelled && isWorkflowActiveStatus(currentStatus)) {
         timerId = window.setTimeout(runCycle, backoffRef.current);
       }
     };
@@ -149,22 +196,50 @@ export const WorkflowActivityDrawer: React.FC<WorkflowActivityDrawerProps> = ({
       controller.abort();
       if (timerId !== undefined) window.clearTimeout(timerId);
     };
-  }, [isOpen, workflow?.id, workflow?.status, syncAll]);
+  }, [managedExternally, isOpen, workflow?.id, workflow?.status, syncStandalone]);
+
+  const handleManualRefresh = async () => {
+    if (!workflow) return;
+    if (managedExternally && onRequestSyncRef.current) {
+      await onRequestSyncRef.current();
+    } else {
+      await syncStandalone(workflow.id);
+    }
+  };
 
   const runAction = async (fn: () => Promise<WorkflowRun>, successMsg: string) => {
     setActionBusy(true);
     try {
       const updated = await fn();
       onWorkflowUpdatedRef.current(updated);
+      if (managedExternally && onRequestSyncRef.current) {
+        void onRequestSyncRef.current();
+      }
       pushToast(successMsg, 'success');
     } catch (err: unknown) {
-      pushToast(err instanceof Error ? err.message : 'Workflow operation failed.', 'danger');
+      pushToast(toErrorMessage(err, 'Workflow operation failed.'), 'danger');
     } finally {
       setActionBusy(false);
     }
   };
 
-  const pendingCheckpoints = (workflow?.checkpoints || []).filter((c) => c.status === 'pending');
+  const pendingCheckpoints = (workflow?.checkpoints || []).filter((c) =>
+    isCheckpointPendingStatus(c.status)
+  );
+  const caps = getWorkflowCapabilities(workflow);
+
+  const visibleEvents = React.useMemo(() => {
+    const q = eventSearch.trim().toLowerCase();
+    return [...events]
+      .reverse()
+      .filter((ev) => {
+        if (eventSeverityFilter !== 'all' && ev.severity !== eventSeverityFilter) return false;
+        if (q && !ev.event_type.toLowerCase().includes(q) && !ev.message.toLowerCase().includes(q)) {
+          return false;
+        }
+        return true;
+      });
+  }, [events, eventSeverityFilter, eventSearch]);
 
   return (
     <Drawer
@@ -239,21 +314,37 @@ export const WorkflowActivityDrawer: React.FC<WorkflowActivityDrawerProps> = ({
               </div>
             )}
 
+            {workflow.status === 'pausing' && (
+              <Alert tone="warning" title="Safe pause requested">
+                Waiting for the currently executing scientific stage to reach a safe boundary before
+                unlocking interventions or resume actions.
+              </Alert>
+            )}
+
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {(workflow.status === 'running' || workflow.status === 'queued') && (
+              {caps.canStartRun && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  loading={actionBusy}
+                  leftIcon={<Play size={14} />}
+                  onClick={() => runAction(() => startWorkflowRun(workflow.id, true), 'Workflow run started.')}
+                >
+                  Start Run
+                </Button>
+              )}
+              {caps.canPause && (
                 <Button
                   size="sm"
                   variant="secondary"
                   loading={actionBusy}
                   leftIcon={<Pause size={14} />}
-                  onClick={() => runAction(() => pauseWorkflowRun(workflow.id), 'Workflow paused safely.')}
+                  onClick={() => runAction(() => pauseWorkflowRun(workflow.id), 'Pause requested cleanly.')}
                 >
                   Pause
                 </Button>
               )}
-              {(workflow.status === 'paused' ||
-                workflow.status === 'interrupted_by_restart' ||
-                workflow.status === 'waiting_for_human_input') && (
+              {caps.canResume && (
                 <Button
                   size="sm"
                   variant="primary"
@@ -264,37 +355,63 @@ export const WorkflowActivityDrawer: React.FC<WorkflowActivityDrawerProps> = ({
                   Resume Run
                 </Button>
               )}
-              {(workflow.status === 'running' ||
-                workflow.status === 'paused' ||
-                workflow.status === 'waiting_for_approval' ||
-                workflow.status === 'waiting_for_human_input') && (
+              {caps.canOpenIntervention && (
                 <Button
                   size="sm"
                   variant="secondary"
                   leftIcon={<Edit3 size={14} />}
                   onClick={() => setInterventionOpen(true)}
                 >
-                  Intervene
+                  {workflow.status === 'pausing' || workflow.status === 'running'
+                    ? 'Draft / Pause to Intervene'
+                    : 'Intervene'}
                 </Button>
               )}
-              {workflow.status !== 'completed' &&
-                workflow.status !== 'cancelled' &&
-                workflow.status !== 'failed' && (
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    disabled={actionBusy}
-                    leftIcon={<Square size={13} />}
-                    onClick={() => setCancelConfirmOpen(true)}
-                  >
-                    Cancel Run
-                  </Button>
-                )}
+              {caps.canCancel && (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={actionBusy}
+                  leftIcon={<Square size={13} />}
+                  onClick={() => setCancelConfirmOpen(true)}
+                >
+                  Cancel Run
+                </Button>
+              )}
+              {caps.canLaunchFollowUpRun && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  loading={actionBusy}
+                  leftIcon={<Play size={14} />}
+                  onClick={() =>
+                    runAction(
+                      () =>
+                        startAutonomousWorkflow(project.id, {
+                          execution_mode: workflow.execution_mode,
+                          approval_policy: workflow.approval_policy,
+                          start_immediately: true,
+                          background: true,
+                          budget: {
+                            authorize_llm: false,
+                            max_llm_calls: 0,
+                            max_llm_tokens: 0,
+                            max_estimated_cost_usd: 0,
+                            max_provider_queries: Math.max(200, (workflow.budget?.max_provider_queries || 150) + 100),
+                          },
+                        }),
+                      'Started new follow-up workflow run.'
+                    )
+                  }
+                >
+                  Start Follow-Up Run
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="ghost"
                 leftIcon={<RefreshCw size={13} />}
-                onClick={() => void syncAll(workflow.id)}
+                onClick={() => void handleManualRefresh()}
               >
                 Refresh
               </Button>
@@ -302,71 +419,93 @@ export const WorkflowActivityDrawer: React.FC<WorkflowActivityDrawerProps> = ({
           </div>
 
           {pollError && (
-            <Alert tone="warning" title="Live polling paused">
+            <Alert tone="warning" title="Live polling degraded">
               {pollError}
               {lastUpdatedAt ? ` Last successful sync at ${lastUpdatedAt}.` : ''}
             </Alert>
           )}
 
-          {workflow.status === 'paused_budget_limit' && (
-            <Alert tone="warning" title="Execution Paused — Budget Limit Reached">
-              Completed stages remain saved. Review the Budget tab for usage counters or create a new
-              workflow run with an updated budget policy.
+          {caps.guidanceTitle && caps.guidanceMessage && workflow.status !== 'pausing' && (
+            <Alert tone={caps.guidanceTone} title={caps.guidanceTitle}>
+              {caps.guidanceMessage}
             </Alert>
           )}
 
-          {pendingCheckpoints.map((cp) => (
-            <Alert
-              key={cp.id}
-              tone="info"
-              title={`Checkpoint awaiting approval: ${cp.stage_key.replace(/_/g, ' ')}`}
-              actions={
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
-                  <input
-                    id="checkpoint-decision-notes"
-                    name="checkpoint_decision_notes"
-                    aria-label="Checkpoint approval or rejection notes"
-                    className="rm-input"
-                    placeholder="Optional approval or rejection notes..."
-                    value={checkpointNote}
-                    onChange={(e) => setCheckpointNote(e.target.value)}
-                  />
-                  <div style={{ display: 'flex', gap: 8 }}>
+          {pendingCheckpoints.map((cp) => {
+            const isFinalReportGate = cp.stage_key === 'final_approval_gate';
+            return (
+              <Alert
+                key={cp.id}
+                tone="info"
+                title={`Checkpoint awaiting approval: ${cp.stage_key.replace(/_/g, ' ')}`}
+                actions={
+                  isFinalReportGate ? (
                     <Button
                       size="sm"
-                      variant="success"
-                      loading={actionBusy}
-                      leftIcon={<CheckCircle2 size={14} />}
-                      onClick={() =>
-                        runAction(
-                          () => approveWorkflowCheckpoint(workflow.id, cp.id, checkpointNote, true, true),
-                          'Checkpoint approved and workflow resumed.'
-                        )
-                      }
+                      variant="primary"
+                      leftIcon={<FileCheck2 size={14} />}
+                      onClick={() => {
+                        onClose();
+                        if (onOpenReport) {
+                          onOpenReport();
+                        } else {
+                          window.location.assign(`/projects/${project.id}/report`);
+                        }
+                      }}
                     >
-                      Approve &amp; Continue
+                      Open Report for Final Approval
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      loading={actionBusy}
-                      leftIcon={<XCircle size={14} />}
-                      onClick={() =>
-                        runAction(
-                          () => rejectWorkflowCheckpoint(workflow.id, cp.id, checkpointNote),
-                          'Checkpoint rejected; awaiting human intervention.'
-                        )
-                      }
-                    >
-                      Reject
-                    </Button>
-                  </div>
-                </div>
-              }
-            >
-              Inspect extracted artifacts in Literature / Evidence / Gaps before approving.
-            </Alert>
-          ))}
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+                      <input
+                        id="checkpoint-decision-notes"
+                        name="checkpoint_decision_notes"
+                        aria-label="Checkpoint approval or rejection notes"
+                        className="rm-input"
+                        placeholder="Optional approval or rejection notes..."
+                        value={checkpointNote}
+                        onChange={(e) => setCheckpointNote(e.target.value)}
+                      />
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <Button
+                          size="sm"
+                          variant="success"
+                          loading={actionBusy}
+                          leftIcon={<CheckCircle2 size={14} />}
+                          onClick={() =>
+                            runAction(
+                              () => approveWorkflowCheckpoint(workflow.id, cp.id, checkpointNote, true, true),
+                              'Checkpoint approved and workflow resumed.'
+                            )
+                          }
+                        >
+                          Approve &amp; Continue
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          loading={actionBusy}
+                          leftIcon={<XCircle size={14} />}
+                          onClick={() =>
+                            runAction(
+                              () => rejectWorkflowCheckpoint(workflow.id, cp.id, checkpointNote),
+                              'Checkpoint rejected; awaiting human intervention.'
+                            )
+                          }
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    </div>
+                  )
+                }
+              >
+                {isFinalReportGate
+                  ? 'Final workflow sign-off must be completed inside the Report workspace after validating and finalizing the authoritative report.'
+                  : 'Inspect extracted artifacts in Literature / Evidence / Gaps before approving.'}
+              </Alert>
+            );
+          })}
 
           <Tabs
             activeId={tab}
@@ -417,12 +556,53 @@ export const WorkflowActivityDrawer: React.FC<WorkflowActivityDrawerProps> = ({
 
           {tab === 'events' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {events.length === 0 ? (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <input
+                  type="search"
+                  aria-label="Filter workflow events"
+                  className="rm-input"
+                  style={{ flex: '1 1 180px' }}
+                  placeholder="Search event type or message..."
+                  value={eventSearch}
+                  onChange={(e) => setEventSearch(e.target.value)}
+                />
+                <select
+                  aria-label="Filter event severity"
+                  className="rm-input"
+                  style={{ width: 'auto' }}
+                  value={eventSeverityFilter}
+                  onChange={(e) => setEventSeverityFilter(e.target.value)}
+                >
+                  <option value="all">All Severities</option>
+                  <option value="info">Info</option>
+                  <option value="warning">Warning</option>
+                  <option value="error">Error</option>
+                </select>
+                {syncedHasEarlierEvents && onLoadEarlierEvents && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={loadingOlderEvents}
+                    onClick={async () => {
+                      setLoadingOlderEvents(true);
+                      try {
+                        await onLoadEarlierEvents();
+                      } finally {
+                        setLoadingOlderEvents(false);
+                      }
+                    }}
+                  >
+                    Load Earlier Events
+                  </Button>
+                )}
+              </div>
+
+              {visibleEvents.length === 0 ? (
                 <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
-                  No persisted workflow events yet.
+                  No matching persisted workflow events.
                 </p>
               ) : (
-                [...events].reverse().map((ev) => (
+                visibleEvents.map((ev) => (
                   <div
                     key={ev.id}
                     style={{
@@ -472,7 +652,15 @@ export const WorkflowActivityDrawer: React.FC<WorkflowActivityDrawerProps> = ({
                         <Cpu size={13} aria-hidden="true" />
                         {tr.tool_name}
                       </span>
-                      <Badge tone={tr.status === 'success' ? 'success' : 'danger'}>{tr.status}</Badge>
+                      <Badge
+                        tone={
+                          tr.status === 'succeeded' || tr.status === 'success' || tr.status === 'reconciled'
+                            ? 'success'
+                            : 'danger'
+                        }
+                      >
+                        {tr.status}
+                      </Badge>
                     </div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', marginTop: 4 }}>
                       Transport: {tr.transport} · Latency: {tr.latency_ms.toFixed(1)} ms
@@ -594,7 +782,7 @@ export const WorkflowActivityDrawer: React.FC<WorkflowActivityDrawerProps> = ({
           onClose={() => setInterventionOpen(false)}
           workflow={workflow}
           onApplied={async () => {
-            await syncAll(workflow.id);
+            await handleManualRefresh();
           }}
         />
       )}

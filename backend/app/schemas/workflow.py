@@ -132,6 +132,9 @@ class WorkflowRunResponse(BaseModel):
 class WorkflowCheckpointDecisionRequest(BaseModel):
     decision_by: str = "researcher"
     notes: Optional[str] = None
+    expected_report_version: Optional[int] = None
+    expected_snapshot_hash: Optional[str] = None
+    acknowledged_warnings: Optional[List[str]] = None
 
 
 class HumanInterventionRequest(BaseModel):

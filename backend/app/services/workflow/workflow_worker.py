@@ -204,6 +204,16 @@ class WorkflowWorker:
                 repo.append_event(run_id, "run_cancelled", "Workflow run cancelled cleanly at stage boundary.")
                 return {"action": "stop"}
 
+            if run.status == "pausing":
+                repo.transition_run_status(run_id, "paused")
+                repo.append_event(
+                    run_id,
+                    "run_paused",
+                    "Workflow paused safely before scheduling next stage.",
+                    severity="warning",
+                )
+                return {"action": "stop"}
+
             if run.status != "running":
                 return {"action": "stop"}
 
@@ -314,6 +324,13 @@ class WorkflowWorker:
             if not run:
                 return False
 
+            # Worker lease fencing: stale worker must never overwrite outputs after losing ownership
+            if run.worker_owner and run.worker_owner != self.worker_id:
+                logger.warning(
+                    f"Fenced stale worker '{self.worker_id}' on run '{run_id}' (owner is '{run.worker_owner}')."
+                )
+                return False
+
             warnings = list(result.get("warnings") or [])
             artifact_ids = list(result.get("artifact_ids") or [])
             summary = dict(result.get("summary") or {})
@@ -397,6 +414,17 @@ class WorkflowWorker:
                 stage_execution_id=stage_id,
                 payload={"stage_key": stage_key, "checkpoint_id": cp.id, "warnings": warnings},
             )
+
+            if run.status == "pausing":
+                repo.transition_run_status(run_id, "paused", current_stage_key=stage_key)
+                repo.append_event(
+                    run_id,
+                    "run_paused",
+                    f"Workflow safely paused at execution boundary after completing '{stage_key}'.",
+                    severity="warning",
+                    stage_execution_id=stage_id,
+                )
+                return False
 
             if run.status == "paused":
                 return False

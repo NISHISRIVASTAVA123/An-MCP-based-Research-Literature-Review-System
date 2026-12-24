@@ -8,6 +8,9 @@ import {
   RefreshCw,
   ShieldCheck,
   AlertTriangle,
+  ListChecks,
+  History,
+  BookOpenCheck,
 } from 'lucide-react';
 import {
   changeReportCitationStyle,
@@ -17,14 +20,19 @@ import {
   finalizeResearchReport,
   finalizeWorkflowReport,
   generateCompleteReport,
+  generateReportOutline,
   getReportPrerequisites,
   getResearchReport,
   listResearchReports,
+  regenerateReportSection,
+  updateReportOutline,
   validateResearchReport,
 } from '../services/api';
 import { useProjectWorkspace } from '../components/workspace/ProjectWorkspaceLayout';
 import { HumanInterventionModal } from '../components/workflow/HumanInterventionModal';
-import { isWorkflowLockActive } from '../utils/workflowLocks';
+import { isWorkflowLockActive, isWorkflowMutationBlocked } from '../utils/workflowLocks';
+import { isAbortError, isNotFoundError, toErrorMessage } from '../types/state';
+import { formatUnitRatioAsPercent } from '../utils/metricFormatters';
 import {
   Alert,
   Badge,
@@ -41,12 +49,15 @@ import {
 } from '../components/ui';
 import {
   ExportFormat,
+  OutlineSectionSpec,
+  ReportDepth,
   ReportPrerequisites,
+  ReportScope,
   ResearchReportDetail,
   ResearchReportSummary,
 } from '../types/report';
 
-type ReportTab = 'reader' | 'edit' | 'validation' | 'exports';
+type ReportTab = 'reader' | 'outline' | 'edit' | 'validation' | 'exports';
 
 const EXPORT_FORMATS: { format: ExportFormat; label: string }[] = [
   { format: 'pdf', label: 'Manuscript PDF' },
@@ -58,7 +69,24 @@ const EXPORT_FORMATS: { format: ExportFormat; label: string }[] = [
   { format: 'audit_json', label: 'Machine-Readable Audit JSON' },
 ];
 
-/** Safe inline Markdown fragment renderer avoiding raw HTML injection while supporting **bold** and *italic*. */
+const SCOPE_OPTIONS: { value: ReportScope; label: string }[] = [
+  { value: 'complete_report', label: 'Complete Literature & Gap Report' },
+  { value: 'gap_assessment_report', label: 'Research Gap Assessment Report' },
+  { value: 'executive_summary', label: 'Executive Summary' },
+  { value: 'literature_review_only', label: 'Literature Review Only' },
+  { value: 'methodology_only', label: 'Methodology Only' },
+  { value: 'comparative_analysis_only', label: 'Comparative Analysis Only' },
+  { value: 'future_directions_only', label: 'Future Research Directions' },
+];
+
+const DEPTH_OPTIONS: { value: ReportDepth; label: string }[] = [
+  { value: 'concise', label: 'Concise' },
+  { value: 'standard', label: 'Standard' },
+  { value: 'detailed', label: 'Detailed' },
+  { value: 'comprehensive', label: 'Comprehensive' },
+];
+
+/** Safe inline Markdown fragment renderer avoiding raw HTML injection while supporting **bold**, *italic*, and `code`. */
 function renderInlineFormatted(text: string): React.ReactNode[] {
   const tokens = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
   return tokens.map((tok, i) => {
@@ -79,106 +107,213 @@ function renderInlineFormatted(text: string): React.ReactNode[] {
   });
 }
 
+function parsePipeRow(line: string): string[] {
+  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return trimmed.split('|').map((cell) => cell.trim());
+}
+
+function isGfmSeparator(line: string): boolean {
+  const trimmed = line.trim();
+  return /^\|?(\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?$/.test(trimmed);
+}
+
+/** Safe block Markdown renderer supporting headings, lists, and GFM tables without raw HTML injection. */
 const SafeMarkdownBlock: React.FC<{ markdown: string }> = ({ markdown }) => {
   const lines = (markdown || '').split('\n');
+  const blocks: React.ReactNode[] = [];
+
+  for (let idx = 0; idx < lines.length; idx++) {
+    const raw = lines[idx];
+    const line = raw.trim();
+
+    if (!line) {
+      blocks.push(<div key={`sp-${idx}`} style={{ height: 4 }} />);
+      continue;
+    }
+
+    // Detect GFM Table block
+    if (line.includes('|') && idx + 1 < lines.length && isGfmSeparator(lines[idx + 1])) {
+      const headers = parsePipeRow(lines[idx]);
+      idx += 2; // Skip separator line
+      const bodyRows: string[][] = [];
+      while (idx < lines.length && lines[idx].trim().includes('|')) {
+        bodyRows.push(parsePipeRow(lines[idx]));
+        idx++;
+      }
+      idx -= 1; // Adjust for outer loop increment
+      blocks.push(
+        <div key={`tbl-${idx}`} className="rm-table-wrap" style={{ margin: '6px 0' }}>
+          <table className="rm-table">
+            <thead>
+              <tr>
+                {headers.map((h, hIdx) => (
+                  <th key={hIdx}>{renderInlineFormatted(h)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {bodyRows.map((row, rIdx) => (
+                <tr key={rIdx}>
+                  {headers.map((_, cIdx) => (
+                    <td key={cIdx}>{renderInlineFormatted(row[cIdx] ?? '')}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      continue;
+    }
+
+    if (line.startsWith('### ')) {
+      blocks.push(
+        <h4 key={`h4-${idx}`} style={{ fontSize: 'var(--text-base)', fontWeight: 700, marginTop: 6 }}>
+          {renderInlineFormatted(line.slice(4))}
+        </h4>
+      );
+      continue;
+    }
+    if (line.startsWith('## ')) {
+      blocks.push(
+        <h3 key={`h3-${idx}`} style={{ fontSize: 'var(--text-lg)', fontWeight: 700, marginTop: 8 }}>
+          {renderInlineFormatted(line.slice(3))}
+        </h3>
+      );
+      continue;
+    }
+    if (line.startsWith('- ') || line.startsWith('* ')) {
+      blocks.push(
+        <div key={`li-${idx}`} style={{ display: 'flex', gap: 8, paddingLeft: 10 }}>
+          <span aria-hidden="true">•</span>
+          <span>{renderInlineFormatted(line.slice(2))}</span>
+        </div>
+      );
+      continue;
+    }
+    blocks.push(<p key={`p-${idx}`}>{renderInlineFormatted(line)}</p>);
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 'var(--text-sm)', lineHeight: 1.7, color: 'var(--color-text-secondary)' }}>
-      {lines.map((raw, idx) => {
-        const line = raw.trim();
-        if (!line) return <div key={idx} style={{ height: 4 }} />;
-        if (line.startsWith('### ')) {
-          return (
-            <h4 key={idx} style={{ fontSize: 'var(--text-base)', fontWeight: 700, marginTop: 6 }}>
-              {renderInlineFormatted(line.slice(4))}
-            </h4>
-          );
-        }
-        if (line.startsWith('## ')) {
-          return (
-            <h3 key={idx} style={{ fontSize: 'var(--text-lg)', fontWeight: 700, marginTop: 8 }}>
-              {renderInlineFormatted(line.slice(3))}
-            </h3>
-          );
-        }
-        if (line.startsWith('- ') || line.startsWith('* ')) {
-          return (
-            <div key={idx} style={{ display: 'flex', gap: 8, paddingLeft: 10 }}>
-              <span aria-hidden="true">•</span>
-              <span>{renderInlineFormatted(line.slice(2))}</span>
-            </div>
-          );
-        }
-        return <p key={idx}>{renderInlineFormatted(line)}</p>;
-      })}
+      {blocks}
     </div>
   );
 };
 
 export const ReportWorkspacePage: React.FC = () => {
-  const { project, workflow, reloadProject } = useProjectWorkspace();
+  const { project, workflow, workflowFetchError, artifactVersions, reloadProject } = useProjectWorkspace();
   const { pushToast } = useToast();
   const locked = isWorkflowLockActive(workflow);
+  const mutationBlocked = isWorkflowMutationBlocked(workflow, workflowFetchError);
 
   const [tab, setTab] = useState<ReportTab>('reader');
   const [prereqs, setPrereqs] = useState<ReportPrerequisites | null>(null);
   const [summaries, setSummaries] = useState<ResearchReportSummary[]>([]);
   const [report, setReport] = useState<ResearchReportDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Section editor state
+  // New Draft Scope/Depth controls
+  const [reportScope, setReportScope] = useState<ReportScope>('complete_report');
+  const [reportDepth, setReportDepth] = useState<ReportDepth>('standard');
+
+  // Outline draft state
+  const [outlineDraft, setOutlineDraft] = useState<OutlineSectionSpec[]>([]);
+
+  // Section editor & provenance inspection state
   const [selectedSectionId, setSelectedSectionId] = useState('');
   const [draftContent, setDraftContent] = useState('');
   const [editReason, setEditReason] = useState('');
+  const [expandedClaimSectionIds, setExpandedClaimSectionIds] = useState<Record<string, boolean>>({});
+  const [acknowledgeWarnings, setAcknowledgeWarnings] = useState(false);
 
   const [finalizeConfirmOpen, setFinalizeConfirmOpen] = useState(false);
   const [interventionOpen, setInterventionOpen] = useState(false);
   const [interventionSectionKey, setInterventionSectionKey] = useState<string | undefined>(undefined);
 
   const loadReports = useCallback(
-    async (preferredId?: string) => {
+    async (preferredId?: string, signal?: AbortSignal) => {
       setLoading(true);
+      setLoadError(null);
       try {
-        const [pr, list] = await Promise.all([
-          getReportPrerequisites(project.id).catch(() => null),
-          listResearchReports(project.id).catch(() => []),
+        const [prRes, listRes] = await Promise.allSettled([
+          getReportPrerequisites(project.id, signal),
+          listResearchReports(project.id, signal),
         ]);
-        setPrereqs(pr);
-        setSummaries(list);
-        const target =
-          (preferredId && list.find((r) => r.id === preferredId)) ||
-          list.find((r) => r.is_current) ||
-          list[0];
-        if (target) {
-          const detail = await getResearchReport(target.id);
-          setReport(detail);
-          if (detail.sections.length > 0) {
-            const sec = detail.sections[0];
-            setSelectedSectionId(sec.id);
-            setDraftContent(sec.content_markdown);
-          }
-        } else {
-          setReport(null);
+        if (signal?.aborted) return;
+
+        const errs: string[] = [];
+        if (prRes.status === 'fulfilled') {
+          setPrereqs(prRes.value);
+        } else if (!isNotFoundError(prRes.reason)) {
+          errs.push('report prerequisites');
         }
+
+        const list = listRes.status === 'fulfilled' ? listRes.value : null;
+        if (list) {
+          setSummaries(list);
+          const target =
+            (preferredId && list.find((r) => r.id === preferredId)) ||
+            list.find((r) => r.is_current) ||
+            list[0];
+          if (target) {
+            const detail = await getResearchReport(target.id, signal);
+            if (signal?.aborted) return;
+            if (detail.research_request_id && detail.research_request_id !== project.id) {
+              setReport(null);
+              errs.push('report ownership verification');
+            } else {
+              setReport(detail);
+              setOutlineDraft(detail.outline?.sections_spec || []);
+              if (detail.sections.length > 0) {
+                const sec =
+                  detail.sections.find((s) => s.id === selectedSectionId) || detail.sections[0];
+                setSelectedSectionId(sec.id);
+                setDraftContent(sec.content_markdown);
+              }
+            }
+          } else {
+            setReport(null);
+            setOutlineDraft([]);
+          }
+        } else if (listRes.status === 'rejected' && !isNotFoundError(listRes.reason)) {
+          errs.push('report list');
+        }
+
+        if (errs.length > 0) {
+          setLoadError(
+            `Unable to refresh ${errs.join(', ')}. Showing last verified report state where available.`
+          );
+        }
+      } catch (err: unknown) {
+        if (isAbortError(err)) return;
+        setLoadError(toErrorMessage(err, 'Unable to load academic report workspace.'));
       } finally {
-        setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
     },
-    [project.id]
+    [project.id, selectedSectionId]
   );
 
   useEffect(() => {
-    void loadReports();
-  }, [loadReports]);
+    const controller = new AbortController();
+    void loadReports(undefined, controller.signal);
+    return () => controller.abort();
+  }, [loadReports, artifactVersions.report]);
 
   const isFinalized = report?.status === 'finalized';
+  const currentSection = report?.sections.find((s) => s.id === selectedSectionId) || null;
 
   const handleGenerateDraft = async () => {
     setBusy(true);
     try {
       const created = await createResearchReport(project.id, {
-        report_scope: 'complete_report',
-        report_depth: 'standard',
+        report_scope: reportScope,
+        report_depth: reportDepth,
         citation_style: project.citation_style || 'APA',
       });
       const generated = await generateCompleteReport(created.id, {});
@@ -193,6 +328,10 @@ export const ReportWorkspacePage: React.FC = () => {
 
   const handleSaveSection = async () => {
     if (!report || !selectedSectionId) return;
+    if (mutationBlocked && !locked) {
+      pushToast('Workflow ownership status is unverified; retry before editing.', 'danger');
+      return;
+    }
     if (locked && workflow) {
       setInterventionSectionKey(
         report.sections.find((s) => s.id === selectedSectionId)?.section_key
@@ -215,17 +354,51 @@ export const ReportWorkspacePage: React.FC = () => {
     }
   };
 
-  const handleFinalize = async () => {
+  const handleRegenerateSection = async () => {
+    if (!report || !currentSection) return;
+    setBusy(true);
+    try {
+      await regenerateReportSection(report.id, currentSection.section_key);
+      await loadReports(report.id);
+      pushToast(`Regenerated section "${currentSection.title}".`, 'success');
+    } catch (e: unknown) {
+      pushToast(e instanceof Error ? e.message : 'Section regeneration failed.', 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveOutline = async (approve: boolean) => {
     if (!report) return;
     setBusy(true);
     try {
-      if (workflow && workflow.status !== 'completed') {
+      await updateReportOutline(report.id, outlineDraft, approve);
+      await loadReports(report.id);
+      pushToast(approve ? 'Outline updated and approved.' : 'Outline draft updated.', 'success');
+    } catch (e: unknown) {
+      pushToast(e instanceof Error ? e.message : 'Failed to update outline.', 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleFinalize = async () => {
+    if (!report) return;
+    setBusy(true);
+    const warningsList = acknowledgeWarnings ? report.latest_validation?.warnings || [] : [];
+    try {
+      if (workflow && !workflow.status.startsWith('completed')) {
         await finalizeWorkflowReport(workflow.id, report.id, {
           decision_by: 'researcher',
-          notes: 'Finalized via Phase 11 Report Workspace',
+          notes: 'Finalized via Report Workspace',
+          expected_report_version: report.report_version,
+          acknowledged_warnings: warningsList,
         });
       } else {
-        await finalizeResearchReport(report.id);
+        await finalizeResearchReport(report.id, {
+          acknowledged_warnings: warningsList,
+          finalized_by: 'researcher',
+        });
       }
       await reloadProject();
       await loadReports(report.id);
@@ -261,6 +434,20 @@ export const ReportWorkspacePage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
+      {loadError && (
+        <Alert
+          tone="warning"
+          title="Report workspace refresh incomplete"
+          actions={
+            <Button size="sm" variant="secondary" onClick={() => void loadReports()}>
+              Retry
+            </Button>
+          }
+        >
+          {loadError}
+        </Alert>
+      )}
+
       {/* Report Version & Status Header */}
       <Card>
         <CardHeader
@@ -299,15 +486,39 @@ export const ReportWorkspacePage: React.FC = () => {
                 </select>
               )}
               {!locked && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  loading={busy}
-                  leftIcon={<RefreshCw size={13} />}
-                  onClick={handleGenerateDraft}
-                >
-                  {report ? 'New Draft Version' : 'Generate Draft Report'}
-                </Button>
+                <>
+                  <select
+                    aria-label="Report scope"
+                    className="rm-input"
+                    style={{ width: 'auto' }}
+                    value={reportScope}
+                    onChange={(e) => setReportScope(e.target.value as ReportScope)}
+                  >
+                    {SCOPE_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Report depth"
+                    className="rm-input"
+                    style={{ width: 'auto' }}
+                    value={reportDepth}
+                    onChange={(e) => setReportDepth(e.target.value as ReportDepth)}
+                  >
+                    {DEPTH_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
+                    ))}
+                  </select>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={busy}
+                    leftIcon={<RefreshCw size={13} />}
+                    onClick={handleGenerateDraft}
+                  >
+                    {report ? 'New Draft Version' : 'Generate Draft Report'}
+                  </Button>
+                </>
               )}
               {report && !isFinalized && (
                 <Button
@@ -353,6 +564,7 @@ export const ReportWorkspacePage: React.FC = () => {
             ariaLabel="Report workspace sections"
             items={[
               { id: 'reader', label: 'Manuscript Reader', badge: report.sections.length },
+              { id: 'outline', label: 'Outline', badge: outlineDraft.length || undefined },
               { id: 'edit', label: isFinalized ? 'Sections (Locked)' : 'Review & Edit' },
               {
                 id: 'validation',
@@ -368,15 +580,77 @@ export const ReportWorkspacePage: React.FC = () => {
               {report.sections
                 .slice()
                 .sort((a, b) => a.order_index - b.order_index)
-                .map((sec) => (
-                  <Card key={sec.id} padding="lg">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                      <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700 }}>{sec.title}</h2>
-                      <Badge tone="neutral">v{sec.current_version_number}</Badge>
-                    </div>
-                    <SafeMarkdownBlock markdown={sec.rendered_markdown || sec.content_markdown} />
-                  </Card>
-                ))}
+                .map((sec) => {
+                  const claimsExpanded = Boolean(expandedClaimSectionIds[sec.id]);
+                  return (
+                    <Card key={sec.id} padding="lg">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
+                        <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700 }}>{sec.title}</h2>
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                          {sec.claims && sec.claims.length > 0 && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              leftIcon={<BookOpenCheck size={13} />}
+                              onClick={() =>
+                                setExpandedClaimSectionIds((p) => ({ ...p, [sec.id]: !p[sec.id] }))
+                              }
+                            >
+                              {claimsExpanded ? 'Hide Provenance' : `Claim Provenance (${sec.claims.length})`}
+                            </Button>
+                          )}
+                          <Badge tone="neutral">v{sec.current_version_number}</Badge>
+                        </div>
+                      </div>
+                      <SafeMarkdownBlock markdown={sec.rendered_markdown || sec.content_markdown} />
+
+                      {claimsExpanded && sec.claims && sec.claims.length > 0 && (
+                        <div
+                          style={{
+                            marginTop: 'var(--space-4)',
+                            paddingTop: 'var(--space-3)',
+                            borderTop: '1px solid var(--color-border)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 8,
+                          }}
+                        >
+                          <div className="section-label">Claim-Level Evidence Provenance</div>
+                          {sec.claims.map((cl) => (
+                            <div
+                              key={cl.id}
+                              style={{
+                                padding: 10,
+                                borderRadius: 'var(--radius-md)',
+                                background: 'var(--color-surface-muted)',
+                                fontSize: 'var(--text-xs)',
+                              }}
+                            >
+                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
+                                <Badge tone="info">{cl.support_status}</Badge>
+                                <Badge tone="neutral">{cl.verification_status}</Badge>
+                                <Badge tone="neutral">
+                                  Confidence: {formatUnitRatioAsPercent(cl.confidence)}
+                                </Badge>
+                              </div>
+                              <div style={{ fontWeight: 600 }}>{cl.claim_text}</div>
+                              {cl.source_locations && cl.source_locations.length > 0 && (
+                                <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                  {cl.source_locations.map((loc, lIdx) => (
+                                    <div key={lIdx} style={{ paddingLeft: 8, borderLeft: '2px solid var(--color-border-strong)', color: 'var(--color-text-secondary)' }}>
+                                      <strong>{loc.paper_title}</strong> ({loc.year ?? 'Year N/A'})
+                                      {loc.page_number ? ` · p.${loc.page_number}` : ''}: “{loc.passage}”
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </Card>
+                  );
+                })}
 
               {report.citations.length > 0 && (
                 <Card padding="lg">
@@ -398,76 +672,236 @@ export const ReportWorkspacePage: React.FC = () => {
             </div>
           )}
 
-          {tab === 'edit' && (
+          {tab === 'outline' && (
             <Card>
               <CardHeader
-                title="Section Review & Controlled Editing"
-                subtitle={isFinalized ? 'Finalized manuscripts are read-only.' : 'Edit section prose or route edits through workflow intervention.'}
+                title="Manuscript Outline & Evidence Availability"
+                subtitle={
+                  report.outline
+                    ? `Outline v${report.outline.version} · ${report.outline.is_approved ? 'Approved' : 'Draft Outline'}`
+                    : 'No persisted outline loaded'
+                }
                 actions={
                   !isFinalized && !locked ? (
-                    <Select
-                      aria-label="Citation style"
-                      value={report.citation_style}
-                      onChange={async (e) => {
-                        try {
-                          await changeReportCitationStyle(report.id, e.target.value);
-                          await loadReports(report.id);
-                          pushToast(`Citation style switched to ${e.target.value}.`, 'success');
-                        } catch (err: unknown) {
-                          pushToast(err instanceof Error ? err.message : 'Failed to switch citation style.', 'danger');
-                        }
-                      }}
-                      options={[
-                        { value: 'APA', label: 'APA' },
-                        { value: 'IEEE', label: 'IEEE' },
-                        { value: 'Harvard', label: 'Harvard' },
-                        { value: 'Vancouver', label: 'Vancouver' },
-                      ]}
-                    />
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        leftIcon={<RefreshCw size={13} />}
+                        loading={busy}
+                        onClick={async () => {
+                          setBusy(true);
+                          try {
+                            await generateReportOutline(report.id);
+                            await loadReports(report.id);
+                            pushToast('Regenerated manuscript outline.', 'success');
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        Regenerate Outline
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        leftIcon={<ListChecks size={13} />}
+                        loading={busy}
+                        onClick={() => void handleSaveOutline(true)}
+                      >
+                        Save &amp; Approve Outline
+                      </Button>
+                    </div>
                   ) : undefined
                 }
               />
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-                <Select
-                  label="Manuscript Section"
-                  value={selectedSectionId}
-                  onChange={(e) => {
-                    const id = e.target.value;
-                    setSelectedSectionId(id);
-                    const sec = report.sections.find((s) => s.id === id);
-                    setDraftContent(sec?.content_markdown || '');
-                  }}
-                  options={report.sections.map((s) => ({ value: s.id, label: s.title }))}
+              {outlineDraft.length === 0 ? (
+                <EmptyState
+                  title="Outline specifications unavailable"
+                  description="Regenerate the report outline to customize optional sections."
                 />
-                <Textarea
-                  label="Section Markdown"
-                  rows={12}
-                  disabled={isFinalized}
-                  value={draftContent}
-                  onChange={(e) => setDraftContent(e.target.value)}
-                />
-                {!isFinalized && (
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <input
-                      className="rm-input"
-                      style={{ flex: '1 1 240px' }}
-                      placeholder="Edit rationale (recorded in section version history)..."
-                      value={editReason}
-                      onChange={(e) => setEditReason(e.target.value)}
-                    />
-                    <Button
-                      variant="primary"
-                      loading={busy}
-                      leftIcon={<Edit3 size={14} />}
-                      onClick={handleSaveSection}
-                    >
-                      {locked ? 'Propose Edit via Intervention' : 'Save Section Revision'}
-                    </Button>
-                  </div>
-                )}
-              </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {outlineDraft
+                    .slice()
+                    .sort((a, b) => a.order_index - b.order_index)
+                    .map((sec, idx) => (
+                      <div
+                        key={sec.section_key}
+                        style={{
+                          padding: 12,
+                          border: '1px solid var(--color-border)',
+                          borderRadius: 'var(--radius-md)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 12,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div style={{ flex: 1 }}>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                            <strong>{sec.title}</strong>
+                            <Badge
+                              tone={
+                                sec.evidence_availability === 'complete'
+                                  ? 'success'
+                                  : sec.evidence_availability === 'partial'
+                                    ? 'warning'
+                                    : 'danger'
+                              }
+                            >
+                              Evidence: {sec.evidence_availability.replace(/_/g, ' ')}
+                            </Badge>
+                            {sec.is_mandatory && <Badge tone="neutral">Mandatory</Badge>}
+                          </div>
+                          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', marginTop: 4 }}>
+                            {sec.description}
+                          </div>
+                        </div>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--text-xs)' }}>
+                          <input
+                            type="checkbox"
+                            disabled={sec.is_mandatory || isFinalized || locked}
+                            checked={sec.included}
+                            onChange={(e) => {
+                              const next = [...outlineDraft];
+                              next[idx] = { ...sec, included: e.target.checked };
+                              setOutlineDraft(next);
+                            }}
+                          />
+                          Include
+                        </label>
+                      </div>
+                    ))}
+                </div>
+              )}
             </Card>
+          )}
+
+          {tab === 'edit' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+              <Card>
+                <CardHeader
+                  title="Section Review & Controlled Editing"
+                  subtitle={isFinalized ? 'Finalized manuscripts are read-only.' : 'Edit section prose, regenerate from upstream snapshot, or route edits through workflow intervention.'}
+                  actions={
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      {!isFinalized && !locked && currentSection && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          loading={busy}
+                          leftIcon={<RefreshCw size={13} />}
+                          onClick={() => void handleRegenerateSection()}
+                        >
+                          Regenerate Section
+                        </Button>
+                      )}
+                      {!isFinalized && !locked && (
+                        <Select
+                          aria-label="Citation style"
+                          value={report.citation_style}
+                          onChange={async (e) => {
+                            try {
+                              await changeReportCitationStyle(report.id, e.target.value);
+                              await loadReports(report.id);
+                              pushToast(`Citation style switched to ${e.target.value}.`, 'success');
+                            } catch (err: unknown) {
+                              pushToast(err instanceof Error ? err.message : 'Failed to switch citation style.', 'danger');
+                            }
+                          }}
+                          options={[
+                            { value: 'APA', label: 'APA' },
+                            { value: 'IEEE', label: 'IEEE' },
+                            { value: 'Harvard', label: 'Harvard' },
+                            { value: 'Vancouver', label: 'Vancouver' },
+                          ]}
+                        />
+                      )}
+                    </div>
+                  }
+                />
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+                  <Select
+                    label="Manuscript Section"
+                    value={selectedSectionId}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      setSelectedSectionId(id);
+                      const sec = report.sections.find((s) => s.id === id);
+                      setDraftContent(sec?.content_markdown || '');
+                    }}
+                    options={report.sections.map((s) => ({ value: s.id, label: s.title }))}
+                  />
+                  <Textarea
+                    label="Section Markdown"
+                    rows={12}
+                    disabled={isFinalized}
+                    value={draftContent}
+                    onChange={(e) => setDraftContent(e.target.value)}
+                  />
+                  {!isFinalized && (
+                    <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <input
+                        className="rm-input"
+                        style={{ flex: '1 1 240px' }}
+                        placeholder="Edit rationale (recorded in section version history)..."
+                        value={editReason}
+                        onChange={(e) => setEditReason(e.target.value)}
+                      />
+                      <Button
+                        variant="primary"
+                        loading={busy}
+                        leftIcon={<Edit3 size={14} />}
+                        onClick={handleSaveSection}
+                      >
+                        {locked ? 'Propose Edit via Intervention' : 'Save Section Revision'}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </Card>
+
+              {currentSection && currentSection.versions && currentSection.versions.length > 0 && (
+                <Card>
+                  <CardHeader
+                    title={
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <History size={15} /> Section Revision History ({currentSection.versions.length})
+                      </span>
+                    }
+                  />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {currentSection.versions.map((ver) => (
+                      <div
+                        key={ver.id}
+                        style={{
+                          padding: 10,
+                          border: '1px solid var(--color-border)',
+                          borderRadius: 'var(--radius-sm)',
+                          fontSize: 'var(--text-xs)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div>
+                          <strong>v{ver.version_number}</strong> · {ver.origin}
+                          {ver.edited_by ? ` · by ${ver.edited_by}` : ''}
+                          {ver.edit_reason ? ` — ${ver.edit_reason}` : ''}
+                        </div>
+                        <span style={{ color: 'var(--color-text-muted)' }}>
+                          {new Date(ver.created_at).toLocaleString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              )}
+            </div>
           )}
 
           {tab === 'validation' && (
@@ -526,11 +960,21 @@ export const ReportWorkspacePage: React.FC = () => {
 
                   {report.latest_validation.warnings.length > 0 && (
                     <Alert tone="warning" title="Scientific Warnings">
-                      <ul style={{ paddingLeft: 18 }}>
+                      <ul style={{ paddingLeft: 18, marginBottom: 8 }}>
                         {report.latest_validation.warnings.map((w, i) => (
                           <li key={i}>{w}</li>
                         ))}
                       </ul>
+                      {!isFinalized && (
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 'var(--text-xs)', fontWeight: 600 }}>
+                          <input
+                            type="checkbox"
+                            checked={acknowledgeWarnings}
+                            onChange={(e) => setAcknowledgeWarnings(e.target.checked)}
+                          />
+                          Acknowledge these scientific warnings during finalization
+                        </label>
+                      )}
                     </Alert>
                   )}
 
@@ -542,7 +986,7 @@ export const ReportWorkspacePage: React.FC = () => {
                             {name.replace(/_/g, ' ')}
                           </strong>
                           <Badge tone={dim.score >= 0.7 ? 'success' : 'warning'}>
-                            {(dim.score * 100).toFixed(0)}%
+                            {formatUnitRatioAsPercent(dim.score)}
                           </Badge>
                         </div>
                         <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}>

@@ -441,10 +441,17 @@ async def test_execution_modes_parity_and_report_reject_regenerate():
                         and any(c.stage_key == "final_approval_gate" and c.status == "pending_approval" for c in res.checkpoints)
                     )
 
-                final_ckpt = next(c for c in reversed(res.checkpoints) if c.status == "pending_approval")
-                res = await orch.approve_checkpoint(
-                    run.id, final_ckpt.id, decision_by="researcher", notes="Final sign-off", auto_resume=True, background=False
+                from backend.app.services.workflow.approval_manager import ApprovalManager
+                latest_rep = db.scalars(
+                    select(ResearchReport)
+                    .where(ResearchReport.research_request_id == req.id, ResearchReport.is_current == True)
+                    .limit(1)
+                ).first()
+                assert latest_rep is not None
+                ApprovalManager(db).finalize_report_with_human_approval(
+                    run.id, latest_rep.id, reviewer_id="researcher", comment="Final sign-off"
                 )
+                res = WorkflowRepository(db).get_run(run.id)
                 assert res.status in ("completed", "completed_with_warnings")
 
                 gaps = list(db.scalars(select(CandidateResearchGap).where(CandidateResearchGap.research_request_id == req.id)).all())
@@ -605,7 +612,7 @@ async def test_hitl_version_conflict_discard_and_relationship_rejection():
                 assert disc_resp.json()["status"] == "discarded"
                 assert db.get(ResearchRequest, req.id).start_year == 2020
 
-                # 3. Reject a ClaimEvidenceRelationship (HITL-05) using matching version token
+                # 3. Reject a ClaimEvidenceRelationship (HITL-05) using its own bound preview version token
                 rel = db.scalars(select(ClaimEvidenceRelationship).limit(1)).first()
                 assert rel is not None
                 gap = db.scalars(
@@ -613,13 +620,24 @@ async def test_hitl_version_conflict_discard_and_relationship_rejection():
                 ).first()
                 assert gap is not None
 
+                rel_prev = tc.post(
+                    f"/api/workflows/{run.id}/interventions/preview",
+                    json={
+                        "intervention_type": "reject_claim_relationship",
+                        "target_entity_id": rel.id,
+                        "structured_payload": {"relationship_id": rel.id, "reviewer_notes": "Spurious link"},
+                    },
+                )
+                assert rel_prev.status_code == 200
+                rel_token = rel_prev.json()["preview_snapshot_hash"]
+
                 apply_resp = tc.post(
                     f"/api/workflows/{run.id}/interventions",
                     json={
                         "intervention_type": "reject_claim_relationship",
                         "target_entity_id": rel.id,
                         "structured_payload": {"relationship_id": rel.id, "reviewer_notes": "Spurious link"},
-                        "expected_version_token": stale_token,
+                        "expected_version_token": rel_token,
                     },
                 )
                 assert apply_resp.status_code == 200
@@ -1073,15 +1091,22 @@ async def test_performance_scaling_polling_and_recomputation_savings():
                     ass = GapAssessmentRepository(db).get_current_gap_assessment(gap.id)
                     assert ass is not None
                     t_rec = time.perf_counter()
-                    InterventionManager(db).apply_intervention(
+                    imgr_rec = InterventionManager(db)
+                    rec_payload = {
+                        "assessment_id": ass.id,
+                        "revised_classification": "promising_requires_further_investigation",
+                        "reviewer_comment": "Benchmark selective recompute",
+                    }
+                    rec_prev = imgr_rec.validate_and_analyze_impact(
+                        run.id, "reclassify_gap_assessment", "gap_assessment", ass.id, None, rec_payload
+                    )
+                    imgr_rec.apply_intervention(
                         workflow_run_id=run.id,
                         intervention_type="reclassify_gap_assessment",
+                        target_entity_type="gap_assessment",
                         target_entity_id=ass.id,
-                        structured_payload={
-                            "assessment_id": ass.id,
-                            "revised_classification": "promising_requires_further_investigation",
-                            "reviewer_comment": "Benchmark selective recompute",
-                        },
+                        structured_payload=rec_payload,
+                        expected_version_token=rec_prev["preview_snapshot_hash"],
                     )
                     res2 = await orch.resume_run(run.id, background=False)
                     recompute_ms = round((time.perf_counter() - t_rec) * 1000.0, 2)
@@ -1207,7 +1232,7 @@ async def test_hitl09_eval03_mcp05_mcp06_and_provenance_chain():
                 comment="Approve v1",
             )
             assert rep_v1.status == "finalized"
-            done = await orch.resume_run(run.id, background=False)
+            done = WorkflowRepository(db).get_run(run.id)
             assert done.status in ("completed", "completed_with_warnings")
             assert rep_v1 is not None
             rep_v1_id = rep_v1.id
@@ -1241,11 +1266,18 @@ async def test_hitl09_eval03_mcp05_mcp06_and_provenance_chain():
             ).first()
             assert gap is not None
             run2 = orch.create_workflow_run(req.id, execution_mode="autonomous", approval_policy="auto_draft")
-            InterventionManager(db).apply_intervention(
+            imgr_v2 = InterventionManager(db)
+            v2_payload = {"gap_id": gap.id, "title": "Post-Finalization Refined Gap Scope"}
+            v2_prev = imgr_v2.validate_and_analyze_impact(
+                run2.id, "edit_candidate_gap", "candidate_gap", gap.id, None, v2_payload
+            )
+            imgr_v2.apply_intervention(
                 workflow_run_id=run2.id,
                 intervention_type="edit_candidate_gap",
+                target_entity_type="candidate_gap",
                 target_entity_id=gap.id,
-                structured_payload={"gap_id": gap.id, "title": "Post-Finalization Refined Gap Scope"},
+                structured_payload=v2_payload,
+                expected_version_token=v2_prev["preview_snapshot_hash"],
             )
             with (
                 patch(

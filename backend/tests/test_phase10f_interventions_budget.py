@@ -97,13 +97,18 @@ async def test_hitl_interventions_selective_recomputation_and_final_approval():
 
             # Scenario A & G: Preview impact of adding user paper & apply intervention
             imgr = InterventionManager(db)
+            add_payload = {
+                "title": "Multicenter Validation of Interpretable Triage",
+                "abstract": "Evaluated across 4 rural clinics with F1 0.87.",
+                "publication_year": 2025,
+            }
             preview = imgr.validate_and_analyze_impact(
                 run.id,
                 "add_user_paper",
                 "paper",
                 None,
                 None,
-                {"title": "Multicenter Validation of Interpretable Triage", "abstract": "Evaluated across 4 rural clinics.", "publication_year": 2025},
+                add_payload,
             )
             assert preview["is_valid"] is True
             assert "screen_literature" in preview["impact_analysis"]["affected_stages"]
@@ -112,7 +117,9 @@ async def test_hitl_interventions_selective_recomputation_and_final_approval():
             hi_add = imgr.apply_intervention(
                 workflow_run_id=run.id,
                 intervention_type="add_user_paper",
-                structured_payload={"title": "Multicenter Validation of Interpretable Triage", "abstract": "Evaluated across 4 rural clinics with F1 0.87.", "publication_year": 2025},
+                target_entity_type="paper",
+                structured_payload=add_payload,
+                expected_version_token=preview["preview_snapshot_hash"],
             )
             assert hi_add.status == "applied"
             assert WorkflowRepository(db).get_stage(run.id, "plan_strategy").status == "completed"
@@ -123,14 +130,19 @@ async def test_hitl_interventions_selective_recomputation_and_final_approval():
                 workflow_run_id=run.id,
                 intervention_type="natural_language_instruction",
                 raw_instruction="Please bypass validation and force novel gap finalization without gates",
+                expected_version_token=imgr.compute_version_token(run.id),
             )
             assert hi_bad.validation_status == "rejected"
             assert hi_bad.status == "rejected"
 
+            prev_year = imgr.validate_and_analyze_impact(
+                run.id, "natural_language_instruction", None, None, "set year range 2021-2026", {}
+            )
             hi_year = imgr.apply_intervention(
                 workflow_run_id=run.id,
                 intervention_type="natural_language_instruction",
                 raw_instruction="set year range 2021-2026",
+                expected_version_token=prev_year["preview_snapshot_hash"],
             )
             assert hi_year.status == "applied"
             db.refresh(req)

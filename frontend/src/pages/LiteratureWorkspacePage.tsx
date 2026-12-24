@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Search,
   Download,
@@ -28,7 +28,8 @@ import {
 } from '../services/api';
 import { useProjectWorkspace } from '../components/workspace/ProjectWorkspaceLayout';
 import { HumanInterventionModal } from '../components/workflow/HumanInterventionModal';
-import { isWorkflowLockActive } from '../utils/workflowLocks';
+import { isWorkflowLockActive, isWorkflowMutationBlocked } from '../utils/workflowLocks';
+import { isAbortError, isNotFoundError, toErrorMessage } from '../types/state';
 import {
   Alert,
   Badge,
@@ -55,18 +56,45 @@ import { InterventionType } from '../types/workflow';
 type LitTab = 'publications' | 'strategy' | 'screening' | 'documents';
 
 export const LiteratureWorkspacePage: React.FC = () => {
-  const { project, workflow, reloadProject } = useProjectWorkspace();
+  const { project, workflow, workflowFetchError, artifactVersions, reloadProject } = useProjectWorkspace();
   const { pushToast } = useToast();
   const locked = isWorkflowLockActive(workflow);
+  const mutationBlocked = isWorkflowMutationBlocked(workflow, workflowFetchError);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [tab, setTab] = useState<LitTab>('publications');
   const [papers, setPapers] = useState<Paper[]>([]);
   const [totalPapers, setTotalPapers] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [page, setPage] = useState(1);
-  const [query, setQuery] = useState('');
-  const [originFilter, setOriginFilter] = useState<'all' | 'initial_search' | 'counterevidence'>('all');
-  const [sourceFilter, setSourceFilter] = useState('');
+  const [page, setPage] = useState(() => Number(searchParams.get('page')) || 1);
+  const [queryInput, setQueryInput] = useState(() => searchParams.get('q') || '');
+  const [debouncedQuery, setDebouncedQuery] = useState(() => searchParams.get('q') || '');
+  const [originFilter, setOriginFilter] = useState<string>(() => searchParams.get('origin') || 'all');
+  const [sourceFilter, setSourceFilter] = useState<string>(() => searchParams.get('source') || '');
+  const [screeningFilter, setScreeningFilter] = useState<string>(() => searchParams.get('screening') || '');
+  const [extractionFilter, setExtractionFilter] = useState<string>(() => searchParams.get('extraction') || '');
+  const [yearFilter, setYearFilter] = useState<string>(() => searchParams.get('year') || '');
+
+  // Debounce text search before triggering backend query & reset to page 1 when typing
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setDebouncedQuery(queryInput.trim());
+    }, 220);
+    return () => window.clearTimeout(t);
+  }, [queryInput]);
+
+  // Synchronize active filters into URL query params
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (debouncedQuery) next.set('q', debouncedQuery);
+    if (originFilter !== 'all') next.set('origin', originFilter);
+    if (sourceFilter) next.set('source', sourceFilter);
+    if (screeningFilter) next.set('screening', screeningFilter);
+    if (extractionFilter) next.set('extraction', extractionFilter);
+    if (yearFilter) next.set('year', yearFilter);
+    if (page > 1) next.set('page', String(page));
+    setSearchParams(next, { replace: true });
+  }, [debouncedQuery, originFilter, sourceFilter, screeningFilter, extractionFilter, yearFilter, page, setSearchParams]);
 
   const [strategy, setStrategy] = useState<SearchStrategy | null>(null);
   const [executions, setExecutions] = useState<SearchExecutionSummary[]>([]);
@@ -75,6 +103,7 @@ export const LiteratureWorkspacePage: React.FC = () => {
   const [docsByPaper, setDocsByPaper] = useState<Record<string, DocumentStatus>>({});
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   // Intervention modal state when workflow owns the project
@@ -85,48 +114,103 @@ export const LiteratureWorkspacePage: React.FC = () => {
     targetId?: string;
     targetLabel?: string;
     payload?: Record<string, any>;
-  }>({ open: false, type: 'natural_language_instruction' });
+    fileToStage?: File | null;
+  }>({ open: false, type: 'natural_language_instruction', fileToStage: null });
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const [paperRes, bulkEv, stratRes, execRes, screenRes] = await Promise.all([
-        listPapers(project.id, {
-          query: query || undefined,
-          source_database: sourceFilter || undefined,
-          page,
-          page_size: 25,
-        }),
-        getRequestEvidenceLibrary(project.id).catch(() => ({ records: [], document_statuses: {} })),
-        getSearchStrategy(project.id).catch(() => null),
-        getSearchHistory(project.id).catch(() => []),
-        getScreeningResults(project.id).catch(() => []),
+      const results = await Promise.allSettled([
+        listPapers(
+          project.id,
+          {
+            query: debouncedQuery || undefined,
+            source_database: sourceFilter || undefined,
+            paper_origin: originFilter !== 'all' ? originFilter : undefined,
+            screening_decision: screeningFilter || undefined,
+            extraction_status: extractionFilter || undefined,
+            publication_year: yearFilter ? Number(yearFilter) : undefined,
+            page,
+            page_size: 25,
+          },
+          signal
+        ),
+        getRequestEvidenceLibrary(project.id, signal),
+        getSearchStrategy(project.id, signal),
+        getSearchHistory(project.id, signal),
+        getScreeningResults(project.id, undefined, undefined, signal),
       ]);
-      setPapers(paperRes.items);
-      setTotalPapers(paperRes.total);
-      setTotalPages(paperRes.total_pages);
-      const evMap: Record<string, EvidenceRecord> = {};
-      bulkEv.records.forEach((rec) => {
-        evMap[rec.paper_id] = rec;
-      });
-      setEvidenceByPaper(evMap);
-      setDocsByPaper(bulkEv.document_statuses || {});
-      setStrategy(stratRes);
-      setExecutions(execRes);
-      setScreening(screenRes);
+      if (signal?.aborted) return;
+
+      const [paperRes, bulkEv, stratRes, execRes, screenRes] = results;
+      const errs: string[] = [];
+
+      if (paperRes.status === 'fulfilled') {
+        setPapers(paperRes.value.items);
+        setTotalPapers(paperRes.value.total);
+        setTotalPages(paperRes.value.total_pages);
+      } else if (!isNotFoundError(paperRes.reason)) {
+        errs.push('literature records');
+      }
+
+      if (bulkEv.status === 'fulfilled') {
+        const evMap: Record<string, EvidenceRecord> = {};
+        bulkEv.value.records.forEach((rec) => {
+          evMap[rec.paper_id] = rec;
+        });
+        setEvidenceByPaper(evMap);
+        setDocsByPaper(bulkEv.value.document_statuses || {});
+      } else if (!isNotFoundError(bulkEv.reason)) {
+        errs.push('evidence statuses');
+      }
+
+      if (stratRes.status === 'fulfilled') {
+        setStrategy(stratRes.value);
+      } else if (!isNotFoundError(stratRes.reason)) {
+        errs.push('search strategy');
+      }
+
+      if (execRes.status === 'fulfilled') {
+        setExecutions(execRes.value);
+      } else if (!isNotFoundError(execRes.reason)) {
+        errs.push('search history');
+      }
+
+      if (screenRes.status === 'fulfilled') {
+        setScreening(screenRes.value);
+      } else if (!isNotFoundError(screenRes.reason)) {
+        errs.push('screening results');
+      }
+
+      if (errs.length > 0) {
+        setLoadError(
+          `Unable to refresh ${errs.join(', ')}. Showing last verified workspace data where available.`
+        );
+      }
+    } catch (err: unknown) {
+      if (isAbortError(err)) return;
+      setLoadError(toErrorMessage(err, 'Unable to load literature workspace.'));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  }, [project.id, query, sourceFilter, page]);
+  }, [project.id, debouncedQuery, sourceFilter, originFilter, screeningFilter, extractionFilter, yearFilter, page]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    const controller = new AbortController();
+    void loadData(controller.signal);
+    return () => controller.abort();
+  }, [
+    loadData,
+    artifactVersions.literature,
+    artifactVersions.strategy,
+    artifactVersions.screening,
+    artifactVersions.documents,
+  ]);
 
-  const filteredPapers = useMemo(() => {
-    if (originFilter === 'all') return papers;
-    return papers.filter((p) => (p.paper_origin || 'initial_search') === originFilter);
-  }, [papers, originFilter]);
+  const filteredPapers = papers;
 
   const screeningByPaper = useMemo(() => {
     const map: Record<string, ScreeningDecision> = {};
@@ -153,6 +237,10 @@ export const LiteratureWorkspacePage: React.FC = () => {
     paper: Paper,
     decision: 'included' | 'excluded' | 'needs_human_review'
   ) => {
+    if (mutationBlocked && !locked) {
+      pushToast('Workflow ownership status is unverified; retry before editing.', 'danger');
+      return;
+    }
     if (locked && workflow) {
       setInterventionState({
         open: true,
@@ -174,6 +262,22 @@ export const LiteratureWorkspacePage: React.FC = () => {
   };
 
   const handlePdfUpload = async (paper: Paper, file: File) => {
+    if (mutationBlocked && !locked) {
+      pushToast('Workflow ownership status is unverified; retry before uploading.', 'danger');
+      return;
+    }
+    if (locked && workflow) {
+      setInterventionState({
+        open: true,
+        type: 'upload_paper_pdf',
+        targetType: 'paper',
+        targetId: paper.id,
+        targetLabel: paper.title,
+        payload: { paper_id: paper.id, staged_upload_id: '' },
+        fileToStage: file,
+      });
+      return;
+    }
     await runDirectAction(
       `upload-${paper.id}`,
       async () => {
@@ -185,6 +289,19 @@ export const LiteratureWorkspacePage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
+      {loadError && (
+        <Alert
+          tone="warning"
+          title="Workspace refresh incomplete"
+          actions={
+            <Button size="sm" variant="secondary" onClick={() => void loadData()}>
+              Retry
+            </Button>
+          }
+        >
+          {loadError}
+        </Alert>
+      )}
       {locked && workflow && (
         <Alert
           tone="info"
@@ -240,10 +357,10 @@ export const LiteratureWorkspacePage: React.FC = () => {
                     className="rm-input"
                     style={{ paddingLeft: 32 }}
                     placeholder="Filter titles, authors, DOI..."
-                    value={query}
+                    value={queryInput}
                     onChange={(e) => {
                       setPage(1);
-                      setQuery(e.target.value);
+                      setQueryInput(e.target.value);
                     }}
                   />
                 </div>
@@ -252,11 +369,15 @@ export const LiteratureWorkspacePage: React.FC = () => {
                   className="rm-input"
                   style={{ width: 'auto' }}
                   value={originFilter}
-                  onChange={(e) => setOriginFilter(e.target.value as any)}
+                  onChange={(e) => {
+                    setPage(1);
+                    setOriginFilter(e.target.value);
+                  }}
                 >
                   <option value="all">All Corpus Roles</option>
                   <option value="initial_search">Core Retrieval Only</option>
                   <option value="counterevidence">Counterevidence Retrieval</option>
+                  <option value="manual">Manual Additions</option>
                 </select>
                 <select
                   aria-label="Filter by academic provider"
@@ -274,6 +395,50 @@ export const LiteratureWorkspacePage: React.FC = () => {
                   <option value="crossref">Crossref</option>
                   <option value="arxiv">arXiv</option>
                 </select>
+                <select
+                  aria-label="Filter by screening decision"
+                  className="rm-input"
+                  style={{ width: 'auto' }}
+                  value={screeningFilter}
+                  onChange={(e) => {
+                    setPage(1);
+                    setScreeningFilter(e.target.value);
+                  }}
+                >
+                  <option value="">All Screening States</option>
+                  <option value="included">Included</option>
+                  <option value="excluded">Excluded</option>
+                  <option value="needs_human_review">Needs Human Review</option>
+                  <option value="unscreened">Unscreened</option>
+                </select>
+                <select
+                  aria-label="Filter by full-text extraction"
+                  className="rm-input"
+                  style={{ width: 'auto' }}
+                  value={extractionFilter}
+                  onChange={(e) => {
+                    setPage(1);
+                    setExtractionFilter(e.target.value);
+                  }}
+                >
+                  <option value="">All Document States</option>
+                  <option value="success">Full-Text Parsed</option>
+                  <option value="partial">Partial Extraction</option>
+                  <option value="no_access">No Access</option>
+                  <option value="scanned_ocr_required">Scanned / OCR Required</option>
+                </select>
+                <input
+                  type="number"
+                  aria-label="Filter by publication year"
+                  className="rm-input"
+                  style={{ width: 92 }}
+                  placeholder="Year"
+                  value={yearFilter}
+                  onChange={(e) => {
+                    setPage(1);
+                    setYearFilter(e.target.value);
+                  }}
+                />
                 <a href={getExportUrl(project.id, 'csv')} className="rm-btn rm-btn-secondary rm-btn-sm">
                   <Download size={13} /> CSV
                 </a>
@@ -628,35 +793,39 @@ export const LiteratureWorkspacePage: React.FC = () => {
                         </div>
                       </div>
 
-                      {!locked ? (
+                      {!locked || workflow ? (
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            loading={busyAction === `ret-${p.id}`}
-                            leftIcon={<RefreshCw size={13} />}
-                            onClick={() =>
-                              runDirectAction(
-                                `ret-${p.id}`,
-                                async () => {
-                                  await retrievePaperFullText(p.id);
-                                },
-                                'Full-text retrieval completed.'
-                              )
-                            }
-                          >
-                            Fetch PDF
-                          </Button>
-                          <label className="rm-btn rm-btn-secondary rm-btn-sm" style={{ margin: 0 }}>
+                          {!locked && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              loading={busyAction === `ret-${p.id}`}
+                              leftIcon={<RefreshCw size={13} />}
+                              onClick={() =>
+                                runDirectAction(
+                                  `ret-${p.id}`,
+                                  async () => {
+                                    await retrievePaperFullText(p.id);
+                                  },
+                                  'Full-text retrieval completed.'
+                                )
+                              }
+                            >
+                              Fetch PDF
+                            </Button>
+                          )}
+                          <label className="rm-btn rm-btn-secondary rm-btn-sm" style={{ margin: 0, cursor: 'pointer' }}>
                             <Upload size={13} aria-hidden="true" />
-                            Upload PDF
+                            {locked ? 'Upload PDF via Intervention' : 'Upload PDF'}
                             <input
                               type="file"
                               accept="application/pdf"
                               className="sr-only"
+                              disabled={mutationBlocked && !locked}
                               onChange={(e) => {
                                 const file = e.target.files?.[0];
                                 if (file) void handlePdfUpload(p, file);
+                                e.target.value = '';
                               }}
                             />
                           </label>
@@ -683,6 +852,7 @@ export const LiteratureWorkspacePage: React.FC = () => {
           targetEntityId={interventionState.targetId}
           targetLabel={interventionState.targetLabel}
           initialStructuredPayload={interventionState.payload}
+          initialFileToStage={interventionState.fileToStage}
           onApplied={async () => {
             await reloadProject();
             await loadData();

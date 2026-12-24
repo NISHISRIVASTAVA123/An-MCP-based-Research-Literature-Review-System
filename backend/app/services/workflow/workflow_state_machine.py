@@ -4,7 +4,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 
 RUN_TERMINAL_STATES: Set[str] = {"completed", "completed_with_warnings", "completed_insufficient_evidence", "cancelled"}
-RUN_ACTIVE_STATES: Set[str] = {"queued", "running", "cancelling"}
+RUN_ACTIVE_STATES: Set[str] = {"queued", "running", "pausing", "cancelling"}
 RUN_LOCK_STATES: Set[str] = RUN_ACTIVE_STATES | {
     "paused",
     "paused_budget_limit",
@@ -24,10 +24,11 @@ RUN_RESUMABLE_STATES: Set[str] = {
 
 VALID_RUN_TRANSITIONS: Dict[str, Set[str]] = {
     "created": {"queued", "running", "cancelled", "failed"},
-    "queued": {"running", "paused", "cancelling", "cancelled", "failed", "interrupted_by_restart"},
+    "queued": {"running", "pausing", "paused", "cancelling", "cancelled", "failed", "interrupted_by_restart"},
     "running": {
         "waiting_for_approval",
         "waiting_for_human_input",
+        "pausing",
         "paused",
         "paused_budget_limit",
         "cancelling",
@@ -38,7 +39,28 @@ VALID_RUN_TRANSITIONS: Dict[str, Set[str]] = {
         "failed",
         "interrupted_by_restart",
     },
-    "waiting_for_approval": {"queued", "running", "paused", "cancelling", "cancelled", "interrupted_by_restart"},
+    "pausing": {
+        "paused",
+        "paused_budget_limit",
+        "cancelling",
+        "cancelled",
+        "completed",
+        "completed_with_warnings",
+        "completed_insufficient_evidence",
+        "failed",
+        "interrupted_by_restart",
+    },
+    "waiting_for_approval": {
+        "queued",
+        "running",
+        "paused",
+        "cancelling",
+        "cancelled",
+        "completed",
+        "completed_with_warnings",
+        "completed_insufficient_evidence",
+        "interrupted_by_restart",
+    },
     "waiting_for_human_input": {"queued", "running", "paused", "cancelling", "cancelled", "interrupted_by_restart"},
     "paused": {"queued", "running", "cancelling", "cancelled", "waiting_for_approval"},
     "paused_budget_limit": {"queued", "running", "cancelling", "cancelled"},

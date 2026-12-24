@@ -5,17 +5,20 @@ import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../App';
 import { ToastProvider } from '../components/ui';
 import { WorkspaceProvider } from '../context/WorkspaceContext';
+import { PreferencesProvider } from '../context/PreferencesContext';
 import * as api from '../services/api';
 import { ApiError } from '../services/http';
 
 function renderWithRoute(initialEntry: string) {
   return render(
     <ToastProvider>
-      <WorkspaceProvider>
-        <MemoryRouter initialEntries={[initialEntry]}>
-          <AppRoutes />
-        </MemoryRouter>
-      </WorkspaceProvider>
+      <PreferencesProvider>
+        <WorkspaceProvider>
+          <MemoryRouter initialEntries={[initialEntry]}>
+            <AppRoutes />
+          </MemoryRouter>
+        </WorkspaceProvider>
+      </PreferencesProvider>
     </ToastProvider>
   );
 }
@@ -76,7 +79,7 @@ const SAMPLE_WORKFLOW: any = {
       workflow_run_id: 'wf-101',
       stage_key: 'screening',
       checkpoint_type: 'approval_gate',
-      status: 'pending',
+      status: 'pending_approval',
       state_snapshot: {},
       artifact_versions: {},
       created_at: '2026-01-01T00:00:00Z',
@@ -211,6 +214,26 @@ describe('Milestone 11M Comprehensive Phase 11 Workspace & Route QA', () => {
     vi.spyOn(api, 'getSearchStrategy').mockResolvedValue(null);
     vi.spyOn(api, 'getSearchHistory').mockResolvedValue([]);
     vi.spyOn(api, 'getScreeningResults').mockResolvedValue([]);
+    vi.spyOn(api, 'getResearchSummaryMetrics').mockResolvedValue({
+      request_id: 'req-101',
+      total_canonical_papers: 2,
+      initial_retrieval_papers: 1,
+      counterevidence_papers: 1,
+      manual_papers: 0,
+      included_papers: 1,
+      excluded_papers: 0,
+      needs_review_papers: 0,
+      unscreened_papers: 1,
+      fulltext_documents: 0,
+      extracted_evidence_records: 1,
+      evidence_passages: 1,
+      graph_nodes: 0,
+      graph_edges: 0,
+      candidate_gaps: 1,
+      assessed_gaps: 1,
+      claims_count: 0,
+      current_reports_count: 0,
+    });
     vi.spyOn(api, 'getPhase7Results').mockResolvedValue({
       research_request_id: 'req-101',
       total_candidate_gaps: 1,

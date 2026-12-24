@@ -107,8 +107,25 @@ class WorkflowOrchestrator:
         run = self.repo.get_run(run_id)
         if not run:
             raise ValueError(f"Workflow run '{run_id}' not found.")
-        updated = self.repo.transition_run_status(run_id, "paused")
-        self.repo.append_event(run_id, "run_paused", reason, severity="warning")
+        if run.status in RUN_TERMINAL_STATES:
+            raise ValueError(f"Cannot pause terminal workflow run '{run_id}' (status={run.status}).")
+        if run.status in ("paused", "pausing"):
+            return run
+
+        in_flight = (
+            self.worker.is_running_in_memory(run_id)
+            or any(st.status == "running" for st in (run.stages or []))
+            or (run.worker_owner is not None and run.status == "running")
+        )
+        target = "pausing" if (in_flight and run.status in ("running", "queued")) else "paused"
+        updated = self.repo.transition_run_status(run_id, target)
+        event_type = "pause_requested" if target == "pausing" else "run_paused"
+        msg = (
+            f"Safe pause requested while stage is executing: {reason}"
+            if target == "pausing"
+            else reason
+        )
+        self.repo.append_event(run_id, event_type, msg, severity="warning")
         return updated
 
     async def resume_run(self, run_id: str, background: bool = True) -> ResearchWorkflowRun:
@@ -127,10 +144,14 @@ class WorkflowOrchestrator:
         run = self.repo.get_run(run_id)
         if not run:
             raise ValueError(f"Workflow run '{run_id}' not found.")
-        if run.status in ("cancelled", "completed"):
+        if run.status in ("cancelled", "completed", "completed_with_warnings", "completed_insufficient_evidence"):
             raise ValueError(f"Cannot cancel workflow run '{run_id}' in terminal status '{run.status}'.")
 
-        target = "cancelling" if (run.status == "running" and self.worker.is_running_in_memory(run_id)) else "cancelled"
+        target = (
+            "cancelling"
+            if (run.status in ("running", "pausing") and self.worker.is_running_in_memory(run_id))
+            else "cancelled"
+        )
         updated = self.repo.transition_run_status(run_id, target, error_message=reason)
         self.repo.append_event(run_id, "run_cancelled", f"Cancellation requested ({target}): {reason}", severity="warning")
         return updated
@@ -152,10 +173,13 @@ class WorkflowOrchestrator:
             raise ValueError(f"Checkpoint '{checkpoint_id}' not found for workflow run '{run_id}'.")
         if cp.status != "pending_approval":
             raise ValueError(f"Checkpoint '{checkpoint_id}' is '{cp.status}', not pending_approval.")
+        if cp.stage_key == "final_approval_gate":
+            raise ValueError(
+                "final_approval_gate cannot be approved via generic checkpoint approval. "
+                "Complete report review & validation and use /api/workflows/{run_id}/reports/{report_id}/finalize."
+            )
 
         self.repo.resolve_checkpoint(checkpoint_id, "approved", decision_by=decision_by, notes=notes)
-        if cp.stage_key == "final_approval_gate" and cp.stage_execution_id:
-            self.repo.update_stage_status(cp.stage_execution_id, "completed", output_summary={"approved_by": decision_by})
 
         self.repo.append_event(
             run_id,

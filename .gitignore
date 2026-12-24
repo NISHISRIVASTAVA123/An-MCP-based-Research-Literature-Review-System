@@ -28,7 +28,15 @@ htmlcov/
 
 # Local databases
 *.db
+*.db-shm
+*.db-wal
+*.db-journal
 *.sqlite3
+
+# Playwright / E2E artifacts
+frontend/playwright-report/
+frontend/test-results/
+test-artifacts/phase11r/
 
 # Node / Frontend
 node_modules/
@@ -54,4 +62,6 @@ project_snap/
 llm_quota_state.json
 storage/
 reports/
-
+docs/
+data/
+tests/

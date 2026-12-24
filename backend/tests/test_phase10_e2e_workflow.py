@@ -155,10 +155,23 @@ async def test_phase10_guided_mode_and_report_staleness_gate():
                 assert r1.current_stage_key == "plan_strategy"
 
                 # Approve sequentially through remaining stages & final report
+                from backend.app.models.report import ResearchReport
+                from backend.app.services.workflow.approval_manager import ApprovalManager
+
                 curr = r1
                 for _ in range(15):
                     cps = WorkflowRepository(db).get_pending_checkpoints(curr.id)
                     if not cps:
+                        break
+                    if cps[0].stage_key == "final_approval_gate":
+                        latest_rep = db.scalars(
+                            select(ResearchReport)
+                            .where(ResearchReport.research_request_id == req.id, ResearchReport.is_current == True)
+                            .limit(1)
+                        ).first()
+                        assert latest_rep is not None
+                        ApprovalManager(db).finalize_report_with_human_approval(curr.id, latest_rep.id)
+                        curr = WorkflowRepository(db).get_run(curr.id)
                         break
                     curr = await orch.approve_checkpoint(curr.id, cps[0].id, background=False)
                     if curr.status in ("completed", "completed_with_warnings", "completed_insufficient_evidence"):

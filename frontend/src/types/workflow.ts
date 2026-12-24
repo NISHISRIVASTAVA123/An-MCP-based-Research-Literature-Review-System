@@ -10,6 +10,7 @@ export type WorkflowStatus =
   | 'created'
   | 'queued'
   | 'running'
+  | 'pausing'
   | 'cancelling'
   | 'paused'
   | 'paused_budget_limit'
@@ -217,4 +218,14 @@ export interface HumanInterventionRecord {
   submitted_by: string;
   applied_at?: string | null;
   created_at: string;
+}
+
+export interface StagedPdfUploadResponse {
+  staged_upload_id: string;
+  workflow_run_id: string;
+  paper_id: string;
+  filename: string;
+  file_size_bytes: number;
+  sha256: string;
+  expires_at: string;
 }

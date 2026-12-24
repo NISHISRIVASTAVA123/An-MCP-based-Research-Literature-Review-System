@@ -125,6 +125,7 @@ const WORKFLOW_STATUS_LABELS: Record<string, { kind: StatusKind; label: string }
   created: { kind: 'idle', label: 'Configured' },
   queued: { kind: 'waiting', label: 'Queued' },
   running: { kind: 'running', label: 'Running' },
+  pausing: { kind: 'warning', label: 'Pausing Safely' },
   paused: { kind: 'paused', label: 'Paused' },
   paused_budget_limit: { kind: 'warning', label: 'Budget Limit Reached' },
   waiting_for_approval: { kind: 'waiting', label: 'Awaiting Approval' },
@@ -133,6 +134,8 @@ const WORKFLOW_STATUS_LABELS: Record<string, { kind: StatusKind; label: string }
   cancelling: { kind: 'warning', label: 'Cancelling' },
   cancelled: { kind: 'idle', label: 'Cancelled' },
   completed: { kind: 'completed', label: 'Completed' },
+  completed_with_warnings: { kind: 'warning', label: 'Completed with Warnings' },
+  completed_insufficient_evidence: { kind: 'warning', label: 'Completed (Insufficient Evidence)' },
   partially_completed: { kind: 'warning', label: 'Partially Completed' },
   failed: { kind: 'error', label: 'Failed' },
 };

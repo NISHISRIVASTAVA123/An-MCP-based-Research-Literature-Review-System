@@ -133,3 +133,27 @@ class ResearchRequestSummary(BaseModel):
 
     model_config = {"from_attributes": True}
 
+
+class ResearchRequestSummaryMetrics(BaseModel):
+    """Authoritative SQL aggregate counts across all corpus and pipeline stages."""
+
+    request_id: str
+    total_canonical_papers: int = 0
+    initial_retrieval_papers: int = 0
+    counterevidence_papers: int = 0
+    manual_papers: int = 0
+    included_papers: int = 0
+    excluded_papers: int = 0
+    needs_review_papers: int = 0
+    unscreened_papers: int = 0
+    fulltext_documents: int = 0
+    extracted_evidence_records: int = 0
+    evidence_passages: int = 0
+    graph_nodes: int = 0
+    graph_edges: int = 0
+    candidate_gaps: int = 0
+    assessed_gaps: int = 0
+    claims_count: int = 0
+    current_reports_count: int = 0
+
+

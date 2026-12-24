@@ -235,7 +235,7 @@ class WorkflowRepository:
     def mark_interrupted_runs_on_startup(self) -> List[str]:
         """Detects active/running runs left behind by process termination and marks them cleanly."""
         stmt = select(ResearchWorkflowRun).where(
-            ResearchWorkflowRun.status.in_(["queued", "running", "cancelling"])
+            ResearchWorkflowRun.status.in_(["queued", "running", "pausing", "cancelling"])
         )
         interrupted_ids: List[str] = []
         now = utc_now()
@@ -430,13 +430,31 @@ class WorkflowRepository:
             self.db.refresh(ev)
         return ev
 
-    def list_events(self, run_id: str, after_seq: int = 0, limit: int = 200) -> List[WorkflowEvent]:
+    def list_events(
+        self,
+        run_id: str,
+        after_seq: int = 0,
+        limit: int = 200,
+        before_seq: Optional[int] = None,
+        severity: Optional[str] = None,
+        event_type: Optional[str] = None,
+    ) -> List[WorkflowEvent]:
+        stmt = select(WorkflowEvent).where(WorkflowEvent.workflow_run_id == run_id)
+        if severity:
+            stmt = stmt.where(WorkflowEvent.severity == severity)
+        if event_type:
+            stmt = stmt.where(WorkflowEvent.event_type == event_type)
+
+        if before_seq is not None:
+            stmt = stmt.where(WorkflowEvent.sequence_number < before_seq).order_by(
+                WorkflowEvent.sequence_number.desc()
+            ).limit(limit)
+            rows = list(self.db.scalars(stmt).all())
+            rows.reverse()
+            return rows
+
         stmt = (
-            select(WorkflowEvent)
-            .where(
-                WorkflowEvent.workflow_run_id == run_id,
-                WorkflowEvent.sequence_number > after_seq,
-            )
+            stmt.where(WorkflowEvent.sequence_number > after_seq)
             .order_by(WorkflowEvent.sequence_number.asc())
             .limit(limit)
         )

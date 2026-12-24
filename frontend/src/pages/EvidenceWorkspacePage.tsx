@@ -21,7 +21,8 @@ import {
 } from '../services/api';
 import { useProjectWorkspace } from '../components/workspace/ProjectWorkspaceLayout';
 import { HumanInterventionModal } from '../components/workflow/HumanInterventionModal';
-import { isWorkflowLockActive } from '../utils/workflowLocks';
+import { isWorkflowLockActive, isWorkflowMutationBlocked } from '../utils/workflowLocks';
+import { isAbortError, isNotFoundError, toErrorMessage } from '../types/state';
 import {
   Alert,
   Badge,
@@ -57,23 +58,27 @@ const NODE_COLORS: Record<string, string> = {
 };
 
 export const EvidenceWorkspacePage: React.FC = () => {
-  const { project, workflow, reloadProject } = useProjectWorkspace();
+  const { project, workflow, workflowFetchError, artifactVersions, reloadProject } = useProjectWorkspace();
   const { pushToast } = useToast();
   const locked = isWorkflowLockActive(workflow);
+  const mutationBlocked = isWorkflowMutationBlocked(workflow, workflowFetchError);
 
   const [tab, setTab] = useState<EvTab>('library');
   const [records, setRecords] = useState<EvidenceRecord[]>([]);
   const [graph, setGraph] = useState<EvidenceGraphData | null>(null);
   const [verification, setVerification] = useState<RequestVerificationSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   // Graph viewer controls
   const [nodeTypeFilter, setNodeTypeFilter] = useState('');
   const [nodeSearch, setNodeSearch] = useState('');
+  const [graphLimit, setGraphLimit] = useState(60);
   const [zoom, setZoom] = useState(1);
   const [graphViewMode, setGraphViewMode] = useState<'canvas' | 'table'>('canvas');
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
+  const [expandedClaims, setExpandedClaims] = useState<Record<string, boolean>>({});
 
   const [intervention, setIntervention] = useState<{
     open: boolean;
@@ -84,35 +89,82 @@ export const EvidenceWorkspacePage: React.FC = () => {
     payload?: Record<string, any>;
   }>({ open: false, type: 'edit_extracted_evidence' });
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const [evRes, graphRes, verRes] = await Promise.all([
-        getRequestEvidenceLibrary(project.id).catch(() => ({ records: [], document_statuses: {} })),
-        getEvidenceGraph(project.id).catch(() => null),
-        getRequestVerificationReport(project.id).catch(() => null),
+      const results = await Promise.allSettled([
+        getRequestEvidenceLibrary(project.id, signal),
+        getEvidenceGraph(project.id, undefined, undefined, signal),
+        getRequestVerificationReport(project.id, signal),
       ]);
-      setRecords(evRes.records || []);
-      setGraph(graphRes);
-      setVerification(verRes);
+      if (signal?.aborted) return;
+
+      const [evRes, graphRes, verRes] = results;
+      const errs: string[] = [];
+
+      if (evRes.status === 'fulfilled') {
+        setRecords(evRes.value.records || []);
+      } else if (isNotFoundError(evRes.reason)) {
+        setRecords([]);
+      } else {
+        errs.push('evidence library');
+      }
+
+      if (graphRes.status === 'fulfilled') {
+        setGraph(graphRes.value);
+      } else if (isNotFoundError(graphRes.reason)) {
+        setGraph(null);
+      } else {
+        errs.push('evidence graph');
+      }
+
+      if (verRes.status === 'fulfilled') {
+        setVerification(verRes.value);
+      } else if (isNotFoundError(verRes.reason)) {
+        setVerification(null);
+      } else {
+        errs.push('claim verification');
+      }
+
+      if (errs.length > 0) {
+        setLoadError(
+          `Unable to refresh ${errs.join(', ')}. Showing last verified workspace snapshot where available.`
+        );
+      }
+    } catch (err: unknown) {
+      if (isAbortError(err)) return;
+      setLoadError(toErrorMessage(err, 'Unable to load evidence workspace.'));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, [project.id]);
 
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+    const controller = new AbortController();
+    void loadAll(controller.signal);
+    return () => controller.abort();
+  }, [loadAll, artifactVersions.evidence, artifactVersions.graph, artifactVersions.claims]);
 
-  // Compute non-overlapping layered circular coordinates for visible graph nodes
+  // Compute non-overlapping layered circular coordinates with explicit subset count transparency
   const visibleGraph = useMemo(() => {
-    if (!graph) return { nodes: [], edges: [], coords: {} as Record<string, { x: number; y: number }> };
+    if (!graph) {
+      return {
+        nodes: [] as GraphNode[],
+        totalMatching: 0,
+        edges: [] as EvidenceGraphData['edges'],
+        coords: {} as Record<string, { x: number; y: number }>,
+      };
+    }
     const q = nodeSearch.trim().toLowerCase();
-    const nodes = graph.nodes.filter((n) => {
+    const matchingNodes = graph.nodes.filter((n) => {
       if (nodeTypeFilter && n.node_type !== nodeTypeFilter) return false;
       if (q && !n.label.toLowerCase().includes(q) && !n.node_type.toLowerCase().includes(q)) return false;
       return true;
-    }).slice(0, 60);
+    });
+    const nodes = matchingNodes.slice(0, graphLimit);
     const ids = new Set(nodes.map((n) => n.id));
     const edges = graph.edges.filter((e) => ids.has(e.source_node_id) && ids.has(e.target_node_id));
 
@@ -128,10 +180,14 @@ export const EvidenceWorkspacePage: React.FC = () => {
         y: centerY + Math.sin(angle) * (ring * 0.85),
       };
     });
-    return { nodes, edges, coords };
-  }, [graph, nodeTypeFilter, nodeSearch]);
+    return { nodes, totalMatching: matchingNodes.length, edges, coords };
+  }, [graph, nodeTypeFilter, nodeSearch, graphLimit]);
 
   const handlePassageVerify = async (passageId: string, status: 'user_verified' | 'flagged_incorrect') => {
+    if (mutationBlocked && !locked) {
+      pushToast('Workflow ownership status is unverified; retry before editing.', 'danger');
+      return;
+    }
     if (locked && workflow) {
       setIntervention({
         open: true,
@@ -156,6 +212,10 @@ export const EvidenceWorkspacePage: React.FC = () => {
   };
 
   const handleRejectRelationship = async (relId: string, reject: boolean) => {
+    if (mutationBlocked && !locked) {
+      pushToast('Workflow ownership status is unverified; retry before editing.', 'danger');
+      return;
+    }
     if (locked && workflow) {
       setIntervention({
         open: true,
@@ -181,6 +241,19 @@ export const EvidenceWorkspacePage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
+      {loadError && (
+        <Alert
+          tone="warning"
+          title="Evidence workspace refresh incomplete"
+          actions={
+            <Button size="sm" variant="secondary" onClick={() => void loadAll()}>
+              Retry
+            </Button>
+          }
+        >
+          {loadError}
+        </Alert>
+      )}
       <Tabs
         activeId={tab}
         onChange={(id) => setTab(id as EvTab)}
@@ -420,6 +493,50 @@ export const EvidenceWorkspacePage: React.FC = () => {
                   ))}
                 </div>
 
+                {/* Explicit Node Subset / Paging Indicator (DEF-11-22) */}
+                {graph && visibleGraph.totalMatching > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                      marginBottom: 'var(--space-3)',
+                      fontSize: 'var(--text-xs)',
+                      color: 'var(--color-text-secondary)',
+                    }}
+                  >
+                    <span>
+                      Showing <strong>{visibleGraph.nodes.length}</strong> of{' '}
+                      <strong>{visibleGraph.totalMatching}</strong> matching nodes
+                      {graph.statistics.total_nodes !== visibleGraph.totalMatching
+                        ? ` (filtered from ${graph.statistics.total_nodes} total graph nodes)`
+                        : ''}
+                      {' · '}
+                      <strong>{visibleGraph.edges.length}</strong> visible edges
+                    </span>
+                    {visibleGraph.nodes.length < visibleGraph.totalMatching && (
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setGraphLimit((l) => l + 60)}
+                        >
+                          Show +60 Nodes
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setGraphLimit(visibleGraph.totalMatching)}
+                        >
+                          Show All ({visibleGraph.totalMatching})
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {!graph || visibleGraph.nodes.length === 0 ? (
                   <EmptyState
                     icon={<Network size={20} />}
@@ -592,7 +709,10 @@ export const EvidenceWorkspacePage: React.FC = () => {
                               </p>
                             )}
 
-                            {c.evidence_relationships.slice(0, 4).map((rel) => (
+                            {(expandedClaims[c.claim.id]
+                              ? c.evidence_relationships
+                              : c.evidence_relationships.slice(0, 4)
+                            ).map((rel) => (
                               <div
                                 key={rel.id}
                                 style={{
@@ -623,6 +743,24 @@ export const EvidenceWorkspacePage: React.FC = () => {
                                 </Button>
                               </div>
                             ))}
+                            {c.evidence_relationships.length > 4 && (
+                              <div>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() =>
+                                    setExpandedClaims((prev) => ({
+                                      ...prev,
+                                      [c.claim.id]: !prev[c.claim.id],
+                                    }))
+                                  }
+                                >
+                                  {expandedClaims[c.claim.id]
+                                    ? 'Show fewer evidence links'
+                                    : `Show all ${c.evidence_relationships.length} evidence links`}
+                                </Button>
+                              </div>
+                            )}
                           </Card>
                         );
                       })

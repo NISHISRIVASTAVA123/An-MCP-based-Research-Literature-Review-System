@@ -6,6 +6,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.app.models.paper import Paper
+from backend.app.models.screening import ScreeningRun, ScreeningDecision
+from backend.app.models.document import FulltextDocument
+from backend.app.models.evidence import EvidenceRecord, EvidencePassage
+from backend.app.models.graph import GraphNode, GraphEdge
+from backend.app.models.synthesis import CandidateResearchGap
+from backend.app.models.claim_verification import ResearchClaim
+from backend.app.models.gap_assessment import ResearchGapAssessment
 from backend.app.models.report import ResearchReport
 from backend.app.services.persistence.database import get_db
 from backend.app.services.persistence.workflow_repository import WorkflowRepository
@@ -19,6 +26,7 @@ from backend.app.schemas.research import (
     ResearchRequestUpdate,
     ResearchRequestResponse,
     ResearchRequestSummary,
+    ResearchRequestSummaryMetrics,
     ResearchQuestionResponse,
 )
 
@@ -115,6 +123,173 @@ def get_research_request(
     response.has_retrieved_papers = paper_count > 0
     response.total_papers_count = paper_count
     return response
+
+
+@router.get("/{request_id}/summary-metrics", response_model=ResearchRequestSummaryMetrics)
+def get_research_request_summary_metrics(
+    request_id: str,
+    db: Session = Depends(get_db),
+):
+    """Returns authoritative SQL aggregate counts for overview dashboards without pagination truncation."""
+    req = ResearchRequestRepository(db).get_by_id(request_id)
+    if not req:
+        raise HTTPException(status_code=404, detail="Research request not found.")
+
+    total_papers = int(
+        db.scalar(select(func.count(Paper.id)).where(Paper.request_id == request_id)) or 0
+    )
+    ce_papers = int(
+        db.scalar(
+            select(func.count(Paper.id)).where(
+                Paper.request_id == request_id,
+                Paper.paper_origin == "counterevidence",
+            )
+        )
+        or 0
+    )
+    manual_papers = int(
+        db.scalar(
+            select(func.count(Paper.id)).where(
+                Paper.request_id == request_id,
+                Paper.paper_origin == "manual",
+            )
+        )
+        or 0
+    )
+    initial_papers = max(0, total_papers - ce_papers - manual_papers)
+
+    latest_sr_id = db.scalar(
+        select(ScreeningRun.id)
+        .where(ScreeningRun.request_id == request_id)
+        .order_by(ScreeningRun.run_number.desc(), ScreeningRun.executed_at.desc())
+        .limit(1)
+    )
+    included_papers = 0
+    excluded_papers = 0
+    needs_review_papers = 0
+    if latest_sr_id:
+        included_papers = int(
+            db.scalar(
+                select(func.count(ScreeningDecision.id)).where(
+                    ScreeningDecision.run_id == latest_sr_id,
+                    ScreeningDecision.decision == "included",
+                )
+            )
+            or 0
+        )
+        excluded_papers = int(
+            db.scalar(
+                select(func.count(ScreeningDecision.id)).where(
+                    ScreeningDecision.run_id == latest_sr_id,
+                    ScreeningDecision.decision == "excluded",
+                )
+            )
+            or 0
+        )
+        needs_review_papers = int(
+            db.scalar(
+                select(func.count(ScreeningDecision.id)).where(
+                    ScreeningDecision.run_id == latest_sr_id,
+                    ScreeningDecision.decision == "needs_human_review",
+                )
+            )
+            or 0
+        )
+    unscreened_papers = max(0, total_papers - included_papers - excluded_papers - needs_review_papers)
+
+    fulltext_documents = int(
+        db.scalar(
+            select(func.count(FulltextDocument.id))
+            .join(Paper, FulltextDocument.paper_id == Paper.id)
+            .where(Paper.request_id == request_id)
+        )
+        or 0
+    )
+    extracted_evidence_records = int(
+        db.scalar(
+            select(func.count(EvidenceRecord.id))
+            .join(Paper, EvidenceRecord.paper_id == Paper.id)
+            .where(Paper.request_id == request_id)
+        )
+        or 0
+    )
+    evidence_passages = int(
+        db.scalar(
+            select(func.count(EvidencePassage.id))
+            .join(EvidenceRecord, EvidencePassage.evidence_record_id == EvidenceRecord.id)
+            .join(Paper, EvidenceRecord.paper_id == Paper.id)
+            .where(Paper.request_id == request_id)
+        )
+        or 0
+    )
+    graph_nodes = int(
+        db.scalar(
+            select(func.count(GraphNode.id)).where(
+                GraphNode.request_id == request_id,
+                GraphNode.is_active.is_(True),
+            )
+        )
+        or 0
+    )
+    graph_edges = int(
+        db.scalar(select(func.count(GraphEdge.id)).where(GraphEdge.request_id == request_id))
+        or 0
+    )
+    candidate_gaps = int(
+        db.scalar(
+            select(func.count(CandidateResearchGap.id)).where(
+                CandidateResearchGap.research_request_id == request_id
+            )
+        )
+        or 0
+    )
+    assessed_gaps = int(
+        db.scalar(
+            select(func.count(ResearchGapAssessment.id)).where(
+                ResearchGapAssessment.research_request_id == request_id,
+                ResearchGapAssessment.is_current.is_(True),
+            )
+        )
+        or 0
+    )
+    claims_count = int(
+        db.scalar(
+            select(func.count(ResearchClaim.id)).where(
+                ResearchClaim.research_request_id == request_id
+            )
+        )
+        or 0
+    )
+    current_reports_count = int(
+        db.scalar(
+            select(func.count(ResearchReport.id)).where(
+                ResearchReport.research_request_id == request_id,
+                ResearchReport.is_current.is_(True),
+            )
+        )
+        or 0
+    )
+
+    return ResearchRequestSummaryMetrics(
+        request_id=request_id,
+        total_canonical_papers=total_papers,
+        initial_retrieval_papers=initial_papers,
+        counterevidence_papers=ce_papers,
+        manual_papers=manual_papers,
+        included_papers=included_papers,
+        excluded_papers=excluded_papers,
+        needs_review_papers=needs_review_papers,
+        unscreened_papers=unscreened_papers,
+        fulltext_documents=fulltext_documents,
+        extracted_evidence_records=extracted_evidence_records,
+        evidence_passages=evidence_passages,
+        graph_nodes=graph_nodes,
+        graph_edges=graph_edges,
+        candidate_gaps=candidate_gaps,
+        assessed_gaps=assessed_gaps,
+        claims_count=claims_count,
+        current_reports_count=current_reports_count,
+    )
 
 
 @router.put("/{request_id}", response_model=ResearchRequestResponse)

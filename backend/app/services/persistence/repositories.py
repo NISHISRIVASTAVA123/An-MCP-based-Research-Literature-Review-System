@@ -196,7 +196,11 @@ class PaperRepository:
         query: Optional[str] = None,
         year_from: Optional[int] = None,
         year_to: Optional[int] = None,
+        publication_year: Optional[int] = None,
         source_database: Optional[str] = None,
+        paper_origin: Optional[str] = None,
+        screening_decision: Optional[str] = None,
+        extraction_status: Optional[str] = None,
         has_abstract_only: Optional[bool] = None,
         has_pdf_only: Optional[bool] = None,
         sort_by: str = "year",
@@ -204,15 +208,14 @@ class PaperRepository:
         page: int = 1,
         page_size: int = 20,
     ) -> Tuple[List[Paper], int]:
-        stmt = (
-            select(Paper)
-            .options(joinedload(Paper.sources))
-            .where(Paper.request_id == request_id)
-        )
+        from backend.app.models.document import FulltextDocument
+        from backend.app.models.screening import ScreeningRun, ScreeningDecision
+
+        id_stmt = select(Paper.id).where(Paper.request_id == request_id)
 
         if query:
             search_pattern = f"%{query.strip().lower()}%"
-            stmt = stmt.where(
+            id_stmt = id_stmt.where(
                 or_(
                     func.lower(Paper.title).like(search_pattern),
                     func.lower(Paper.abstract).like(search_pattern),
@@ -221,22 +224,62 @@ class PaperRepository:
             )
 
         if year_from is not None:
-            stmt = stmt.where(Paper.publication_year >= year_from)
+            id_stmt = id_stmt.where(Paper.publication_year >= year_from)
         if year_to is not None:
-            stmt = stmt.where(Paper.publication_year <= year_to)
+            id_stmt = id_stmt.where(Paper.publication_year <= year_to)
+        if publication_year is not None:
+            id_stmt = id_stmt.where(Paper.publication_year == publication_year)
+
+        if paper_origin:
+            id_stmt = id_stmt.where(Paper.paper_origin == paper_origin)
 
         if has_abstract_only:
-            stmt = stmt.where(Paper.has_abstract.is_(True))
+            id_stmt = id_stmt.where(Paper.has_abstract.is_(True))
         if has_pdf_only:
-            stmt = stmt.where(Paper.has_pdf.is_(True))
+            id_stmt = id_stmt.where(Paper.has_pdf.is_(True))
 
         if source_database:
-            stmt = stmt.join(Paper.sources).where(PaperSource.source_database == source_database)
+            id_stmt = id_stmt.join(Paper.sources).where(PaperSource.source_database == source_database)
 
-        # Count total matching
-        subq = stmt.order_by(None).subquery()
-        count_stmt = select(func.count()).select_from(subq)
-        total = self.db.execute(count_stmt).scalar() or 0
+        if screening_decision:
+            latest_sr_id = self.db.scalar(
+                select(ScreeningRun.id)
+                .where(ScreeningRun.request_id == request_id)
+                .order_by(desc(ScreeningRun.run_number), desc(ScreeningRun.executed_at))
+                .limit(1)
+            )
+            if screening_decision == "unscreened":
+                if latest_sr_id:
+                    screened_ids = select(ScreeningDecision.paper_id).where(
+                        ScreeningDecision.run_id == latest_sr_id
+                    )
+                    id_stmt = id_stmt.where(~Paper.id.in_(screened_ids))
+            else:
+                if latest_sr_id:
+                    matched_ids = select(ScreeningDecision.paper_id).where(
+                        ScreeningDecision.run_id == latest_sr_id,
+                        ScreeningDecision.decision == screening_decision,
+                    )
+                    id_stmt = id_stmt.where(Paper.id.in_(matched_ids))
+                else:
+                    return [], 0
+
+        if extraction_status:
+            doc_ids = select(FulltextDocument.paper_id).where(
+                FulltextDocument.extraction_status == extraction_status
+            )
+            id_stmt = id_stmt.where(Paper.id.in_(doc_ids))
+
+        id_subq = id_stmt.distinct().subquery()
+        total = int(self.db.execute(select(func.count()).select_from(id_subq)).scalar() or 0)
+        if total == 0:
+            return [], 0
+
+        stmt = (
+            select(Paper)
+            .options(joinedload(Paper.sources))
+            .where(Paper.id.in_(select(id_subq.c.id)))
+        )
 
         # Sort order
         order_col = Paper.publication_year

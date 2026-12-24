@@ -2,7 +2,7 @@
 
 from typing import Any, Dict, List, Optional
 import weakref
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from backend.app.schemas.workflow import (
@@ -22,7 +22,14 @@ from backend.app.services.persistence.database import get_db
 from backend.app.services.persistence.workflow_repository import WorkflowRepository
 from backend.app.services.workflow.approval_manager import ApprovalManager
 from backend.app.services.workflow.budget_manager import BudgetManager
-from backend.app.services.workflow.intervention_manager import InterventionManager, VersionConflictError
+from backend.app.services.workflow.intervention_manager import (
+    CrossProjectOwnershipError,
+    InterventionManager,
+    VersionConflictError,
+    WorkflowBoundaryError,
+)
+from backend.app.services.workflow.pdf_staging import PdfStagingError, stage_pdf_for_workflow_paper
+from backend.app.services.document.downloader import MAX_PDF_BYTES
 from backend.app.services.workflow.workflow_locks import ensure_no_active_workflow_lock
 from backend.app.services.workflow.workflow_orchestrator import WorkflowOrchestrator
 from backend.app.services.workflow.workflow_worker import WorkflowWorker
@@ -211,12 +218,23 @@ def reject_workflow_checkpoint(
 def list_workflow_events(
     run_id: str,
     after_seq: int = Query(0, ge=0),
+    before_seq: Optional[int] = Query(None, ge=1),
+    severity: Optional[str] = Query(None),
+    event_type: Optional[str] = Query(None),
     limit: int = Query(200, ge=1, le=1000),
     db: Session = Depends(get_db),
 ):
     if not WorkflowRepository(db).get_run(run_id):
         raise HTTPException(status_code=404, detail=f"Workflow run '{run_id}' not found.")
-    return [WorkflowEventResponse.model_validate(e) for e in WorkflowRepository(db).list_events(run_id, after_seq, limit)]
+    events = WorkflowRepository(db).list_events(
+        run_id,
+        after_seq=after_seq,
+        limit=limit,
+        before_seq=before_seq,
+        severity=severity,
+        event_type=event_type,
+    )
+    return [WorkflowEventResponse.model_validate(e) for e in events]
 
 
 @router.get("/workflows/{run_id}/budget", response_model=WorkflowBudgetStatusResponse)
@@ -260,6 +278,42 @@ def get_workflow_artifact_lineage(
     ]
 
 
+@router.post("/workflows/{run_id}/interventions/stage-pdf")
+async def stage_workflow_pdf_upload(
+    run_id: str,
+    paper_id: str = Query(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Validates and stages a local browser PDF upload prior to intervention preview/confirm."""
+    chunks: List[bytes] = []
+    total_bytes = 0
+    chunk_size = 1024 * 1024
+    while True:
+        chunk = await file.read(chunk_size)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > MAX_PDF_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"PDF upload exceeds maximum allowed size ({MAX_PDF_BYTES // (1024 * 1024)} MB).",
+            )
+        chunks.append(chunk)
+    try:
+        return stage_pdf_for_workflow_paper(
+            db,
+            workflow_run_id=run_id,
+            paper_id=paper_id,
+            filename=file.filename,
+            file_bytes=b"".join(chunks),
+        )
+    except PdfStagingError as exc:
+        msg = str(exc)
+        code = 403 if "Cross-project" in msg else 404 if "not found" in msg.lower() else 400
+        raise HTTPException(status_code=code, detail=msg)
+
+
 @router.post("/workflows/{run_id}/interventions/preview")
 def preview_human_intervention(
     run_id: str,
@@ -275,6 +329,8 @@ def preview_human_intervention(
             raw_instruction=payload.raw_instruction,
             structured_payload=payload.structured_payload,
         )
+    except CrossProjectOwnershipError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
@@ -298,8 +354,10 @@ async def apply_human_intervention(
             expected_version_token=payload.expected_version_token,
             submitted_by=payload.submitted_by,
         )
-    except VersionConflictError as exc:
+    except (VersionConflictError, WorkflowBoundaryError) as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    except CrossProjectOwnershipError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
@@ -360,13 +418,19 @@ def finalize_workflow_report(
             workflow_run_id=run_id,
             report_id=report_id,
             reviewer_id=payload.decision_by,
+            acknowledged_warnings=payload.acknowledged_warnings,
             comment=payload.notes,
+            expected_report_version=payload.expected_report_version,
+            expected_snapshot_hash=payload.expected_snapshot_hash,
         )
+        run = WorkflowRepository(db).get_run(run_id)
         return {
             "report_id": fin.id,
+            "report_version": fin.report_version,
             "status": fin.status,
             "finalized_at": fin.finalized_at,
             "workflow_run_id": run_id,
+            "workflow_status": run.status if run else None,
         }
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

@@ -141,10 +141,15 @@ async def test_e2e_phases_1_to_8_with_mocked_providers_offline_deterministic():
             assert reps[0].status in ("validated", "needs_review")
             assert reps[0].finalized_at is None
 
-            # Approve final checkpoint
+            # Approve final checkpoint via authoritative report finalization
+            from backend.app.services.workflow.approval_manager import ApprovalManager
             cps = WorkflowRepository(db).get_pending_checkpoints(executed.id)
             assert len(cps) == 1
-            final_run = await orch.approve_checkpoint(executed.id, cps[0].id, background=False)
+            assert cps[0].stage_key == "final_approval_gate"
+            ApprovalManager(db).finalize_report_with_human_approval(
+                executed.id, reps[0].id, reviewer_id="faculty_reviewer", comment="Validated report approval"
+            )
+            final_run = WorkflowRepository(db).get_run(executed.id)
             assert final_run.status in ("completed", "completed_with_warnings", "completed_insufficient_evidence")
         finally:
             db.close()
@@ -208,8 +213,15 @@ async def test_e2e_zero_papers_insufficiency_branching():
             assert stages_by_key["assess_gaps"].status == "completed_with_warnings"
             assert stages_by_key["generate_report"].output_summary["insufficient_evidence"] is True
 
-            cps = WorkflowRepository(db).get_pending_checkpoints(executed.id)
-            completed = await orch.approve_checkpoint(executed.id, cps[0].id, background=False)
+            from backend.app.services.workflow.approval_manager import ApprovalManager
+            reps_empty = list(
+                db.scalars(select(ResearchReport).where(ResearchReport.research_request_id == req.id)).all()
+            )
+            assert len(reps_empty) == 1
+            ApprovalManager(db).finalize_report_with_human_approval(
+                executed.id, reps_empty[0].id, reviewer_id="faculty_reviewer", comment="Verified insufficient evidence report"
+            )
+            completed = WorkflowRepository(db).get_run(executed.id)
             assert completed.status == "completed_insufficient_evidence"
         finally:
             db.close()

@@ -12,6 +12,7 @@ import {
 import { useProjectWorkspace } from '../components/workspace/ProjectWorkspaceLayout';
 import { HumanInterventionModal } from '../components/workflow/HumanInterventionModal';
 import { isWorkflowLockActive } from '../utils/workflowLocks';
+import { isAbortError, isNotFoundError, toErrorMessage } from '../types/state';
 import {
   Alert,
   Badge,
@@ -32,7 +33,7 @@ import { InterventionType } from '../types/workflow';
 type GapsTab = 'assessments' | 'synthesis' | 'coverage';
 
 export const ResearchGapsWorkspacePage: React.FC = () => {
-  const { project, workflow, reloadProject } = useProjectWorkspace();
+  const { project, workflow, artifactVersions, reloadProject } = useProjectWorkspace();
   const { pushToast } = useToast();
   const locked = isWorkflowLockActive(workflow);
 
@@ -41,6 +42,7 @@ export const ResearchGapsWorkspacePage: React.FC = () => {
   const [themes, setThemes] = useState<LiteratureTheme[]>([]);
   const [candidateGaps, setCandidateGaps] = useState<CandidateResearchGap[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [intervention, setIntervention] = useState<{
@@ -52,39 +54,84 @@ export const ResearchGapsWorkspacePage: React.FC = () => {
     payload?: Record<string, any>;
   }>({ open: false, type: 'edit_candidate_gap' });
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const [p7Res, runs] = await Promise.all([
-        getPhase7Results(project.id).catch(() => null),
-        getSynthesisRuns(project.id).catch(() => []),
+      const [p7Res, runsRes] = await Promise.allSettled([
+        getPhase7Results(project.id, signal),
+        getSynthesisRuns(project.id, signal),
       ]);
-      setPhase7(p7Res);
-      if (runs.length > 0) {
-        const latestRun = runs[0];
-        const [th, cg] = await Promise.all([
-          getRunThemes(project.id, latestRun.id).catch(() => []),
-          getCandidateGaps(project.id, latestRun.id).catch(() => []),
-        ]);
-        setThemes(th);
-        setCandidateGaps(cg);
+      if (signal?.aborted) return;
+
+      const errs: string[] = [];
+      if (p7Res.status === 'fulfilled') {
+        setPhase7(p7Res.value);
+      } else if (isNotFoundError(p7Res.reason)) {
+        setPhase7(null);
       } else {
-        setThemes([]);
-        setCandidateGaps([]);
+        errs.push('gap classifications');
       }
+
+      if (runsRes.status === 'fulfilled') {
+        const runs = runsRes.value;
+        if (runs.length > 0) {
+          const latestRun = runs[0];
+          const [thRes, cgRes] = await Promise.allSettled([
+            getRunThemes(project.id, latestRun.id, signal),
+            getCandidateGaps(project.id, latestRun.id, undefined, undefined, signal),
+          ]);
+          if (signal?.aborted) return;
+          if (thRes.status === 'fulfilled') setThemes(thRes.value);
+          else if (!isNotFoundError(thRes.reason)) errs.push('themes');
+          if (cgRes.status === 'fulfilled') setCandidateGaps(cgRes.value);
+          else if (!isNotFoundError(cgRes.reason)) errs.push('candidate gaps');
+        } else {
+          setThemes([]);
+          setCandidateGaps([]);
+        }
+      } else if (!isNotFoundError(runsRes.reason)) {
+        errs.push('synthesis runs');
+      }
+
+      if (errs.length > 0) {
+        setLoadError(
+          `Unable to refresh ${errs.join(', ')}. Showing last verified data where available.`
+        );
+      }
+    } catch (err: unknown) {
+      if (isAbortError(err)) return;
+      setLoadError(toErrorMessage(err, 'Unable to load research gaps workspace.'));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, [project.id]);
 
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+    const controller = new AbortController();
+    void loadAll(controller.signal);
+    return () => controller.abort();
+  }, [loadAll, artifactVersions.synthesis, artifactVersions.gaps, artifactVersions.counterevidence]);
 
   const coverage = phase7?.request_coverage;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
+      {loadError && (
+        <Alert
+          tone="warning"
+          title="Research gaps refresh incomplete"
+          actions={
+            <Button size="sm" variant="secondary" onClick={() => void loadAll()}>
+              Retry
+            </Button>
+          }
+        >
+          {loadError}
+        </Alert>
+      )}
       <Tabs
         activeId={tab}
         onChange={(id) => setTab(id as GapsTab)}

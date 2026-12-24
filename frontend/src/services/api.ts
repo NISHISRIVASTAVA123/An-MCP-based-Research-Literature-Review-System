@@ -4,6 +4,7 @@ import {
   ResearchRequestCreate,
   ResearchRequestUpdate,
   ResearchRequestSummary,
+  ResearchRequestSummaryMetrics,
   SearchStrategy,
   StrategyQuery,
   PaperListResponse,
@@ -37,6 +38,7 @@ import {
   HumanInterventionRequestPayload,
   InterventionPreviewResponse,
   McpInvocationTrace,
+  StagedPdfUploadResponse,
   WorkflowApprovalPolicy,
   WorkflowBudgetStatus,
   WorkflowEvent,
@@ -66,10 +68,21 @@ export async function listResearchRequests(): Promise<ResearchRequestSummary[]> 
   return res.json();
 }
 
-export async function getResearchRequest(id: string): Promise<ResearchRequest> {
-  const res = await fetch(`${API_BASE}/research-requests/${id}`);
-  if (!res.ok) throw new Error('Failed to load request');
-  return res.json();
+export async function getResearchRequest(id: string, signal?: AbortSignal): Promise<ResearchRequest> {
+  return apiFetch<ResearchRequest>(`${API_BASE}/research-requests/${encodeURIComponent(id)}`, {
+    signal,
+    fallbackError: 'Failed to load request',
+  });
+}
+
+export async function getResearchSummaryMetrics(
+  requestId: string,
+  signal?: AbortSignal
+): Promise<ResearchRequestSummaryMetrics> {
+  return apiFetch<ResearchRequestSummaryMetrics>(
+    `${API_BASE}/research-requests/${encodeURIComponent(requestId)}/summary-metrics`,
+    { signal, fallbackError: 'Failed to load request summary metrics' }
+  );
 }
 
 export async function deleteResearchRequest(id: string): Promise<void> {
@@ -90,11 +103,16 @@ export async function generateSearchStrategy(requestId: string): Promise<SearchS
   return res.json();
 }
 
-export async function getSearchStrategy(requestId: string): Promise<SearchStrategy | null> {
-  const res = await fetch(`${API_BASE}/research-requests/${requestId}/strategy`);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error('Failed to load strategy');
-  return res.json();
+export async function getSearchStrategy(requestId: string, signal?: AbortSignal): Promise<SearchStrategy | null> {
+  try {
+    return await apiFetch<SearchStrategy>(`${API_BASE}/research-requests/${encodeURIComponent(requestId)}/strategy`, {
+      signal,
+      fallbackError: 'Failed to load strategy',
+    });
+  } catch (err: any) {
+    if (err?.status === 404) return null;
+    throw err;
+  }
 }
 
 export async function updateSearchStrategy(
@@ -126,10 +144,11 @@ export async function executeSearch(
   return res.json();
 }
 
-export async function getSearchHistory(requestId: string): Promise<SearchExecutionSummary[]> {
-  const res = await fetch(`${API_BASE}/research-requests/${requestId}/search-history`);
-  if (!res.ok) throw new Error('Failed to fetch search history');
-  return res.json();
+export async function getSearchHistory(requestId: string, signal?: AbortSignal): Promise<SearchExecutionSummary[]> {
+  return apiFetch<SearchExecutionSummary[]>(
+    `${API_BASE}/research-requests/${encodeURIComponent(requestId)}/search-history`,
+    { signal, fallbackError: 'Failed to fetch search history' }
+  );
 }
 
 export async function listPapers(
@@ -138,20 +157,29 @@ export async function listPapers(
     query?: string;
     year_from?: number;
     year_to?: number;
+    publication_year?: number;
     source_database?: string;
+    paper_origin?: string;
+    screening_decision?: string;
+    extraction_status?: string;
     has_abstract_only?: boolean;
     has_pdf_only?: boolean;
     sort_by?: string;
     sort_order?: string;
     page?: number;
     page_size?: number;
-  }
+  },
+  signal?: AbortSignal
 ): Promise<PaperListResponse> {
   const searchParams = new URLSearchParams();
   if (params.query) searchParams.append('query', params.query);
   if (params.year_from) searchParams.append('year_from', params.year_from.toString());
   if (params.year_to) searchParams.append('year_to', params.year_to.toString());
+  if (params.publication_year) searchParams.append('publication_year', params.publication_year.toString());
   if (params.source_database) searchParams.append('source_database', params.source_database);
+  if (params.paper_origin) searchParams.append('paper_origin', params.paper_origin);
+  if (params.screening_decision) searchParams.append('screening_decision', params.screening_decision);
+  if (params.extraction_status) searchParams.append('extraction_status', params.extraction_status);
   if (params.has_abstract_only) searchParams.append('has_abstract_only', 'true');
   if (params.has_pdf_only) searchParams.append('has_pdf_only', 'true');
   if (params.sort_by) searchParams.append('sort_by', params.sort_by);
@@ -159,15 +187,17 @@ export async function listPapers(
   if (params.page) searchParams.append('page', params.page.toString());
   if (params.page_size) searchParams.append('page_size', params.page_size.toString());
 
-  const res = await fetch(`${API_BASE}/research-requests/${requestId}/papers?${searchParams.toString()}`);
-  if (!res.ok) throw new Error('Failed to fetch papers');
-  return res.json();
+  return apiFetch<PaperListResponse>(
+    `${API_BASE}/research-requests/${encodeURIComponent(requestId)}/papers?${searchParams.toString()}`,
+    { signal, fallbackError: 'Failed to fetch papers' }
+  );
 }
 
-export async function getPaperDetails(paperId: string): Promise<Paper> {
-  const res = await fetch(`${API_BASE}/papers/${paperId}`);
-  if (!res.ok) throw new Error('Failed to fetch paper details');
-  return res.json();
+export async function getPaperDetails(paperId: string, signal?: AbortSignal): Promise<Paper> {
+  return apiFetch<Paper>(`${API_BASE}/papers/${encodeURIComponent(paperId)}`, {
+    signal,
+    fallbackError: 'Failed to fetch paper details',
+  });
 }
 
 export function getExportUrl(requestId: string, format: 'csv' | 'json'): string {
@@ -206,14 +236,16 @@ export async function listScreeningRuns(requestId: string): Promise<ScreeningRun
 export async function getScreeningResults(
   requestId: string,
   runId?: string,
-  decision?: string
+  decision?: string,
+  signal?: AbortSignal
 ): Promise<ScreeningDecision[]> {
   const params = new URLSearchParams();
   if (runId) params.append('run_id', runId);
   if (decision) params.append('decision', decision);
-  const res = await fetch(`${API_BASE}/research-requests/${requestId}/screening-results?${params.toString()}`);
-  if (!res.ok) throw new Error('Failed to load screening results');
-  return res.json();
+  return apiFetch<ScreeningDecision[]>(
+    `${API_BASE}/research-requests/${encodeURIComponent(requestId)}/screening-results?${params.toString()}`,
+    { signal, fallbackError: 'Failed to load screening results' }
+  );
 }
 
 export async function overrideScreeningDecision(
@@ -249,10 +281,11 @@ export async function uploadPaperPdf(paperId: string, file: File): Promise<Docum
   return res.json();
 }
 
-export async function getDocumentStatus(paperId: string): Promise<DocumentStatus> {
-  const res = await fetch(`${API_BASE}/papers/${paperId}/document-status`);
-  if (!res.ok) throw new Error('Failed to fetch document status');
-  return res.json();
+export async function getDocumentStatus(paperId: string, signal?: AbortSignal): Promise<DocumentStatus> {
+  return apiFetch<DocumentStatus>(`${API_BASE}/papers/${encodeURIComponent(paperId)}/document-status`, {
+    signal,
+    fallbackError: 'Failed to fetch document status',
+  });
 }
 
 export async function extractPaperEvidence(paperId: string, backend?: string): Promise<EvidenceRecord> {
@@ -268,10 +301,16 @@ export async function extractPaperEvidence(paperId: string, backend?: string): P
   return res.json();
 }
 
-export async function getPaperEvidence(paperId: string): Promise<EvidenceRecord | null> {
-  const res = await fetch(`${API_BASE}/papers/${paperId}/evidence`);
-  if (!res.ok) throw new Error('Failed to fetch paper evidence');
-  return res.json();
+export async function getPaperEvidence(paperId: string, signal?: AbortSignal): Promise<EvidenceRecord | null> {
+  try {
+    return await apiFetch<EvidenceRecord | null>(`${API_BASE}/papers/${encodeURIComponent(paperId)}/evidence`, {
+      signal,
+      fallbackError: 'Failed to fetch paper evidence',
+    });
+  } catch (err: any) {
+    if (err?.status === 404) return null;
+    throw err;
+  }
 }
 
 export async function getEvidencePassages(paperId: string): Promise<EvidencePassage[]> {
@@ -335,14 +374,16 @@ export async function synchronizeEvidenceGraph(requestId: string): Promise<Graph
 export async function getEvidenceGraph(
   requestId: string,
   nodeType?: string,
-  paperId?: string
+  paperId?: string,
+  signal?: AbortSignal
 ): Promise<EvidenceGraphData> {
   const params = new URLSearchParams();
   if (nodeType) params.append('node_type', nodeType);
   if (paperId) params.append('paper_id', paperId);
-  const res = await fetch(`${API_BASE}/research-requests/${requestId}/evidence-graph?${params.toString()}`);
-  if (!res.ok) throw new Error('Failed to fetch evidence graph');
-  return res.json();
+  return apiFetch<EvidenceGraphData>(
+    `${API_BASE}/research-requests/${encodeURIComponent(requestId)}/evidence-graph?${params.toString()}`,
+    { signal, fallbackError: 'Failed to fetch evidence graph' }
+  );
 }
 
 export async function getGraphStatistics(requestId: string): Promise<GraphStatistics> {
@@ -398,10 +439,11 @@ export async function createSynthesisRun(
   return res.json();
 }
 
-export async function getSynthesisRuns(requestId: string): Promise<SynthesisRun[]> {
-  const res = await fetch(`${API_BASE}/research-requests/${requestId}/synthesis/runs`);
-  if (!res.ok) throw new Error('Failed to fetch synthesis runs');
-  return res.json();
+export async function getSynthesisRuns(requestId: string, signal?: AbortSignal): Promise<SynthesisRun[]> {
+  return apiFetch<SynthesisRun[]>(
+    `${API_BASE}/research-requests/${encodeURIComponent(requestId)}/synthesis/runs`,
+    { signal, fallbackError: 'Failed to fetch synthesis runs' }
+  );
 }
 
 export async function getSynthesisRun(requestId: string, runId: string): Promise<SynthesisRun> {
@@ -446,10 +488,11 @@ export function getPaperComparisonExportUrl(
   return `${API_BASE}/research-requests/${requestId}/synthesis/comparison?export_format=${format}`;
 }
 
-export async function getRunThemes(requestId: string, runId: string): Promise<LiteratureTheme[]> {
-  const res = await fetch(`${API_BASE}/research-requests/${requestId}/synthesis/runs/${runId}/themes`);
-  if (!res.ok) throw new Error('Failed to fetch research themes');
-  return res.json();
+export async function getRunThemes(requestId: string, runId: string, signal?: AbortSignal): Promise<LiteratureTheme[]> {
+  return apiFetch<LiteratureTheme[]>(
+    `${API_BASE}/research-requests/${encodeURIComponent(requestId)}/synthesis/runs/${encodeURIComponent(runId)}/themes`,
+    { signal, fallbackError: 'Failed to fetch research themes' }
+  );
 }
 
 export async function getRunPatterns(requestId: string, runId: string): Promise<LiteraturePattern[]> {
@@ -462,21 +505,28 @@ export async function getCandidateGaps(
   requestId: string,
   runId: string,
   category?: string,
-  status?: string
+  status?: string,
+  signal?: AbortSignal
 ): Promise<CandidateResearchGap[]> {
   const q = new URLSearchParams();
   if (category) q.append('category', category);
   if (status) q.append('status', status);
 
-  const res = await fetch(`${API_BASE}/research-requests/${requestId}/synthesis/runs/${runId}/candidate-gaps?${q.toString()}`);
-  if (!res.ok) throw new Error('Failed to fetch candidate research gaps');
-  return res.json();
+  return apiFetch<CandidateResearchGap[]>(
+    `${API_BASE}/research-requests/${encodeURIComponent(requestId)}/synthesis/runs/${encodeURIComponent(runId)}/candidate-gaps?${q.toString()}`,
+    { signal, fallbackError: 'Failed to fetch candidate research gaps' }
+  );
 }
 
-export async function getCandidateGap(requestId: string, gapId: string): Promise<CandidateResearchGap> {
-  const res = await fetch(`${API_BASE}/research-requests/${requestId}/synthesis/candidate-gaps/${gapId}`);
-  if (!res.ok) throw new Error('Failed to fetch candidate gap details');
-  return res.json();
+export async function getCandidateGap(
+  requestId: string,
+  gapId: string,
+  signal?: AbortSignal
+): Promise<CandidateResearchGap> {
+  return apiFetch<CandidateResearchGap>(
+    `${API_BASE}/research-requests/${encodeURIComponent(requestId)}/synthesis/candidate-gaps/${encodeURIComponent(gapId)}`,
+    { signal, fallbackError: 'Failed to fetch candidate gap details' }
+  );
 }
 
 export async function reviewCandidateGap(
@@ -569,10 +619,11 @@ export async function getGapCounterevidenceClaims(gapId: string): Promise<Counte
   return res.json();
 }
 
-export async function getGapCounterevidenceQueries(gapId: string): Promise<CounterevidenceQuery[]> {
-  const res = await fetch(`${API_BASE}/counterevidence/gaps/${gapId}/queries`);
-  if (!res.ok) throw new Error('Failed to load counterevidence queries');
-  return res.json();
+export async function getGapCounterevidenceQueries(gapId: string, signal?: AbortSignal): Promise<CounterevidenceQuery[]> {
+  return apiFetch<CounterevidenceQuery[]>(
+    `${API_BASE}/counterevidence/gaps/${encodeURIComponent(gapId)}/queries`,
+    { signal, fallbackError: 'Failed to load counterevidence queries' }
+  );
 }
 
 export async function getGapCounterevidencePublications(
@@ -586,10 +637,11 @@ export async function getGapCounterevidencePublications(
   return res.json();
 }
 
-export async function getGapCounterevidenceAssessments(gapId: string): Promise<CounterevidenceAssessment[]> {
-  const res = await fetch(`${API_BASE}/counterevidence/gaps/${gapId}/assessments`);
-  if (!res.ok) throw new Error('Failed to load assessments');
-  return res.json();
+export async function getGapCounterevidenceAssessments(gapId: string, signal?: AbortSignal): Promise<CounterevidenceAssessment[]> {
+  return apiFetch<CounterevidenceAssessment[]>(
+    `${API_BASE}/counterevidence/gaps/${encodeURIComponent(gapId)}/assessments`,
+    { signal, fallbackError: 'Failed to load assessments' }
+  );
 }
 
 export async function reviewCounterevidenceAssessment(
@@ -611,11 +663,16 @@ export async function getGapCounterevidenceEvidence(gapId: string): Promise<Coun
   return res.json();
 }
 
-export async function getGapCounterevidenceProfile(gapId: string): Promise<CounterevidenceProfile | null> {
-  const res = await fetch(`${API_BASE}/counterevidence/gaps/${gapId}/profile`);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error('Failed to load counterevidence profile');
-  return res.json();
+export async function getGapCounterevidenceProfile(gapId: string, signal?: AbortSignal): Promise<CounterevidenceProfile | null> {
+  try {
+    return await apiFetch<CounterevidenceProfile>(
+      `${API_BASE}/counterevidence/gaps/${encodeURIComponent(gapId)}/profile`,
+      { signal, fallbackError: 'Failed to load counterevidence profile' }
+    );
+  } catch (err: any) {
+    if (err?.status === 404) return null;
+    throw err;
+  }
 }
 
 export async function rebuildGapCounterevidenceProfile(gapId: string): Promise<CounterevidenceProfile> {
@@ -768,10 +825,14 @@ export async function getGapVerificationReport(gapId: string): Promise<ClaimVeri
   return res.json();
 }
 
-export async function getRequestVerificationReport(requestId: string): Promise<RequestVerificationSummary> {
-  const res = await fetch(`${API_BASE}/research-requests/${requestId}/claim-verification/report`);
-  if (!res.ok) throw new Error('Failed to load request verification report');
-  return res.json();
+export async function getRequestVerificationReport(
+  requestId: string,
+  signal?: AbortSignal
+): Promise<RequestVerificationSummary> {
+  return apiFetch<RequestVerificationSummary>(
+    `${API_BASE}/research-requests/${encodeURIComponent(requestId)}/claim-verification/report`,
+    { signal, fallbackError: 'Failed to load request verification report' }
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -835,10 +896,11 @@ export async function reassessGap(gapId: string): Promise<ResearchGapAssessment>
   return res.json();
 }
 
-export async function getPhase7Results(requestId: string): Promise<Phase7ResultsSummary> {
-  const res = await fetch(`${API_BASE}/research-requests/${requestId}/phase7-results`);
-  if (!res.ok) throw new Error('Failed to load Phase 7 results');
-  return res.json();
+export async function getPhase7Results(requestId: string, signal?: AbortSignal): Promise<Phase7ResultsSummary> {
+  return apiFetch<Phase7ResultsSummary>(
+    `${API_BASE}/research-requests/${encodeURIComponent(requestId)}/phase7-results`,
+    { signal, fallbackError: 'Failed to load Phase 7 results' }
+  );
 }
 
 export async function generateGapRankings(
@@ -901,16 +963,18 @@ export async function reviewGapAssessment(
 // Phase 8: Research Report Generation & Export
 // ==========================================
 
-export async function getReportPrerequisites(requestId: string): Promise<ReportPrerequisites> {
-  const res = await fetch(`${API_BASE}/research-requests/${requestId}/report-prerequisites`);
-  if (!res.ok) throw new Error('Failed to load report prerequisites');
-  return res.json();
+export async function getReportPrerequisites(requestId: string, signal?: AbortSignal): Promise<ReportPrerequisites> {
+  return apiFetch<ReportPrerequisites>(
+    `${API_BASE}/research-requests/${encodeURIComponent(requestId)}/report-prerequisites`,
+    { signal, fallbackError: 'Failed to load report prerequisites' }
+  );
 }
 
-export async function listResearchReports(requestId: string): Promise<ResearchReportSummary[]> {
-  const res = await fetch(`${API_BASE}/research-requests/${requestId}/reports`);
-  if (!res.ok) throw new Error('Failed to list research reports');
-  return res.json();
+export async function listResearchReports(requestId: string, signal?: AbortSignal): Promise<ResearchReportSummary[]> {
+  return apiFetch<ResearchReportSummary[]>(
+    `${API_BASE}/research-requests/${encodeURIComponent(requestId)}/reports`,
+    { signal, fallbackError: 'Failed to list research reports' }
+  );
 }
 
 export async function createResearchReport(
@@ -926,10 +990,18 @@ export async function createResearchReport(
   return res.json();
 }
 
-export async function getResearchReport(reportId: string): Promise<ResearchReportDetail> {
-  const res = await fetch(`${API_BASE}/reports/${reportId}`);
-  if (!res.ok) throw new Error('Failed to fetch research report');
-  return res.json();
+export async function getResearchReport(reportId: string, signal?: AbortSignal): Promise<ResearchReportDetail> {
+  return apiFetch<ResearchReportDetail>(`${API_BASE}/reports/${encodeURIComponent(reportId)}`, {
+    signal,
+    fallbackError: 'Failed to fetch research report',
+  });
+}
+
+export async function generateReportOutline(reportId: string): Promise<ReportOutline> {
+  return apiFetch<ReportOutline>(`${API_BASE}/reports/${encodeURIComponent(reportId)}/outline/generate`, {
+    method: 'POST',
+    fallbackError: 'Failed to generate report outline',
+  });
 }
 
 export async function updateReportOutline(
@@ -1003,13 +1075,21 @@ export async function validateResearchReport(reportId: string): Promise<ReportVa
   return res.json();
 }
 
-export async function finalizeResearchReport(reportId: string): Promise<ResearchReportDetail> {
-  const res = await fetch(`${API_BASE}/reports/${reportId}/finalize`, { method: 'POST' });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: 'Cannot finalize report' }));
-    throw new Error(err.detail || 'Cannot finalize report');
-  }
-  return res.json();
+export async function finalizeResearchReport(
+  reportId: string,
+  payload?: { acknowledged_warnings?: string[]; finalized_by?: string; notes?: string }
+): Promise<ResearchReportDetail> {
+  return apiFetch<ResearchReportDetail>(`${API_BASE}/reports/${encodeURIComponent(reportId)}/finalize`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'finalize_report',
+      reviewer_id: payload?.finalized_by || 'researcher',
+      comment: payload?.notes,
+      acknowledged_warnings: payload?.acknowledged_warnings || [],
+    }),
+    fallbackError: 'Cannot finalize report',
+  });
 }
 
 export async function exportResearchReport(
@@ -1365,10 +1445,21 @@ export async function listWorkflowEvents(
   runId: string,
   afterSeq: number = 0,
   limit: number = 200,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  opts?: { beforeSeq?: number; severity?: string; eventType?: string }
 ): Promise<WorkflowEvent[]> {
+  const params = new URLSearchParams();
+  params.set('limit', String(limit));
+  if (opts?.beforeSeq !== undefined) {
+    params.set('before_seq', String(opts.beforeSeq));
+  } else {
+    params.set('after_seq', String(afterSeq));
+  }
+  if (opts?.severity) params.set('severity', opts.severity);
+  if (opts?.eventType) params.set('event_type', opts.eventType);
+
   return apiFetch<WorkflowEvent[]>(
-    `${API_BASE}/workflows/${encodeURIComponent(runId)}/events?after_seq=${afterSeq}&limit=${limit}`,
+    `${API_BASE}/workflows/${encodeURIComponent(runId)}/events?${params.toString()}`,
     { signal, fallbackError: 'Failed to load workflow events' }
   );
 }
@@ -1400,6 +1491,23 @@ export async function getWorkflowLineage(
   return apiFetch<ArtifactLineageRecord[]>(
     `${API_BASE}/workflows/${encodeURIComponent(runId)}/lineage${qs}`,
     { signal, fallbackError: 'Failed to load artifact lineage' }
+  );
+}
+
+export async function stageWorkflowPdfUpload(
+  runId: string,
+  paperId: string,
+  file: File
+): Promise<StagedPdfUploadResponse> {
+  const formData = new FormData();
+  formData.append('file', file);
+  return apiFetch<StagedPdfUploadResponse>(
+    `${API_BASE}/workflows/${encodeURIComponent(runId)}/interventions/stage-pdf?paper_id=${encodeURIComponent(paperId)}`,
+    {
+      method: 'POST',
+      body: formData,
+      fallbackError: 'Failed to stage PDF for workflow intervention',
+    }
   );
 }
 
@@ -1469,8 +1577,21 @@ export async function listWorkflowInterventions(
 export async function finalizeWorkflowReport(
   runId: string,
   reportId: string,
-  payload: { decision_by?: string; notes?: string } = { decision_by: 'researcher' }
-): Promise<{ report_id: string; status: string; finalized_at: string; workflow_run_id: string }> {
+  payload: {
+    decision_by?: string;
+    notes?: string;
+    expected_report_version?: number;
+    expected_snapshot_hash?: string;
+    acknowledged_warnings?: string[];
+  } = { decision_by: 'researcher' }
+): Promise<{
+  report_id: string;
+  report_version?: number;
+  status: string;
+  finalized_at: string;
+  workflow_run_id: string;
+  workflow_status?: string;
+}> {
   return apiFetch(
     `${API_BASE}/workflows/${encodeURIComponent(runId)}/reports/${encodeURIComponent(reportId)}/finalize`,
     {

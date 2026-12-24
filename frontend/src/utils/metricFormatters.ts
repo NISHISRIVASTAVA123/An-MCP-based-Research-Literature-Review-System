@@ -206,3 +206,40 @@ export function formatGapClassLabel(rawClass: string | null | undefined): string
   if (!rawClass) return 'Not available';
   return map[rawClass] || formatFallbackMetricName(rawClass);
 }
+
+/**
+ * Explicitly formats a 0-100 scale scientific score (such as Phase 7 coverage
+ * or 7-dimension gap scores) without heuristic scaling.
+ */
+export function formatZeroToHundredScore(
+  value: number | null | undefined,
+  decimals: number = 1
+): string {
+  if (value === null || value === undefined || typeof value !== 'number' || !Number.isFinite(value)) {
+    return 'N/A';
+  }
+  return `${value.toFixed(decimals)}/100`;
+}
+
+/**
+ * Explicitly formats a [0, 1] unit-scale ratio as a percentage without guessing scale.
+ */
+export function formatUnitRatioAsPercent(
+  value: number | null | undefined,
+  decimals: number = 0
+): string {
+  if (value === null || value === undefined || typeof value !== 'number' || !Number.isFinite(value)) {
+    return 'N/A';
+  }
+  return `${(value * 100).toFixed(decimals)}%`;
+}
+
+/**
+ * Formats integer/count metrics while distinguishing zero from missing.
+ */
+export function formatCountValue(value: number | null | undefined): string {
+  if (value === null || value === undefined || typeof value !== 'number' || !Number.isFinite(value)) {
+    return 'N/A';
+  }
+  return Math.round(value).toLocaleString();
+}

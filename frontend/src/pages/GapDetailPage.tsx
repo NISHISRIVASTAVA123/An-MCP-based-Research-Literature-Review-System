@@ -12,7 +12,9 @@ import {
 } from '../services/api';
 import { useProjectWorkspace } from '../components/workspace/ProjectWorkspaceLayout';
 import { HumanInterventionModal } from '../components/workflow/HumanInterventionModal';
-import { isWorkflowLockActive } from '../utils/workflowLocks';
+import { isWorkflowLockActive, isWorkflowMutationBlocked } from '../utils/workflowLocks';
+import { isAbortError, isNotFoundError, toErrorMessage } from '../types/state';
+import { formatZeroToHundredScore } from '../utils/metricFormatters';
 import {
   Alert,
   Badge,
@@ -36,10 +38,11 @@ import { ResearchGapAssessment } from '../types/gapAssessment';
 import { InterventionType } from '../types/workflow';
 
 export const GapDetailPage: React.FC = () => {
-  const { project, workflow, reloadProject } = useProjectWorkspace();
+  const { project, workflow, workflowFetchError, artifactVersions, reloadProject } = useProjectWorkspace();
   const { gapId = '' } = useParams<{ gapId: string }>();
   const { pushToast } = useToast();
   const locked = isWorkflowLockActive(workflow);
+  const mutationBlocked = isWorkflowMutationBlocked(workflow, workflowFetchError);
 
   const [gap, setGap] = useState<CandidateResearchGap | null>(null);
   const [assessment, setAssessment] = useState<ResearchGapAssessment | null>(null);
@@ -48,6 +51,7 @@ export const GapDetailPage: React.FC = () => {
   const [ceAssessments, setCeAssessments] = useState<CounterevidenceAssessment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [partialError, setPartialError] = useState<string | null>(null);
 
   const [intervention, setIntervention] = useState<{
     open: boolean;
@@ -58,32 +62,86 @@ export const GapDetailPage: React.FC = () => {
     payload?: Record<string, any>;
   }>({ open: false, type: 'edit_candidate_gap' });
 
-  const loadDetail = useCallback(async () => {
+  const loadDetail = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
+    setPartialError(null);
     try {
-      const [gRes, p7Res, profRes, qRes, assRes] = await Promise.all([
-        getCandidateGap(project.id, gapId),
-        getPhase7Results(project.id).catch(() => null),
-        getGapCounterevidenceProfile(gapId).catch(() => null),
-        getGapCounterevidenceQueries(gapId).catch(() => []),
-        getGapCounterevidenceAssessments(gapId).catch(() => []),
+      const gRes = await getCandidateGap(project.id, gapId, signal);
+      if (signal?.aborted) return;
+      if (gRes.research_request_id && gRes.research_request_id !== project.id) {
+        setGap(null);
+        setError('This candidate gap belongs to a different research project.');
+        return;
+      }
+
+      const [p7Res, profRes, qRes, assRes] = await Promise.allSettled([
+        getPhase7Results(project.id, signal),
+        getGapCounterevidenceProfile(gapId, signal),
+        getGapCounterevidenceQueries(gapId, signal),
+        getGapCounterevidenceAssessments(gapId, signal),
       ]);
+      if (signal?.aborted) return;
+
       setGap(gRes);
-      setAssessment(p7Res?.assessments.find((a) => a.candidate_gap_id === gapId) || null);
-      setCeProfile(profRes);
-      setCeQueries(qRes);
-      setCeAssessments(assRes);
+      const errs: string[] = [];
+
+      if (p7Res.status === 'fulfilled') {
+        setAssessment(p7Res.value?.assessments.find((a) => a.candidate_gap_id === gapId) || null);
+      } else if (isNotFoundError(p7Res.reason)) {
+        setAssessment(null);
+      } else {
+        errs.push('gap classification');
+      }
+
+      if (profRes.status === 'fulfilled') {
+        setCeProfile(profRes.value);
+      } else if (isNotFoundError(profRes.reason)) {
+        setCeProfile(null);
+      } else {
+        errs.push('counterevidence profile');
+      }
+
+      if (qRes.status === 'fulfilled') {
+        setCeQueries(qRes.value);
+      } else if (isNotFoundError(qRes.reason)) {
+        setCeQueries([]);
+      } else {
+        errs.push('counterevidence queries');
+      }
+
+      if (assRes.status === 'fulfilled') {
+        setCeAssessments(assRes.value);
+      } else if (isNotFoundError(assRes.reason)) {
+        setCeAssessments([]);
+      } else {
+        errs.push('counterevidence assessments');
+      }
+
+      if (errs.length > 0) {
+        setPartialError(`Unable to load ${errs.join(', ')}. Showing last verified details where available.`);
+      }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unable to load gap details.');
+      if (isAbortError(err)) return;
+      setError(toErrorMessage(err, 'Unable to load gap details.'));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, [project.id, gapId]);
 
   useEffect(() => {
-    if (gapId) void loadDetail();
-  }, [gapId, loadDetail]);
+    setGap(null);
+    setAssessment(null);
+    setCeProfile(null);
+    setCeQueries([]);
+    setCeAssessments([]);
+    if (!gapId) return;
+    const controller = new AbortController();
+    void loadDetail(controller.signal);
+    return () => controller.abort();
+  }, [gapId, project.id, artifactVersions.gaps, artifactVersions.counterevidence, loadDetail]);
 
   if (loading && !gap) return <LoadingState label="Loading gap evaluation & counterevidence..." />;
   if (error || !gap) {
@@ -91,12 +149,16 @@ export const GapDetailPage: React.FC = () => {
       <ErrorState
         title="Gap record unavailable"
         message={error || 'Candidate research gap could not be found.'}
-        onRetry={loadDetail}
+        onRetry={() => void loadDetail()}
       />
     );
   }
 
   const handleCeOverride = async (ce: CounterevidenceAssessment, rel: CounterevidenceRelevance) => {
+    if (mutationBlocked && !locked) {
+      pushToast('Workflow ownership status is unverified; retry before editing.', 'danger');
+      return;
+    }
     if (locked && workflow) {
       setIntervention({
         open: true,
@@ -104,7 +166,7 @@ export const GapDetailPage: React.FC = () => {
         targetType: 'counterevidence_assessment',
         targetId: ce.id,
         targetLabel: ce.publication?.title || ce.id,
-        payload: { assessment_id: ce.id, override_relevance: rel, reviewer_notes: 'Reviewer override' },
+        payload: { assessment_id: ce.id, relevance_classification: rel, reviewer_notes: 'Reviewer override' },
       });
       return;
     }
@@ -130,6 +192,20 @@ export const GapDetailPage: React.FC = () => {
           { label: gap.title },
         ]}
       />
+
+      {partialError && (
+        <Alert
+          tone="warning"
+          title="Some downstream details could not be refreshed"
+          actions={
+            <Button size="sm" variant="secondary" onClick={() => void loadDetail()}>
+              Retry
+            </Button>
+          }
+        >
+          {partialError}
+        </Alert>
+      )}
 
       {/* Gap Classification Header */}
       <Card padding="lg">
@@ -161,7 +237,7 @@ export const GapDetailPage: React.FC = () => {
                       targetType: 'candidate_gap',
                       targetId: gap.id,
                       targetLabel: gap.title,
-                      payload: { gap_id: gap.id, revised_title: gap.title, revised_description: gap.description },
+                      payload: { gap_id: gap.id, title: gap.title, description: gap.description },
                     })
                   }
                 >
@@ -249,9 +325,7 @@ export const GapDetailPage: React.FC = () => {
                     {d.dimension_name.replace(/_/g, ' ')}
                   </strong>
                   <Badge tone="neutral">
-                    {d.dimension_score != null
-                      ? `${(d.dimension_score > 1 ? d.dimension_score : d.dimension_score * 100).toFixed(0)}%`
-                      : 'N/A'}
+                    {formatZeroToHundredScore(d.dimension_score)}
                   </Badge>
                 </div>
                 <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}>{d.explanation}</p>

@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ToastProvider, LoadingState } from './components/ui';
 import { ErrorBoundary } from './components/feedback/ErrorBoundary';
 import { WorkspaceProvider } from './context/WorkspaceContext';
+import { PreferencesProvider } from './context/PreferencesContext';
 import { AppShell } from './components/shell/AppShell';
 import { ProjectWorkspaceLayout } from './components/workspace/ProjectWorkspaceLayout';
 import { NewResearchPage } from './pages/NewResearchPage';
@@ -92,11 +93,13 @@ export function App() {
   return (
     <ErrorBoundary title="ResearchMind Workspace Error">
       <ToastProvider>
-        <WorkspaceProvider>
-          <BrowserRouter>
-            <AppRoutes />
-          </BrowserRouter>
-        </WorkspaceProvider>
+        <PreferencesProvider>
+          <WorkspaceProvider>
+            <BrowserRouter>
+              <AppRoutes />
+            </BrowserRouter>
+          </WorkspaceProvider>
+        </PreferencesProvider>
       </ToastProvider>
     </ErrorBoundary>
   );

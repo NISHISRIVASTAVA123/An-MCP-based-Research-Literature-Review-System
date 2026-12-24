@@ -14,7 +14,7 @@ import {
 import {
   getPhase7Results,
   getRequestEvidenceLibrary,
-  listPapers,
+  getResearchSummaryMetrics,
   listResearchReports,
   startAutonomousWorkflow,
 } from '../services/api';
@@ -31,55 +31,95 @@ import {
   SkeletonCard,
   WorkflowStatusBadge,
 } from '../components/ui';
-import { Paper } from '../types';
+import { ResearchRequestSummaryMetrics } from '../types';
+import { isNotFoundError } from '../types/state';
+import { isCheckpointPendingStatus } from '../utils/workflowLocks';
 import { ResearchGapAssessment } from '../types/gapAssessment';
 import { ResearchReportSummary } from '../types/report';
 
 export const ProjectOverviewPage: React.FC = () => {
-  const { project, workflow, reloadProject } = useProjectWorkspace();
+  const { project, workflow, ownershipState, artifactVersions, reloadProject } = useProjectWorkspace();
   const { setActivityDrawerOpen } = useWorkspace();
 
-  const [papers, setPapers] = useState<Paper[]>([]);
-  const [evidenceCount, setEvidenceCount] = useState(0);
+  const [summary, setSummary] = useState<ResearchRequestSummaryMetrics | null>(null);
+  const [fallbackEvidenceCount, setFallbackEvidenceCount] = useState(0);
   const [gaps, setGaps] = useState<ResearchGapAssessment[]>([]);
   const [report, setReport] = useState<ResearchReportSummary | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
+  const [statsError, setStatsError] = useState<string | null>(null);
   const [launching, setLaunching] = useState(false);
+
+  const loadOverviewStats = React.useCallback(async (signal?: AbortSignal) => {
+    setLoadingStats(true);
+    setStatsError(null);
+    try {
+      const results = await Promise.allSettled([
+        getResearchSummaryMetrics(project.id, signal),
+        getRequestEvidenceLibrary(project.id, signal),
+        getPhase7Results(project.id, signal),
+        listResearchReports(project.id, signal),
+      ]);
+      if (signal?.aborted) return;
+
+      const failedMessages: string[] = [];
+      const [metricsRes, evRes, phase7Res, reportsRes] = results;
+
+      if (metricsRes.status === 'fulfilled') {
+        setSummary(metricsRes.value);
+      } else if (!isNotFoundError(metricsRes.reason)) {
+        failedMessages.push('corpus summary metrics');
+      }
+
+      if (evRes.status === 'fulfilled') {
+        setFallbackEvidenceCount(evRes.value.records?.length || 0);
+      } else if (!isNotFoundError(evRes.reason)) {
+        failedMessages.push('evidence library');
+      }
+
+      if (phase7Res.status === 'fulfilled') {
+        setGaps(phase7Res.value?.assessments || []);
+      } else if (!isNotFoundError(phase7Res.reason)) {
+        failedMessages.push('gap assessments');
+      }
+
+      if (reportsRes.status === 'fulfilled') {
+        const current = reportsRes.value.find((r) => r.is_current) || reportsRes.value[0] || null;
+        setReport(current);
+      } else if (!isNotFoundError(reportsRes.reason)) {
+        failedMessages.push('reports');
+      }
+
+      if (failedMessages.length > 0) {
+        setStatsError(
+          `Unable to refresh ${failedMessages.join(', ')}. Showing last verified workspace metrics where available.`
+        );
+      }
+    } finally {
+      if (!signal?.aborted) {
+        setLoadingStats(false);
+      }
+    }
+  }, [project.id]);
 
   useEffect(() => {
     const controller = new AbortController();
-    let mounted = true;
-    setLoadingStats(true);
-
-    Promise.all([
-      listPapers(project.id, { page: 1, page_size: 100 }).catch(() => null),
-      getRequestEvidenceLibrary(project.id, controller.signal).catch(() => null),
-      getPhase7Results(project.id).catch(() => null),
-      listResearchReports(project.id).catch(() => []),
-    ])
-      .then(([papersRes, evRes, phase7Res, reportsRes]) => {
-        if (!mounted) return;
-        setPapers(papersRes?.items || []);
-        setEvidenceCount(evRes?.records?.length || 0);
-        setGaps(phase7Res?.assessments || []);
-        const current = reportsRes.find((r) => r.is_current) || reportsRes[0] || null;
-        setReport(current);
-      })
-      .finally(() => {
-        if (mounted) setLoadingStats(false);
-      });
-
+    void loadOverviewStats(controller.signal);
     return () => {
-      mounted = false;
       controller.abort();
     };
-  }, [project.id, workflow?.updated_at]);
+  }, [loadOverviewStats, workflow?.updated_at, artifactVersions.global]);
 
-  const initialCount = papers.filter((p) => (p.paper_origin || 'initial_search') !== 'counterevidence').length;
-  const ceCount = papers.filter((p) => p.paper_origin === 'counterevidence').length;
-  const completedStages = workflow?.stages.filter((s) => s.status === 'completed').length || 0;
+  const initialCount = summary ? summary.initial_retrieval_papers : project.total_papers_count || 0;
+  const ceCount = summary?.counterevidence_papers || 0;
+  const manualCount = summary?.manual_papers || 0;
+  const evidenceCount = summary ? summary.extracted_evidence_records : fallbackEvidenceCount;
+  const assessedGapCount = summary ? summary.assessed_gaps : gaps.length;
+  const completedStages =
+    workflow?.stages.filter(
+      (s) => s.status === 'completed' || s.status === 'completed_with_warnings' || s.status === 'skipped'
+    ).length || 0;
   const totalStages = workflow?.stages.length || 0;
-  const pendingCheckpoints = workflow?.checkpoints.filter((c) => c.status === 'pending') || [];
+  const pendingCheckpoints = workflow?.checkpoints.filter((c) => isCheckpointPendingStatus(c.status)) || [];
 
   const handleQuickStart = async () => {
     setLaunching(true);
@@ -106,6 +146,20 @@ export const ProjectOverviewPage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
+      {statsError && (
+        <Alert
+          tone="warning"
+          title="Some overview metrics could not be refreshed"
+          actions={
+            <Button size="sm" variant="secondary" onClick={() => void loadOverviewStats()}>
+              Retry
+            </Button>
+          }
+        >
+          {statsError}
+        </Alert>
+      )}
+
       {pendingCheckpoints.length > 0 && (
         <Alert
           tone="warning"
@@ -133,19 +187,33 @@ export const ProjectOverviewPage: React.FC = () => {
           <MetricCard
             label="Initial Retrieval Corpus"
             value={initialCount}
-            hint={ceCount > 0 ? `+ ${ceCount} counterevidence records retrieved` : 'Distinct canonical works from search'}
+            hint={
+              ceCount > 0 || manualCount > 0
+                ? `+ ${ceCount} counterevidence records retrieved${manualCount > 0 ? ` · ${manualCount} manual` : ''} (${summary?.total_canonical_papers ?? initialCount + ceCount + manualCount} total)`
+                : summary
+                  ? `${summary.included_papers} included · ${summary.total_canonical_papers} canonical works`
+                  : 'Distinct canonical works from search'
+            }
           />
           <MetricCard
             label="Structured Extractions"
             value={evidenceCount}
             accentColor="var(--color-info)"
-            hint="Papers with structured evidence & source scope"
+            hint={
+              summary
+                ? `${summary.evidence_passages} verified passages · ${summary.fulltext_documents} full-text docs`
+                : 'Papers with structured evidence & source scope'
+            }
           />
           <MetricCard
             label="Assessed Research Gaps"
-            value={gaps.length}
+            value={assessedGapCount}
             accentColor="var(--color-success)"
-            hint="Evaluated via counterevidence & 8 coverage gates"
+            hint={
+              summary
+                ? `${summary.candidate_gaps} candidate gaps · ${summary.claims_count} atomic claims`
+                : 'Evaluated via counterevidence & 8 coverage gates'
+            }
           />
           <MetricCard
             label="Workflow Stages"
@@ -205,10 +273,12 @@ export const ProjectOverviewPage: React.FC = () => {
             actions={
               workflow ? (
                 <WorkflowStatusBadge status={workflow.status} />
-              ) : (
+              ) : ownershipState === 'unlocked' ? (
                 <Button size="sm" variant="primary" loading={launching} leftIcon={<Play size={14} />} onClick={handleQuickStart}>
                   Start Collaborative Run
                 </Button>
+              ) : (
+                <Badge tone="warning">Workflow status unverified</Badge>
               )
             }
           />

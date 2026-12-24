@@ -8,7 +8,9 @@ import {
   uploadPaperPdf,
 } from '../services/api';
 import { useProjectWorkspace } from '../components/workspace/ProjectWorkspaceLayout';
-import { isWorkflowLockActive } from '../utils/workflowLocks';
+import { HumanInterventionModal } from '../components/workflow/HumanInterventionModal';
+import { isWorkflowLockActive, isWorkflowMutationBlocked } from '../utils/workflowLocks';
+import { isAbortError, isNotFoundError, toErrorMessage } from '../types/state';
 import {
   Alert,
   Badge,
@@ -24,39 +26,80 @@ import {
 import { DocumentStatus, EvidenceRecord, Paper } from '../types';
 
 export const PaperDetailPage: React.FC = () => {
-  const { project, workflow } = useProjectWorkspace();
+  const { project, workflow, workflowFetchError, artifactVersions, reloadProject } = useProjectWorkspace();
   const { paperId = '' } = useParams<{ paperId: string }>();
   const { pushToast } = useToast();
   const locked = isWorkflowLockActive(workflow);
+  const mutationBlocked = isWorkflowMutationBlocked(workflow, workflowFetchError);
+  const [pdfInterventionFile, setPdfInterventionFile] = useState<File | null>(null);
+  const [pdfInterventionOpen, setPdfInterventionOpen] = useState(false);
 
   const [paper, setPaper] = useState<Paper | null>(null);
   const [docStatus, setDocStatus] = useState<DocumentStatus | null>(null);
   const [evidence, setEvidence] = useState<EvidenceRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [auxError, setAuxError] = useState<string | null>(null);
 
-  const loadPaper = async () => {
+  const loadPaper = React.useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
+    setAuxError(null);
     try {
-      const [p, ds, ev] = await Promise.all([
-        getPaperDetails(paperId),
-        getDocumentStatus(paperId).catch(() => null),
-        getPaperEvidence(paperId).catch(() => null),
+      const p = await getPaperDetails(paperId, signal);
+      if (signal?.aborted) return;
+      if (p.request_id && p.request_id !== project.id) {
+        setPaper(null);
+        setError('This publication belongs to a different research project.');
+        return;
+      }
+
+      const [dsRes, evRes] = await Promise.allSettled([
+        getDocumentStatus(paperId, signal),
+        getPaperEvidence(paperId, signal),
       ]);
+      if (signal?.aborted) return;
+
       setPaper(p);
-      setDocStatus(ds);
-      setEvidence(ev);
+      const auxErrors: string[] = [];
+      if (dsRes.status === 'fulfilled') {
+        setDocStatus(dsRes.value);
+      } else if (isNotFoundError(dsRes.reason)) {
+        setDocStatus(null);
+      } else {
+        auxErrors.push('document status');
+      }
+
+      if (evRes.status === 'fulfilled') {
+        setEvidence(evRes.value);
+      } else if (isNotFoundError(evRes.reason)) {
+        setEvidence(null);
+      } else {
+        auxErrors.push('structured evidence');
+      }
+
+      if (auxErrors.length > 0) {
+        setAuxError(`Unable to refresh ${auxErrors.join(' and ')} for this paper.`);
+      }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unable to load paper details.');
+      if (isAbortError(err)) return;
+      setError(toErrorMessage(err, 'Unable to load paper details.'));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, [paperId, project.id]);
 
   useEffect(() => {
-    if (paperId) void loadPaper();
-  }, [paperId]);
+    setPaper(null);
+    setDocStatus(null);
+    setEvidence(null);
+    if (!paperId) return;
+    const controller = new AbortController();
+    void loadPaper(controller.signal);
+    return () => controller.abort();
+  }, [paperId, project.id, artifactVersions.literature, artifactVersions.documents, artifactVersions.evidence, loadPaper]);
 
   if (loading && !paper) return <LoadingState label="Loading publication record..." />;
   if (error || !paper) {
@@ -64,7 +107,7 @@ export const PaperDetailPage: React.FC = () => {
       <ErrorState
         title="Publication unavailable"
         message={error || 'Paper record could not be loaded.'}
-        onRetry={loadPaper}
+        onRetry={() => void loadPaper()}
       />
     );
   }
@@ -106,6 +149,12 @@ export const PaperDetailPage: React.FC = () => {
           </div>
         )}
 
+        {auxError && (
+          <div style={{ marginTop: 10 }}>
+            <Alert tone="warning">{auxError}</Alert>
+          </div>
+        )}
+
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'var(--space-4)' }}>
           {paper.url && (
             <a href={paper.url} target="_blank" rel="noreferrer" className="rm-btn rm-btn-secondary rm-btn-sm">
@@ -117,16 +166,22 @@ export const PaperDetailPage: React.FC = () => {
               <FileText size={13} /> Direct PDF Link
             </a>
           )}
-          {!locked && (
-            <label className="rm-btn rm-btn-primary rm-btn-sm" style={{ margin: 0 }}>
-              <Upload size={13} /> Upload Local PDF
+          {(!mutationBlocked || (locked && workflow)) && (
+            <label className="rm-btn rm-btn-primary rm-btn-sm" style={{ margin: 0, cursor: 'pointer' }}>
+              <Upload size={13} /> {locked ? 'Upload PDF via Intervention' : 'Upload Local PDF'}
               <input
                 type="file"
                 accept="application/pdf"
                 className="sr-only"
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
+                  e.target.value = '';
                   if (!file) return;
+                  if (locked && workflow) {
+                    setPdfInterventionFile(file);
+                    setPdfInterventionOpen(true);
+                    return;
+                  }
                   try {
                     await uploadPaperPdf(paper.id, file);
                     pushToast('PDF uploaded and extracted.', 'success');
@@ -213,6 +268,26 @@ export const PaperDetailPage: React.FC = () => {
           </div>
         </Card>
       </div>
+      {workflow && (
+        <HumanInterventionModal
+          isOpen={pdfInterventionOpen}
+          onClose={() => {
+            setPdfInterventionOpen(false);
+            setPdfInterventionFile(null);
+          }}
+          workflow={workflow}
+          initialType="upload_paper_pdf"
+          targetEntityType="paper"
+          targetEntityId={paper.id}
+          targetLabel={paper.title}
+          initialStructuredPayload={{ paper_id: paper.id, staged_upload_id: '' }}
+          initialFileToStage={pdfInterventionFile}
+          onApplied={async () => {
+            await reloadProject();
+            await loadPaper();
+          }}
+        />
+      )}
     </div>
   );
 };

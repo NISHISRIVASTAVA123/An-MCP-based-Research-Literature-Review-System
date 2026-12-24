@@ -1,8 +1,8 @@
 {
   "MCP_02_05_stdio_benchmark": {
     "discovered_tools": 115,
-    "direct_stage_ms": 8.22,
-    "stdio_subprocess_stage_ms": 6109.44,
+    "direct_stage_ms": 14.07,
+    "stdio_subprocess_stage_ms": 11770.49,
     "trace_count": 1,
     "secret_redacted_cleanly": true
   },
@@ -17,15 +17,15 @@
   },
   "PERF_01_03_benchmarks": {
     "scaling_ms": {
-      "5_papers_ms": 3503.97,
-      "10_papers_ms": 3743.73,
-      "25_papers_ms": 5203.42,
-      "50_papers_ms": 6738.54
+      "5_papers_ms": 4386.23,
+      "10_papers_ms": 5128.03,
+      "25_papers_ms": 11246.75,
+      "50_papers_ms": 11478.9
     },
-    "avg_poll_latency_ms": 5.85,
-    "full_10_paper_ms": 3743.73,
-    "selective_recompute_ms": 579.31,
-    "recompute_savings_pct": 84.5
+    "avg_poll_latency_ms": 9.98,
+    "full_10_paper_ms": 5128.03,
+    "selective_recompute_ms": 985.73,
+    "recompute_savings_pct": 80.8
   },
   "SCI_01_to_08": {
     "canonical_papers": 6,

@@ -799,15 +799,20 @@ async def test_artifact_level_vs_stage_level_recomputation_multigap():
 
                 # Modify ONLY gap_mod and resume
                 imgr = InterventionManager(db)
+                gap_payload = {
+                    "title": "Out-of-Distribution Shift Under Federated Non-IID Rural Cohorts",
+                    "description": "Updated gap description focusing strictly on federated non-IID rural ICU shift.",
+                }
+                gap_prev = imgr.validate_and_analyze_impact(
+                    run.id, "edit_candidate_gap", "candidate_gap", gap_mod.id, None, gap_payload
+                )
                 iv = imgr.apply_intervention(
                     workflow_run_id=run.id,
                     intervention_type="edit_candidate_gap",
                     target_entity_type="candidate_gap",
                     target_entity_id=gap_mod.id,
-                    structured_payload={
-                        "title": "Out-of-Distribution Shift Under Federated Non-IID Rural Cohorts",
-                        "description": "Updated gap description focusing strictly on federated non-IID rural ICU shift.",
-                    },
+                    structured_payload=gap_payload,
+                    expected_version_token=gap_prev["preview_snapshot_hash"],
                 )
                 assert iv.impact_analysis["affected_stages"] == [
                     "retrieve_counterevidence",

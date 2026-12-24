@@ -2473,6 +2473,15 @@ async def tool_execute_workflow_stage_mcp(
 
     bound_engine = active_workflow_db_engine.get()
     session = db or create_isolated_session(bind_engine=bound_engine, enforce_foreign_keys=True)
+    from backend.app.models.workflow import ResearchWorkflowRun
+
+    wf_run = session.get(ResearchWorkflowRun, run_id)
+    if wf_run is None or wf_run.research_request_id != request_id:
+        if db is None:
+            session.close()
+        raise ValueError(
+            f"Workflow ownership mismatch: run '{run_id}' does not belong to research request '{request_id}'."
+        )
     tok_run = active_workflow_run_id.set(run_id)
     tok_db = active_workflow_db.set(session)
     try:

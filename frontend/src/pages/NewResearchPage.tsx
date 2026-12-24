@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { createResearchRequest, startAutonomousWorkflow } from '../services/api';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { usePreferences, SupportedCitationStyle } from '../context/PreferencesContext';
 import {
   Alert,
   Button,
@@ -35,6 +36,14 @@ const DOMAIN_OPTIONS = [
   'Robotics & Autonomous Systems',
   'Education Technology',
   'Interdisciplinary / General',
+  'Other / Custom Domain',
+];
+
+const PUBLICATION_TYPE_OPTIONS = [
+  { id: 'journal', label: 'Journal Article' },
+  { id: 'conference', label: 'Conference Proceedings' },
+  { id: 'review', label: 'Systematic Review / Survey' },
+  { id: 'preprint', label: 'Preprint' },
 ];
 
 const PROVIDER_OPTIONS = [
@@ -78,26 +87,46 @@ const MODE_CARDS: {
 export const NewResearchPage: React.FC = () => {
   const navigate = useNavigate();
   const { refreshProjects } = useWorkspace();
+  const { preferences } = usePreferences();
   const { pushToast } = useToast();
 
   const [topic, setTopic] = useState('');
   const [objective, setObjective] = useState('');
   const [domain, setDomain] = useState('Artificial Intelligence');
+  const [customDomain, setCustomDomain] = useState('');
   const [startYear, setStartYear] = useState(2020);
   const [endYear, setEndYear] = useState(new Date().getFullYear());
   const [questions, setQuestions] = useState<string[]>(['']);
 
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [maxPapers, setMaxPapers] = useState(25);
-  const [citationStyle, setCitationStyle] = useState('APA');
+  const [citationStyle, setCitationStyle] = useState<SupportedCitationStyle>(
+    preferences.defaultCitationStyle
+  );
   const [providers, setProviders] = useState<string[]>(['openalex', 'semantic_scholar', 'crossref', 'arxiv']);
+  const [publicationTypes, setPublicationTypes] = useState<string[]>(['journal', 'conference', 'review', 'preprint']);
   const [inclusionText, setInclusionText] = useState('');
   const [exclusionText, setExclusionText] = useState('');
   const [specificDoisText, setSpecificDoisText] = useState('');
 
-  const [executionMode, setExecutionMode] = useState<WorkflowExecutionMode>('collaborative');
+  const [executionMode, setExecutionMode] = useState<WorkflowExecutionMode>(
+    preferences.defaultExecutionMode
+  );
+  const [checkpointPolicies, setCheckpointPolicies] = useState<Record<string, boolean>>({
+    literature_retrieval: false,
+    screening_and_extraction: true,
+    evidence_graph: false,
+    literature_synthesis: false,
+    counterevidence_retrieval: false,
+    claim_verification: false,
+    coverage_and_gap_assessment: true,
+    generate_report: true,
+  });
   const [authorizeLlm, setAuthorizeLlm] = useState(false);
   const [maxLlmCalls, setMaxLlmCalls] = useState(8);
+  const [maxLlmTokens, setMaxLlmTokens] = useState(32000);
+  const [maxEstimatedCostUsd, setMaxEstimatedCostUsd] = useState(0);
+  const [maxRuntimeSeconds, setMaxRuntimeSeconds] = useState(1800);
   const [maxProviderQueries, setMaxProviderQueries] = useState(120);
 
   const [submitting, setSubmitting] = useState(false);
@@ -109,6 +138,15 @@ export const NewResearchPage: React.FC = () => {
       prev.includes(id) ? (prev.length > 1 ? prev.filter((p) => p !== id) : prev) : [...prev, id]
     );
   };
+
+  const togglePublicationType = (id: string) => {
+    setPublicationTypes((prev) =>
+      prev.includes(id) ? (prev.length > 1 ? prev.filter((p) => p !== id) : prev) : [...prev, id]
+    );
+  };
+
+  const resolvedDomain =
+    domain === 'Other / Custom Domain' ? customDomain.trim() : domain;
 
   const updateQuestion = (index: number, value: string) => {
     setQuestions((prev) => prev.map((q, i) => (i === index ? value : q)));
@@ -135,6 +173,9 @@ export const NewResearchPage: React.FC = () => {
   const validateForm = (): string | null => {
     if (topic.trim().length < 5) return 'Please enter a descriptive research topic (at least 5 characters).';
     if (objective.trim().length < 15) return 'Please state your research objective (at least 15 characters).';
+    if (domain === 'Other / Custom Domain' && customDomain.trim().length < 2) {
+      return 'Please specify your custom scientific domain.';
+    }
     if (startYear > endYear) return 'Start year must be less than or equal to end year.';
     return null;
   };
@@ -156,7 +197,7 @@ export const NewResearchPage: React.FC = () => {
         const req = await createResearchRequest({
           topic: topic.trim(),
           objective: objective.trim(),
-          domain,
+          domain: resolvedDomain,
           start_year: startYear,
           end_year: endYear,
           max_papers: maxPapers,
@@ -165,7 +206,7 @@ export const NewResearchPage: React.FC = () => {
           inclusion_criteria: splitLines(inclusionText),
           exclusion_criteria: splitLines(exclusionText),
           preferred_databases: providers,
-          publication_types: [],
+          publication_types: publicationTypes,
           specific_dois: splitLines(specificDoisText),
         });
         targetId = req.id;
@@ -178,14 +219,16 @@ export const NewResearchPage: React.FC = () => {
         await startAutonomousWorkflow(targetId, {
           execution_mode: selectedCard.mode,
           approval_policy: selectedCard.policy,
+          checkpoint_policies: executionMode === 'collaborative' ? checkpointPolicies : {},
           start_immediately: true,
           background: true,
           budget: {
             authorize_llm: authorizeLlm,
             max_llm_calls: authorizeLlm ? maxLlmCalls : 0,
-            max_llm_tokens: authorizeLlm ? maxLlmCalls * 4000 : 0,
-            max_estimated_cost_usd: 0,
+            max_llm_tokens: authorizeLlm ? maxLlmTokens : 0,
+            max_estimated_cost_usd: authorizeLlm ? maxEstimatedCostUsd : 0,
             max_provider_queries: maxProviderQueries,
+            max_total_runtime_seconds: maxRuntimeSeconds,
           },
         });
         pushToast(`Launched ${selectedCard.title} workflow run.`, 'success');
@@ -292,6 +335,15 @@ export const NewResearchPage: React.FC = () => {
               onChange={(e) => setDomain(e.target.value)}
               options={DOMAIN_OPTIONS.map((d) => ({ value: d, label: d }))}
             />
+            {domain === 'Other / Custom Domain' && (
+              <Input
+                label="Custom Domain Name"
+                required
+                placeholder="e.g., Computational Materials Science"
+                value={customDomain}
+                onChange={(e) => setCustomDomain(e.target.value)}
+              />
+            )}
             <Input
               label="Start Year"
               type="number"
@@ -396,6 +448,35 @@ export const NewResearchPage: React.FC = () => {
                 );
               })}
             </div>
+
+            {executionMode === 'collaborative' && (
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: 'var(--space-3)',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid var(--color-border)',
+                  background: 'var(--color-surface-subtle)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div className="section-label">Collaborative Approval Gates</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+                  {Object.entries(checkpointPolicies).map(([stageKey, enabled]) => (
+                    <Checkbox
+                      key={stageKey}
+                      label={stageKey.replace(/_/g, ' ')}
+                      checked={enabled}
+                      onChange={(e) =>
+                        setCheckpointPolicies((prev) => ({ ...prev, [stageKey]: e.target.checked }))
+                      }
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Budget / AI Policy */}
@@ -416,14 +497,20 @@ export const NewResearchPage: React.FC = () => {
             </div>
             <Checkbox
               label="Authorize hosted LLM assistance (Groq / configured provider)"
-              description="Unchecked uses deterministic scientific rules at zero token cost. Checked requires valid provider credentials and adheres strictly to your max call cap."
+              description="Unchecked uses deterministic scientific rules at zero token cost. Checked requires valid provider credentials and adheres strictly to your max call/token/cost caps."
               checked={authorizeLlm}
               onChange={(e) => setAuthorizeLlm(e.target.checked)}
             />
+            {authorizeLlm && (
+              <Alert tone="warning" title="External LLM Data-Sharing Disclosure">
+                Enabling hosted LLM calls transmits selected research topics, abstracts, and
+                candidate gap statements to your configured remote LLM API within your strict cap.
+              </Alert>
+            )}
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
                 gap: 'var(--space-3)',
               }}
             >
@@ -435,15 +522,42 @@ export const NewResearchPage: React.FC = () => {
                 value={maxProviderQueries}
                 onChange={(e) => setMaxProviderQueries(Number(e.target.value) || 120)}
               />
+              <Input
+                label="Max Total Runtime (sec)"
+                type="number"
+                min={60}
+                max={7200}
+                value={maxRuntimeSeconds}
+                onChange={(e) => setMaxRuntimeSeconds(Number(e.target.value) || 1800)}
+              />
               {authorizeLlm && (
-                <Input
-                  label="Max Authorized LLM Calls"
-                  type="number"
-                  min={1}
-                  max={50}
-                  value={maxLlmCalls}
-                  onChange={(e) => setMaxLlmCalls(Number(e.target.value) || 8)}
-                />
+                <>
+                  <Input
+                    label="Max Authorized LLM Calls"
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={maxLlmCalls}
+                    onChange={(e) => setMaxLlmCalls(Number(e.target.value) || 8)}
+                  />
+                  <Input
+                    label="Max LLM Tokens"
+                    type="number"
+                    min={1000}
+                    max={500000}
+                    value={maxLlmTokens}
+                    onChange={(e) => setMaxLlmTokens(Number(e.target.value) || 32000)}
+                  />
+                  <Input
+                    label="Max Est. Cost (USD)"
+                    type="number"
+                    step="0.01"
+                    min={0}
+                    max={25}
+                    value={maxEstimatedCostUsd}
+                    onChange={(e) => setMaxEstimatedCostUsd(Number(e.target.value) || 0)}
+                  />
+                </>
               )}
             </div>
           </div>
@@ -489,6 +603,22 @@ export const NewResearchPage: React.FC = () => {
                   </div>
                 </div>
 
+                <div>
+                  <span style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 8 }}>
+                    Accepted Publication Types
+                  </span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
+                    {PUBLICATION_TYPE_OPTIONS.map((pt) => (
+                      <Checkbox
+                        key={pt.id}
+                        label={pt.label}
+                        checked={publicationTypes.includes(pt.id)}
+                        onChange={() => togglePublicationType(pt.id)}
+                      />
+                    ))}
+                  </div>
+                </div>
+
                 <div
                   style={{
                     display: 'grid',
@@ -507,12 +637,12 @@ export const NewResearchPage: React.FC = () => {
                   <Select
                     label="Citation Style"
                     value={citationStyle}
-                    onChange={(e) => setCitationStyle(e.target.value)}
+                    onChange={(e) => setCitationStyle(e.target.value as SupportedCitationStyle)}
                     options={[
                       { value: 'APA', label: 'APA 7th Edition' },
                       { value: 'IEEE', label: 'IEEE' },
-                      { value: 'ACM', label: 'ACM' },
-                      { value: 'Springer', label: 'Springer LNCS' },
+                      { value: 'Harvard', label: 'Harvard' },
+                      { value: 'Vancouver', label: 'Vancouver' },
                     ]}
                   />
                 </div>

@@ -81,19 +81,32 @@ async def test_autonomous_execution_single_active_lock_and_final_approval():
             with pytest.raises(ValueError, match="already has active workflow run"):
                 orch.create_workflow_run(req2.id, execution_mode="autonomous")
 
-            # Approve final checkpoint on req
+            # Approve final checkpoint on req using validated report finalization (generic bypass must fail)
             pending_cps = WorkflowRepository(db).get_pending_checkpoints(run.id)
             assert len(pending_cps) == 1
             assert pending_cps[0].stage_key == "final_approval_gate"
 
-            completed_run = await orch.approve_checkpoint(
-                run.id,
-                pending_cps[0].id,
-                decision_by="faculty_reviewer",
-                notes="Looks great",
-                auto_resume=True,
-                background=False,
+            with pytest.raises(ValueError, match="final_approval_gate cannot be approved via generic checkpoint approval"):
+                await orch.approve_checkpoint(
+                    run.id,
+                    pending_cps[0].id,
+                    decision_by="faculty_reviewer",
+                    notes="Bypass attempt",
+                    auto_resume=True,
+                    background=False,
+                )
+
+            from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
+            from backend.app.services.workflow.approval_manager import ApprovalManager
+
+            rep_orch = ReportOrchestrator(db)
+            rep = rep_orch.generate_complete_report(rep_orch.create_report(req.id).id)
+            gen_stage = WorkflowRepository(db).get_stage(run.id, "generate_report")
+            WorkflowRepository(db).update_stage_status(gen_stage.id, "completed", output_artifact_ids=[rep.id])
+            ApprovalManager(db).finalize_report_with_human_approval(
+                run.id, rep.id, reviewer_id="faculty_reviewer", comment="Looks great"
             )
+            completed_run = WorkflowRepository(db).get_run(run.id)
             assert completed_run.status == "completed"
             events = WorkflowRepository(db).list_events(run.id)
             assert [e.sequence_number for e in events] == list(range(1, len(events) + 1))

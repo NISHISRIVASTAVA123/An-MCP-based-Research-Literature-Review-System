@@ -80,6 +80,27 @@ export interface ResearchRequestSummary {
   has_report?: boolean;
 }
 
+export interface ResearchRequestSummaryMetrics {
+  request_id: string;
+  total_canonical_papers: number;
+  initial_retrieval_papers: number;
+  counterevidence_papers: number;
+  manual_papers: number;
+  included_papers: number;
+  excluded_papers: number;
+  needs_review_papers: number;
+  unscreened_papers: number;
+  fulltext_documents: number;
+  extracted_evidence_records: number;
+  evidence_passages: number;
+  graph_nodes: number;
+  graph_edges: number;
+  candidate_gaps: number;
+  assessed_gaps: number;
+  claims_count: number;
+  current_reports_count: number;
+}
+
 export interface StrategyQuery {
   id?: string;
   target_database: string;
