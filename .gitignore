@@ -62,6 +62,3 @@ project_snap/
 llm_quota_state.json
 storage/
 reports/
-docs/
-data/
-tests/
