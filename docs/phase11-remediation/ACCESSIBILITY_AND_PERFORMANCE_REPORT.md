@@ -23,3 +23,9 @@ Tested the built production SPA (`npm run build`) inside real headless Chromium 
 | `assets/index-CSEGujH2.js` (main entry) | `524.69 kB` | `146.81 kB` |
 
 *(Observation: Main JS bundle `index-CSEGujH2.js` exceeds Vite's default 500 kB chunk warning threshold minimally at `524.69 kB` uncompressed / `146.81 kB` gzip; Evaluation Lab, Metric Explorer, Metric Registry, and MCP Explorer are cleanly code-split into separate lazy chunks.)*
+
+## Final closure verification
+
+The expanded Chromium run checked overview overflow at **360, 390, 768, 1024 and 1440 px**, with the existing 4 px tolerance. It verified initial dialog focus on Close, reverse tab wrapping, Escape dismissal and return to the originating button; keyboard activation and focus restoration in the accessible evidence graph table; labeled paper-specific upload inputs; and persisted Guided checkpoint status and rejection feedback. These are representative checks; no WCAG conformance or assistive-technology certification was performed.
+
+`frontend/src/App.tsx` now lazy-loads the Evidence and Report workspaces using the existing route suspense pattern. Fresh Vite build: main **483.86 kB / 137.42 kB gzip** (down from **524.69 kB / 146.81 kB**); Evidence **18.58 kB / 5.96 kB**; Report **24.28 kB / 7.69 kB**. No chunk-size warning was emitted.

@@ -1,6 +1,47 @@
-import React, { useEffect, useId } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
+
+function useDialogFocus(isOpen: boolean, onClose: () => void) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!isOpen || !panel) return;
+    const previous = document.activeElement;
+    const getTabStops = () => Array.from(panel.querySelectorAll<HTMLElement>(
+      'button, [href], input:not([type="hidden"]), select, textarea, [tabindex]',
+    )).filter((el) => !el.matches(':disabled') && el.tabIndex >= 0 && el.getClientRects().length > 0);
+    (getTabStops()[0] ?? panel).focus();
+    const onKey = (event: KeyboardEvent) => {
+      const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (dialogs[dialogs.length - 1] !== panel || event.defaultPrevented) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRef.current();
+      } else if (event.key === 'Tab') {
+        const stops = getTabStops();
+        const first = stops[0] ?? panel;
+        const last = stops[stops.length - 1] ?? panel;
+        const active = document.activeElement;
+        const outside = !stops.some((stop) => stop === active);
+        if (outside || active === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, [isOpen]);
+
+  return panelRef;
+}
 
 export interface ModalProps {
   isOpen: boolean;
@@ -22,15 +63,7 @@ export const Modal: React.FC<ModalProps> = ({
   footer,
 }) => {
   const titleId = useId();
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  const panelRef = useDialogFocus(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -42,6 +75,8 @@ export const Modal: React.FC<ModalProps> = ({
       }}
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -116,15 +151,7 @@ export const Drawer: React.FC<DrawerProps> = ({
   children,
 }) => {
   const titleId = useId();
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  const panelRef = useDialogFocus(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -136,6 +163,8 @@ export const Drawer: React.FC<DrawerProps> = ({
       }}
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

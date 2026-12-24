@@ -11,10 +11,8 @@ import { MyResearchPage } from './pages/MyResearchPage';
 import { ProjectOverviewPage } from './pages/ProjectOverviewPage';
 import { LiteratureWorkspacePage } from './pages/LiteratureWorkspacePage';
 import { PaperDetailPage } from './pages/PaperDetailPage';
-import { EvidenceWorkspacePage } from './pages/EvidenceWorkspacePage';
 import { ResearchGapsWorkspacePage } from './pages/ResearchGapsWorkspacePage';
 import { GapDetailPage } from './pages/GapDetailPage';
-import { ReportWorkspacePage } from './pages/ReportWorkspacePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { HelpPage } from './pages/HelpPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -22,6 +20,12 @@ import { NotFoundPage } from './pages/NotFoundPage';
 const EvaluationLabPage = lazy(() => import('./pages/EvaluationLabPage'));
 const MetricExplorerPage = lazy(() => import('./pages/MetricExplorerPage'));
 const McpExplorerPage = lazy(() => import('./pages/McpExplorerPage'));
+const EvidenceWorkspacePage = lazy(() =>
+  import('./pages/EvidenceWorkspacePage').then(({ EvidenceWorkspacePage }) => ({ default: EvidenceWorkspacePage })),
+);
+const ReportWorkspacePage = lazy(() =>
+  import('./pages/ReportWorkspacePage').then(({ ReportWorkspacePage }) => ({ default: ReportWorkspacePage })),
+);
 
 export function AppRoutes() {
   return (
@@ -35,10 +39,18 @@ export function AppRoutes() {
           <Route index element={<ProjectOverviewPage />} />
           <Route path="literature" element={<LiteratureWorkspacePage />} />
           <Route path="literature/:paperId" element={<PaperDetailPage />} />
-          <Route path="evidence" element={<EvidenceWorkspacePage />} />
+          <Route path="evidence" element={
+            <Suspense fallback={<LoadingState label="Loading Evidence..." />}>
+              <EvidenceWorkspacePage />
+            </Suspense>
+          } />
           <Route path="gaps" element={<ResearchGapsWorkspacePage />} />
           <Route path="gaps/:gapId" element={<GapDetailPage />} />
-          <Route path="report" element={<ReportWorkspacePage />} />
+          <Route path="report" element={
+            <Suspense fallback={<LoadingState label="Loading Report..." />}>
+              <ReportWorkspacePage />
+            </Suspense>
+          } />
         </Route>
 
         <Route

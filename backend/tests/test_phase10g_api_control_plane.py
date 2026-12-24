@@ -154,11 +154,19 @@ def test_workflow_rest_api_full_control_plane_lifecycle():
             if pending[0]["stage_key"] == "final_approval_gate":
                 reports = client.get(f"/api/research-requests/{req_id}/reports").json()
                 assert len(reports) >= 1
+                report = client.get(f"/api/reports/{reports[0]['id']}").json()
+                finalize_url = f"/api/workflows/{run_id}/reports/{report['id']}/finalize"
+                assert client.post(finalize_url, json={"decision_by": "faculty_reviewer"}).status_code == 422
                 res_fin = client.post(
-                    f"/api/workflows/{run_id}/reports/{reports[0]['id']}/finalize",
-                    json={"decision_by": "faculty_reviewer"},
+                    finalize_url,
+                    json={
+                        "decision_by": "faculty_reviewer",
+                        "expected_report_version": report["report_version"],
+                        "expected_snapshot_hash": report["reviewed_snapshot_hash"],
+                        "acknowledged_warnings": report["latest_validation"]["warnings"],
+                    },
                 )
-                assert res_fin.status_code == 200
+                assert res_fin.status_code == 200, res_fin.text
                 wf_latest = client.get(f"/api/workflows/{run_id}").json()
                 break
             res_done = client.post(

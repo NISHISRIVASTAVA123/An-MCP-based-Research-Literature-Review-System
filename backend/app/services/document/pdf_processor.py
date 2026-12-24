@@ -85,7 +85,9 @@ class ScientificPdfProcessor:
             }
 
         page_count = len(doc)
-        if page_count == 0:
+        if page_count == 0 or doc.needs_pass:
+            problem = "The PDF requires a password." if doc.needs_pass else "Document contains 0 pages."
+            doc.close()
             return {
                 "status": "corrupt_unreadable",
                 "page_count": 0,
@@ -93,7 +95,7 @@ class ScientificPdfProcessor:
                 "sections": [],
                 "raw_text": "",
                 "references_text": "",
-                "error": "Document contains 0 pages.",
+                "error": problem,
             }
 
         extracted_sections: List[Dict[str, Any]] = []

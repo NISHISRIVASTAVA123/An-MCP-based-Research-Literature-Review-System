@@ -231,6 +231,7 @@ describe('Milestone 11R-D Metric Formatters, Large Corpus, Graph Subsets & Repor
       author_metadata: {},
       configuration_snapshot: {},
       source_snapshot: {},
+      reviewed_snapshot_hash: 'report-reviewed-snapshot',
       outline: {
         id: 'out-1',
         report_id: 'rep-d',
@@ -315,7 +316,7 @@ describe('Milestone 11R-D Metric Formatters, Large Corpus, Graph Subsets & Repor
         critical_failures: [],
         warnings: ['Small sample warning'],
         acknowledged_warnings: [],
-        quality_dimensions: { grounding: { score: 0.9, status: 'strong', calculation_rule: 'ratio', interpretation: 'Grounded' } },
+        quality_dimensions: { grounding: { score: 90, status: 'strong', calculation_rule: '0–100', interpretation: 'Grounded' } },
         validated_at: '2026-01-01T00:00:00Z',
       },
       exports: [],

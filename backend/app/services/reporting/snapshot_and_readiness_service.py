@@ -203,7 +203,7 @@ def reconcile_canonical_gaps(
         in_latest = 1 if (latest_syn_id and g.synthesis_run_id == latest_syn_id) else 0
         cur_flag = 1 if getattr(g, "is_current", True) else 0
         not_malformed = 0 if is_malformed_gap_title(g.title) else 1
-        return (has_ver, has_ass, in_latest, cur_flag, not_malformed, g.id)
+        return (in_latest, cur_flag, has_ver, has_ass, not_malformed, g.id)
 
     sorted_gaps = sorted(gaps, key=_score_priority, reverse=True)
     canonical: List[CandidateResearchGap] = []
@@ -224,6 +224,10 @@ def reconcile_canonical_gaps(
                 matched_canon = c
                 break
         if matched_canon is None:
+            if latest_syn_id and g.synthesis_run_id != latest_syn_id and not g.is_current:
+                # A superseded candidate can explain an alias but cannot
+                # contribute an old verdict to the current scientific corpus.
+                continue
             canonical.append(g)
             aliases_map[g.id] = []
             id_remap[g.id] = g.id
@@ -515,7 +519,7 @@ class CanonicalSnapshotAndReadinessService:
             "graph_edges": len(graph_edges),
             "total_gap_rows_in_db": len(all_gaps),
             "canonical_gaps_count": len(canonical_gaps),
-            "duplicate_gaps_superseded": len(all_gaps) - len(canonical_gaps),
+            "duplicate_gaps_superseded": len(gap_id_remap) - len(canonical_gaps),
             "malformed_canonical_gaps_count": len(malformed_canonical_gaps),
             "assessed_canonical_gaps": len(canonical_gap_ass_map),
             "gap_classification_distribution": gap_classification_distribution,

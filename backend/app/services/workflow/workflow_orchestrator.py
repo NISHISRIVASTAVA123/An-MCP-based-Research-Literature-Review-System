@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from backend.app.models.research_request import ResearchRequest
 from backend.app.models.workflow import ResearchWorkflowRun
 from backend.app.services.persistence.database import create_isolated_session
+from backend.app.services.persistence.project_mutation import project_mutation
 from backend.app.services.persistence.workflow_repository import WorkflowRepository
 from backend.app.services.workflow.workflow_state_machine import (
     RUN_RESUMABLE_STATES,
@@ -14,6 +15,8 @@ from backend.app.services.workflow.workflow_state_machine import (
     resolve_execution_policy,
 )
 from backend.app.services.mcp.execution_adapter import execute_mcp_workflow_stage
+from backend.app.services.workflow.artifact_lineage import ArtifactLineageService
+from backend.app.services.workflow.checkpoint_manager import CheckpointManager
 from backend.app.services.workflow.workflow_worker import StageHandler, WorkflowWorker
 
 
@@ -41,6 +44,15 @@ class WorkflowOrchestrator:
         approval_policy: Optional[str] = None,
         checkpoint_policies: Optional[Dict[str, Any]] = None,
         budget_config: Optional[Dict[str, Any]] = None,
+    ) -> ResearchWorkflowRun:
+        with project_mutation(self.db, request_id=research_request_id) as unit:
+            run = WorkflowOrchestrator(unit, self.worker, self.stage_handler)._create_workflow_run(
+                research_request_id, execution_mode, approval_policy, checkpoint_policies, budget_config
+            )
+        return self.repo.get_run(run.id)
+
+    def _create_workflow_run(
+        self, research_request_id, execution_mode, approval_policy, checkpoint_policies, budget_config
     ) -> ResearchWorkflowRun:
         req = self.db.get(ResearchRequest, research_request_id)
         if not req:
@@ -85,25 +97,24 @@ class WorkflowOrchestrator:
         return run
 
     async def start_run(self, run_id: str, background: bool = True) -> ResearchWorkflowRun:
-        run = self.repo.get_run(run_id)
-        if not run:
-            raise ValueError(f"Workflow run '{run_id}' not found.")
-        if run.status in RUN_TERMINAL_STATES:
-            raise ValueError(f"Cannot start terminal workflow run '{run_id}' (status={run.status}).")
+        self._queue_run(run_id)
+        return await self._dispatch_run(run_id, background)
 
-        if run.status in ("created", "paused", "interrupted_by_restart", "failed", "waiting_for_approval", "waiting_for_human_input"):
-            run = self.repo.transition_run_status(run_id, "queued")
-
+    async def _dispatch_run(self, run_id: str, background: bool) -> ResearchWorkflowRun:
         if background:
             self.worker.launch_background(run_id, self.stage_handler)
-            self.db.refresh(run)
-            return run
+            return self.repo.get_run(run_id)
 
         executed = await self.worker.execute_run(run_id, self.stage_handler)
         self.db.expire_all()
         return self.repo.get_run(executed.id) or executed
 
     def pause_run(self, run_id: str, reason: str = "Paused by user") -> ResearchWorkflowRun:
+        with project_mutation(self.db, run_id=run_id) as unit:
+            WorkflowOrchestrator(unit, self.worker, self.stage_handler)._pause_run(run_id, reason)
+        return self.repo.get_run(run_id)
+
+    def _pause_run(self, run_id: str, reason: str) -> ResearchWorkflowRun:
         run = self.repo.get_run(run_id)
         if not run:
             raise ValueError(f"Workflow run '{run_id}' not found.")
@@ -129,18 +140,44 @@ class WorkflowOrchestrator:
         return updated
 
     async def resume_run(self, run_id: str, background: bool = True) -> ResearchWorkflowRun:
-        run = self.repo.get_run(run_id)
-        if not run:
-            raise ValueError(f"Workflow run '{run_id}' not found.")
-        if run.status not in RUN_RESUMABLE_STATES:
-            raise ValueError(f"Workflow run '{run_id}' in status '{run.status}' is not resumable.")
-        for st in run.stages:
-            if st.status == "failed":
-                self.repo.update_stage_status(st.id, "pending")
-        self.repo.append_event(run_id, "run_resumed", f"Resuming workflow run from status '{run.status}'.")
-        return await self.start_run(run_id, background=background)
+        self._queue_run(run_id, resume=True)
+        return await self._dispatch_run(run_id, background)
+
+    def _queue_run(self, run_id: str, *, resume: bool = False) -> None:
+        with project_mutation(self.db, run_id=run_id) as unit:
+            repo = WorkflowRepository(unit)
+            run = repo.get_run(run_id)
+            if not run:
+                raise ValueError(f"Workflow run '{run_id}' not found.")
+            if run.status in RUN_TERMINAL_STATES:
+                raise ValueError(f"Cannot start terminal workflow run '{run_id}' (status={run.status}).")
+            owner = (
+                repo.get_blocking_run_for_request(run.research_request_id)
+                or repo.get_latest_run_for_request(run.research_request_id)
+            )
+            if owner is not None and owner.id != run_id:
+                raise ValueError(f"Workflow '{owner.id}' already owns this project.")
+            if any(
+                cp.status in ("pending_approval", "rejected") and cp.checkpoint_type == "approval_gate"
+                for cp in run.checkpoints
+            ):
+                raise ValueError("Resolve required workflow approvals before starting or resuming.")
+            if resume:
+                if run.status not in RUN_RESUMABLE_STATES:
+                    raise ValueError(f"Workflow run '{run_id}' in status '{run.status}' is not resumable.")
+                for st in run.stages:
+                    if st.status == "failed":
+                        repo.update_stage_status(st.id, "pending")
+                repo.append_event(run_id, "run_resumed", f"Resuming workflow run from status '{run.status}'.")
+            if run.status == "created" or run.status in RUN_RESUMABLE_STATES:
+                repo.transition_run_status(run_id, "queued")
 
     def cancel_run(self, run_id: str, reason: str = "Cancelled by user") -> ResearchWorkflowRun:
+        with project_mutation(self.db, run_id=run_id) as unit:
+            WorkflowOrchestrator(unit, self.worker, self.stage_handler)._cancel_run(run_id, reason)
+        return self.repo.get_run(run_id)
+
+    def _cancel_run(self, run_id: str, reason: str) -> ResearchWorkflowRun:
         run = self.repo.get_run(run_id)
         if not run:
             raise ValueError(f"Workflow run '{run_id}' not found.")
@@ -149,7 +186,7 @@ class WorkflowOrchestrator:
 
         target = (
             "cancelling"
-            if (run.status in ("running", "pausing") and self.worker.is_running_in_memory(run_id))
+            if run.status in ("running", "pausing") and run.worker_owner is not None
             else "cancelled"
         )
         updated = self.repo.transition_run_status(run_id, target, error_message=reason)
@@ -165,6 +202,15 @@ class WorkflowOrchestrator:
         auto_resume: bool = True,
         background: bool = True,
     ) -> ResearchWorkflowRun:
+        with project_mutation(self.db, run_id=run_id) as unit:
+            run = WorkflowOrchestrator(unit, self.worker, self.stage_handler)._approve_checkpoint(
+                run_id, checkpoint_id, decision_by, notes
+            )
+        if auto_resume and run.status == "waiting_for_approval":
+            return await self.resume_run(run_id, background=background)
+        return self.repo.get_run(run_id)
+
+    def _approve_checkpoint(self, run_id, checkpoint_id, decision_by, notes) -> ResearchWorkflowRun:
         run = self.repo.get_run(run_id)
         if not run:
             raise ValueError(f"Workflow run '{run_id}' not found.")
@@ -188,9 +234,6 @@ class WorkflowOrchestrator:
             stage_execution_id=cp.stage_execution_id,
             payload={"checkpoint_id": cp.id, "stage_key": cp.stage_key, "notes": notes},
         )
-        if auto_resume and run.status == "waiting_for_approval":
-            return await self.resume_run(run_id, background=background)
-        self.db.refresh(run)
         return run
 
     def reject_checkpoint(
@@ -200,13 +243,27 @@ class WorkflowOrchestrator:
         decision_by: str = "researcher",
         notes: Optional[str] = None,
     ) -> ResearchWorkflowRun:
+        with project_mutation(self.db, run_id=run_id) as unit:
+            WorkflowOrchestrator(unit, self.worker, self.stage_handler)._reject_checkpoint(
+                run_id, checkpoint_id, decision_by, notes
+            )
+        return self.repo.get_run(run_id)
+
+    def _reject_checkpoint(self, run_id, checkpoint_id, decision_by, notes) -> ResearchWorkflowRun:
         run = self.repo.get_run(run_id)
         if not run:
             raise ValueError(f"Workflow run '{run_id}' not found.")
         cp = self.repo.get_checkpoint(checkpoint_id)
         if not cp or cp.workflow_run_id != run_id:
             raise ValueError(f"Checkpoint '{checkpoint_id}' not found for workflow run '{run_id}'.")
+        if cp.status != "pending_approval":
+            raise ValueError(f"Checkpoint '{checkpoint_id}' is '{cp.status}', not pending_approval.")
         self.repo.resolve_checkpoint(checkpoint_id, "rejected", decision_by=decision_by, notes=notes)
+        if cp.stage_key == "final_approval_gate":
+            plan = ArtifactLineageService(self.db).invalidate_downstream_for_stages(
+                run_id, ["generate_report"], reason="Human rejected the report"
+            )
+            CheckpointManager(self.db).supersede_checkpoints_for_stages(run_id, plan["affected_stages"])
         updated = self.repo.transition_run_status(
             run_id,
             "paused",

@@ -1,4 +1,6 @@
-# Scientific Workspace Integrity Report — Milestone 11R-D
+# Scientific Workspace Integrity Report - Milestone 11R-D
+
+**Final closure update:** the generated synthetic PDF produced a new page-1 full-text passage after the abstract-only version; the previous version retained abstract provenance. Archived unmatched gaps are excluded from current report snapshots, while historical duplicate aliases and rows remain queryable. A regression verifies that a retired stale assessment cannot block a newly assessed report. Report quality presentation now uses the established zero-to-hundred backend scale. No benchmark annotations or scientific scoring formulas were changed.
 
 **Status:** FIXED AND VERIFIED (`DEF-11-12`, `DEF-11-13`, `DEF-11-21`, `DEF-11-22`)
 **Verification:**

@@ -29,7 +29,7 @@ from backend.app.models.report import ResearchReport
 from backend.app.services.reporting.citation_service import CitationService, SUPPORTED_CITATION_STYLES
 
 
-EXPORT_ROOT = os.path.abspath(os.path.join(os.getcwd(), "data", "report_exports"))
+EXPORT_ROOT = os.path.abspath(os.environ.get("RESEARCHMIND_EXPORT_DIR", os.path.join("data", "report_exports")))
 
 SUPPORTED_EXPORT_FORMATS = ("markdown", "html", "pdf", "docx", "audit_json", "audit_markdown", "audit_pdf")
 

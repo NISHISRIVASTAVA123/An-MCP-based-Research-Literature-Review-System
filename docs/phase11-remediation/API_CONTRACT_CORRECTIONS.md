@@ -1,4 +1,8 @@
-# API Contract Corrections — Milestones 11R-A through 11R-D
+# API Contract Corrections - Milestones 11R-A through 11R-D
+
+**Final closure additions:** `GET /api/reports/{report_id}` exposes the server-computed `reviewed_snapshot_hash`; `POST /api/workflows/{run_id}/reports/{report_id}/finalize` requires it as `expected_snapshot_hash` along with `expected_report_version`. Missing fields return 422. A mutation or change of the reviewed version invalidates approval. The scientific-source snapshot hash remains separate. Generic approval and standalone finalization cannot complete an active workflow gate. The `worker_owner` read field indicates a lease without exposing the worker's commit identity.
+
+Workflow-scoped PDF staging responses include `extraction_status`, size, staged ID and SHA-256. Confirmation rejects missing, expired, swapped and previously consumed staging references. Legacy intervention aliases are normalized before version binding; `refuted` and `contested` now map to the existing `contradicted` and `conflicting_evidence` outcomes.
 
 This document summarizes the backend and frontend API contract alignment corrections implemented during remediation.
 

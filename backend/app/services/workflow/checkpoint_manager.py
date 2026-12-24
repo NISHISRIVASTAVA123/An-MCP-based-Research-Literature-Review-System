@@ -52,7 +52,7 @@ class CheckpointManager:
         stmt = select(WorkflowCheckpoint).where(
             WorkflowCheckpoint.workflow_run_id == workflow_run_id,
             WorkflowCheckpoint.stage_key.in_(stage_keys),
-            WorkflowCheckpoint.status.in_(["saved", "pending_approval", "approved"]),
+            WorkflowCheckpoint.status.in_(["saved", "pending_approval", "approved", "rejected"]),
         )
         rows = list(self.db.scalars(stmt).all())
         for cp in rows:

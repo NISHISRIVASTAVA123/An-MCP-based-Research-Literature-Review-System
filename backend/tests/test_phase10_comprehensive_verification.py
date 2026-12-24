@@ -433,8 +433,8 @@ async def test_execution_modes_parity_and_report_reject_regenerate():
                     res = orch.reject_checkpoint(
                         run.id, final_ckpt.id, decision_by="researcher", notes="Expand discussion clarity"
                     )
-                    # Trigger report stage re-run cleanly after rejection
-                    ArtifactLineageService(db).invalidate_downstream_for_stages(run.id, ["generate_report", "final_approval_gate"], reason="Human rejected report")
+                    # Rejection invalidates the manuscript before the user requests regeneration.
+                    assert WorkflowRepository(db).get_stage(run.id, "generate_report").status == "stale"
                     res = await orch.resume_run(run.id, background=False)
                     rejected_then_regenerated = (
                         res.status == "waiting_for_approval"
@@ -449,7 +449,8 @@ async def test_execution_modes_parity_and_report_reject_regenerate():
                 ).first()
                 assert latest_rep is not None
                 ApprovalManager(db).finalize_report_with_human_approval(
-                    run.id, latest_rep.id, reviewer_id="researcher", comment="Final sign-off"
+                    run.id, latest_rep.id, reviewer_id="researcher", comment="Final sign-off",
+                    **report_confirmation(db, latest_rep),
                 )
                 res = WorkflowRepository(db).get_run(run.id)
                 assert res.status in ("completed", "completed_with_warnings")
@@ -706,7 +707,7 @@ async def test_mcp_stdio_overhead_redaction_and_server_recovery():
             adapter = McpToolExecutionAdapter(db, transport="stdio")
             res = await adapter.execute_tool(
                 "workflow_plan_strategy",
-                {"request_id": req.id, "run_id": run.id},
+                claim_stage_for_protocol_test(db, run.id, stage),
                 workflow_run_id=run.id,
                 stage=stage,
             )
@@ -1229,6 +1230,7 @@ async def test_hitl09_eval03_mcp05_mcp06_and_provenance_chain():
                 workflow_run_id=run.id,
                 report_id=rep_draft.id,
                 reviewer_id="researcher",
+                **report_confirmation(db, rep_draft),
                 comment="Approve v1",
             )
             assert rep_v1.status == "finalized"
@@ -1308,22 +1310,28 @@ async def test_hitl09_eval03_mcp05_mcp06_and_provenance_chain():
             assert len(list(db.scalars(select(Experiment)).all())) == exp_count_before
 
             # 5. MCP-05 & MCP-06: Server termination failure recording + reconnection + REST vs stdio catalog parity
-            stage = WorkflowRepository(db).get_stage(run.id, "plan_strategy")
+            probe = ResearchRequest(topic="Protocol recovery", objective="Exercise a fresh stage lease",
+                                    domain="AI", start_year=2020, end_year=2026)
+            db.add(probe)
+            db.commit()
+            probe_run = orch.create_workflow_run(probe.id)
+            stage = WorkflowRepository(db).get_stage(probe_run.id, "plan_strategy")
+            arguments = claim_stage_for_protocol_test(db, probe_run.id, stage)
             adapter = McpToolExecutionAdapter(db, transport="stdio")
             with patch.object(McpProtocolClient, "call_tool", side_effect=RuntimeError("Simulated MCP server crash (BrokenPipe)")):
                 with pytest.raises(RuntimeError, match="BrokenPipe"):
-                    await adapter.execute_tool("workflow_plan_strategy", {"request_id": req.id, "run_id": run.id}, workflow_run_id=run.id, stage=stage)
+                    await adapter.execute_tool("workflow_plan_strategy", arguments, workflow_run_id=probe_run.id, stage=stage)
             failed_trace = list(
                 db.scalars(
                     select(McpInvocationTrace).where(
-                        McpInvocationTrace.workflow_run_id == run.id, McpInvocationTrace.status == "failed"
+                        McpInvocationTrace.workflow_run_id == probe_run.id, McpInvocationTrace.status == "failed"
                     )
                 ).all()
             )
             assert len(failed_trace) >= 1
 
             # Reconnect cleanly without fallback misrepresentation
-            ok_res = await adapter.execute_tool("workflow_plan_strategy", {"request_id": req.id, "run_id": run.id}, workflow_run_id=run.id, stage=stage)
+            ok_res = await adapter.execute_tool("workflow_plan_strategy", arguments, workflow_run_id=probe_run.id, stage=stage)
             assert ok_res["stage_status"] == "completed"
 
             # MCP-06 parity: compare REST /api/mcp/tools vs live stdio ClientSession discover_tools()
@@ -1355,3 +1363,4 @@ async def test_hitl09_eval03_mcp05_mcp06_and_provenance_chain():
             app.dependency_overrides.clear()
             db.close()
             eng.dispose()
+from backend.tests.workflow_support import claim_stage_for_protocol_test, report_confirmation

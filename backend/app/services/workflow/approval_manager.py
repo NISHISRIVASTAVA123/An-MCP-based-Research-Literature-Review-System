@@ -1,14 +1,14 @@
 """Approval Policies & Final Human Report Approval Enforcement (Phase 10F / 11R-A)."""
 
 from typing import List, Optional
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.models.report import ResearchReport
+from backend.app.services.persistence.project_mutation import project_mutation
 from backend.app.services.persistence.workflow_repository import WorkflowRepository
 from backend.app.services.reporting.report_orchestrator import ReportOrchestrator
 from backend.app.services.workflow.artifact_lineage import ArtifactLineageService
-from backend.app.services.workflow.workflow_state_machine import RUN_LOCK_STATES, RUN_TERMINAL_STATES
+from backend.app.services.workflow.workflow_state_machine import RUN_TERMINAL_STATES
 
 
 class ApprovalManager:
@@ -45,7 +45,19 @@ class ApprovalManager:
         expected_report_version: Optional[int] = None,
         expected_snapshot_hash: Optional[str] = None,
     ) -> ResearchReport:
-        """Executes single authoritative final approval: validates & finalizes report, resolves gate, completes run."""
+        if expected_report_version is None or not expected_snapshot_hash:
+            raise ValueError("Report version and reviewed snapshot hash are required for final approval.")
+        with project_mutation(self.db, run_id=workflow_run_id) as unit:
+            ApprovalManager(unit)._finalize(
+                workflow_run_id, report_id, reviewer_id, acknowledged_warnings,
+                comment, expected_report_version, expected_snapshot_hash,
+            )
+        return self.db.get(ResearchReport, report_id)
+
+    def _finalize(
+        self, workflow_run_id, report_id, reviewer_id, acknowledged_warnings,
+        comment, expected_report_version, expected_snapshot_hash,
+    ) -> None:
         run = self.repo.get_run(workflow_run_id)
         if not run:
             raise ValueError(f"Workflow run '{workflow_run_id}' not found.")
@@ -64,99 +76,101 @@ class ApprovalManager:
         if not rep or rep.research_request_id != run.research_request_id:
             raise ValueError(f"ResearchReport '{report_id}' does not belong to workflow run '{workflow_run_id}'.")
 
-        # Require the exact current report belonging to this workflow context
-        if not rep.is_current:
-            raise ValueError(
-                f"ResearchReport '{report_id}' (v{rep.report_version}) is historical/superseded and cannot be finalized."
-            )
-
-        gen_stage = self.repo.get_stage(workflow_run_id, "generate_report")
-        if gen_stage and gen_stage.output_artifact_ids:
-            if rep.id not in gen_stage.output_artifact_ids:
-                raise ValueError(
-                    f"ResearchReport '{report_id}' is not the report produced by workflow run '{workflow_run_id}'."
-                )
-
-        if expected_report_version is not None and rep.report_version != expected_report_version:
+        if rep.report_version != expected_report_version:
             raise ValueError(
                 f"Report version mismatch: expected v{expected_report_version}, got v{rep.report_version}."
             )
 
-        actual_snap_hash = (rep.source_snapshot or {}).get("snapshot_hash")
-        if expected_snapshot_hash is not None and actual_snap_hash != expected_snapshot_hash:
-            raise ValueError(
-                f"Report snapshot mismatch: expected '{expected_snapshot_hash}', got '{actual_snap_hash}'."
-            )
+        approval = {
+            "finalized_report_id": rep.id,
+            "report_version": rep.report_version,
+            "reviewed_snapshot_hash": expected_snapshot_hash,
+            "source_snapshot_hash": (rep.source_snapshot or {}).get("snapshot_hash"),
+            "approved_by": reviewer_id,
+        }
+        if run.status in RUN_TERMINAL_STATES:
+            if rep.status == "finalized" and any(
+                cp.stage_key == "final_approval_gate"
+                and cp.status == "approved"
+                and cp.state_snapshot.get("final_approval") == approval
+                for cp in run.checkpoints
+            ):
+                return
+            raise ValueError(f"Workflow run '{workflow_run_id}' has already reached '{run.status}'.")
 
-        # Must have a pending final_approval_gate checkpoint unless recovering partial completion
+        if run.status != "waiting_for_approval" or run.worker_owner is not None or any(
+            stage.status == "running" for stage in run.stages
+        ):
+            raise ValueError("Final approval requires the workflow to be waiting with no worker lease or running stage.")
+        if not rep.is_current:
+            raise ValueError(f"ResearchReport '{report_id}' is historical/superseded and cannot be finalized.")
+        gen_stage = self.repo.get_stage(workflow_run_id, "generate_report")
+        if (
+            gen_stage is None
+            or gen_stage.status not in {"completed", "completed_with_warnings"}
+            or gen_stage.output_artifact_ids != [rep.id]
+        ):
+            raise ValueError(f"ResearchReport '{report_id}' is not the identified report produced by this workflow.")
+
+        final_stage = self.repo.get_stage(workflow_run_id, "final_approval_gate")
+        if final_stage is None:
+            raise ValueError("Workflow is missing its final approval stage.")
         pending_final_cps = [
-            cp for cp in self.repo.get_pending_checkpoints(workflow_run_id) if cp.stage_key == "final_approval_gate"
+            cp for cp in self.repo.get_pending_checkpoints(workflow_run_id)
+            if cp.stage_key == "final_approval_gate" and cp.stage_execution_id == final_stage.id
         ]
-        if not pending_final_cps and run.status in RUN_TERMINAL_STATES:
-            if rep.status == "finalized":
-                return rep
-            raise ValueError(f"Workflow run '{workflow_run_id}' is already in terminal status '{run.status}'.")
-
-        if not pending_final_cps:
+        if final_stage.status != "waiting_approval" or len(pending_final_cps) != 1:
             raise ValueError(
-                f"Workflow run '{workflow_run_id}' does not have a pending 'final_approval_gate' approval checkpoint."
+                f"Workflow run '{workflow_run_id}' does not have an eligible pending final approval checkpoint."
             )
 
-        # Guard if report was previously edited / invalidated after generate_report
         rep_orch = ReportOrchestrator(self.db)
+        if rep_orch.reviewed_revision_hash(rep) != expected_snapshot_hash:
+            raise ValueError("Reviewed report snapshot mismatch. Reload and review the current manuscript.")
+        rep_orch.check_and_mark_staleness(run.research_request_id)
+        current_snapshot = rep_orch.snapshot_svc.build_snapshot_and_readiness(run.research_request_id)
+        if rep.is_stale or approval["source_snapshot_hash"] != current_snapshot["snapshot_hash"]:
+            raise ValueError("The report's upstream scientific snapshot is stale. Regenerate and review the report.")
+
         if rep.status == "finalized":
-            # Recovery path: report was finalized earlier, checkpoint/workflow completion pending
-            self.db.refresh(rep)
-            rep_orch.check_and_mark_staleness(rep.research_request_id)
-            self.db.refresh(rep)
-            if rep.is_stale:
-                raise ValueError(
-                    f"Finalized ResearchReport '{report_id}' is marked stale after upstream edits and cannot complete approval."
-                )
+            # Older releases committed finalization before completing the workflow.
+            # Only reconcile with current, persisted validation and explicit approval.
+            validation = rep.validations[-1] if rep.validations else None
+            if validation is None or not validation.can_finalize:
+                raise ValueError("The previously finalized report has no eligible validation to reconcile.")
+            if set(validation.warnings or []) - set(acknowledged_warnings or []):
+                raise ValueError("Acknowledge all report validation warnings before final approval.")
             finalized = rep
         else:
-            if run.status not in RUN_LOCK_STATES and run.status != "waiting_for_approval":
-                raise ValueError(
-                    f"Workflow run '{workflow_run_id}' in status '{run.status}' cannot finalize a draft report."
-                )
-            finalized = rep_orch.finalize_report(
+            finalized = rep_orch._finalize_report(
                 report_id=report_id,
                 reviewer_id=reviewer_id,
                 acknowledged_warnings=acknowledged_warnings,
                 comment=comment,
+                require_acknowledgment=True,
             )
+            if rep_orch.reviewed_revision_hash(finalized) != expected_snapshot_hash:
+                raise ValueError("Validation changed the reviewed manuscript. Review an updated report before finalizing.")
 
-        # Resolve final_approval_gate checkpoint, record lineage, complete final stage & workflow cleanly
-        final_stage = self.repo.get_stage(workflow_run_id, "final_approval_gate")
-        for cp in pending_final_cps:
-            self.repo.resolve_checkpoint(cp.id, "approved", decision_by=reviewer_id, notes=comment)
-            if cp.stage_execution_id:
-                self.repo.update_stage_status(
-                    cp.stage_execution_id,
-                    "completed",
-                    output_artifact_ids=[finalized.id],
-                    output_summary={
-                        "finalized_report_id": finalized.id,
-                        "report_version": finalized.report_version,
-                        "snapshot_hash": (finalized.source_snapshot or {}).get("snapshot_hash"),
-                        "approved_by": reviewer_id,
-                    },
-                )
-
-        if final_stage is not None:
-            ArtifactLineageService(self.db).record_stage_outputs(
-                workflow_run_id=workflow_run_id,
-                research_request_id=run.research_request_id,
-                stage=final_stage,
-                artifact_ids=[finalized.id],
-                input_hash=(finalized.source_snapshot or {}).get("snapshot_hash"),
-            )
+        cp = pending_final_cps[0]
+        cp.state_snapshot = {**cp.state_snapshot, "final_approval": approval}
+        self.repo.resolve_checkpoint(cp.id, "approved", decision_by=reviewer_id, notes=comment)
+        self.repo.update_stage_status(
+            final_stage.id, "completed", output_artifact_ids=[finalized.id], output_summary=approval
+        )
+        ArtifactLineageService(self.db).record_stage_outputs(
+            workflow_run_id=workflow_run_id,
+            research_request_id=run.research_request_id,
+            stage=final_stage,
+            artifact_ids=[finalized.id],
+            input_hash=expected_snapshot_hash,
+        )
 
         self.repo.append_event(
             workflow_run_id,
             "approval_granted",
             f"Human final approval granted for validated report '{finalized.id}' (v{finalized.report_version}) by {reviewer_id}.",
-            stage_execution_id=final_stage.id if final_stage else None,
+            stage_execution_id=final_stage.id,
             payload={
                 "report_id": finalized.id,
                 "report_version": finalized.report_version,
@@ -164,15 +178,11 @@ class ApprovalManager:
             },
         )
 
-        # Transition workflow out of waiting_for_approval into terminal completed state
-        if run.status not in RUN_TERMINAL_STATES:
-            target_status = self._terminal_outcome_for_run(self.repo.get_stages(workflow_run_id))
-            self.repo.transition_run_status(workflow_run_id, target_status, current_stage_key=None)
-            self.repo.append_event(
-                workflow_run_id,
-                "run_completed",
-                f"Workflow run finished with status '{target_status}' after validated report finalization.",
-                payload={"status": target_status, "finalized_report_id": finalized.id},
-            )
-
-        return finalized
+        target_status = self._terminal_outcome_for_run(self.repo.get_stages(workflow_run_id))
+        self.repo.transition_run_status(workflow_run_id, target_status)
+        self.repo.append_event(
+            workflow_run_id,
+            "run_completed",
+            f"Workflow run finished with status '{target_status}' after validated report finalization.",
+            payload={"status": target_status, "finalized_report_id": finalized.id},
+        )

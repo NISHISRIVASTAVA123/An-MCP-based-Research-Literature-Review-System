@@ -132,8 +132,11 @@ class WorkflowRunResponse(BaseModel):
 class WorkflowCheckpointDecisionRequest(BaseModel):
     decision_by: str = "researcher"
     notes: Optional[str] = None
-    expected_report_version: Optional[int] = None
-    expected_snapshot_hash: Optional[str] = None
+
+
+class WorkflowFinalApprovalRequest(WorkflowCheckpointDecisionRequest):
+    expected_report_version: int = Field(ge=1)
+    expected_snapshot_hash: str = Field(min_length=1, description="Reviewed manuscript snapshot hash from report details")
     acknowledged_warnings: Optional[List[str]] = None
 
 

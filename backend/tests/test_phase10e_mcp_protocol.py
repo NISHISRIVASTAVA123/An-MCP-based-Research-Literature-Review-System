@@ -101,7 +101,7 @@ async def test_real_stdio_mcp_subprocess_discovery_and_stage_execution():
                 adapter = McpToolExecutionAdapter(sess2, transport="stdio", call_timeout_seconds=30.0)
                 out = await adapter.execute_tool(
                     tool_name="workflow_plan_strategy",
-                    arguments={"request_id": req_id, "run_id": run_id},
+                    arguments=claim_stage_for_protocol_test(sess2, run_id, stage),
                     workflow_run_id=run_id,
                     stage=stage,
                 )
@@ -173,3 +173,4 @@ async def test_mcp_lost_response_timeout_reconciles_persisted_artifact():
         finally:
             db.close()
             eng.dispose()
+from backend.tests.workflow_support import claim_stage_for_protocol_test

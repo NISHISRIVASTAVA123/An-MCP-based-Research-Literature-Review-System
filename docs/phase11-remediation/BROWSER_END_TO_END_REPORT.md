@@ -1,4 +1,15 @@
-# Phase 11R — Playwright Real Browser End-to-End Verification Report
+# Phase 11R - Playwright Real Browser End-to-End Verification Report
+
+## Final closure replay
+
+`npm.cmd run test:e2e` against a fresh production build: **5 passed, 0 failed, 0 skipped**, **46.9 s** Playwright time (**54.54 s** command time), exit **0**. No unexpected 5xx, console errors or uncaught page exceptions occurred in the four guarded scenarios. The network recovery scenario deliberately returned HTTP 503 and asserted preservation and recovery.
+
+- **Autonomous:** the isolated MCP stage gates held actual outputs while the browser opened Literature, Evidence, Research Gaps and Report. All four updated without reloading or opening the activity drawer. The same run verified synthetic PDF staging checksum, successful parsing, new full-text page provenance, candidate title and description readback, persisted MCP traces, and the workflow final-approval HTTP contract.
+- **Rich corpus:** verified pagination/filtering beyond 100 papers, accessible evidence table and keyboard provenance navigation, rejected/restored claim links, counterevidence review, report rendering and standalone finalization, foreign paper scoping, all four Evaluation Lab routes without starting an experiment, and five responsive widths.
+- **Collaborative and Guided:** both reached backend-generated checkpoints; approval advanced the run and Guided rejection left the next stage pending and blocked a direct resume.
+- **Navigation and recovery:** an intentional retrieval failure preserved existing literature rows, retry recovered, and a delayed previous-project response could not populate the new workspace.
+
+Earlier candidate runs caught an invalid PDF input locator, a mismatched evidence display assertion, an ambiguous recent-project locator and a scientific blocker caused by an archived gap entering the current report snapshot. These were corrected and replayed. The remainder of this document describes the historical three-scenario harness.
 
 ## Harness Architecture
 - **Command:** `Set-Location frontend; npm.cmd run test:e2e` (`..\backend\env\Scripts\python.exe e2e/run_e2e.py`)

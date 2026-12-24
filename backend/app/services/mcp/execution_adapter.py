@@ -184,7 +184,7 @@ async def execute_mcp_workflow_stage(
     tool_name = f"workflow_{stage.stage_key}"
     return await adapter.execute_tool(
         tool_name=tool_name,
-        arguments={"request_id": request_id, "run_id": run_id},
+            arguments={"request_id": request_id, "run_id": run_id, **db.info.get("workflow_fence", {})},
         workflow_run_id=run_id,
         stage=stage,
     )

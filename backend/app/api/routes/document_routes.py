@@ -66,15 +66,19 @@ async def retrieve_full_text(
         error_details=parsed.get("error"),
     )
 
+    extracted = doc.extraction_status in ("success", "partial")
     return DocumentRetrieveResponse(
         paper_id=paper_id,
-        success=True,
+        success=extracted,
         document_id=doc.id,
         source_type=source_type,
         source_url=source_url,
         extraction_status=doc.extraction_status,
         page_count=doc.page_count,
-        message=f"Full-text successfully extracted ({doc.page_count} pages, {len(doc.extracted_sections)} sections).",
+        message=(
+            f"Full-text extraction status: {doc.extraction_status} ({doc.page_count} pages)."
+            if extracted else f"PDF stored; text extraction status: {doc.extraction_status}."
+        ),
     )
 
 

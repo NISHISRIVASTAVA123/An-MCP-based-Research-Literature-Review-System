@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from backend.app.core.logging import logger
 from backend.app.models.workflow import ResearchWorkflowRun, WorkflowStageExecution
 from backend.app.services.persistence.database import create_isolated_session
+from backend.app.services.persistence.project_mutation import project_mutation
+from backend.app.services.workflow.stage_fence import WorkflowLeaseLost, fence_stage_commits, lease_is_current
 from backend.app.services.persistence.workflow_repository import WorkflowRepository
 from backend.app.services.workflow.artifact_lineage import ArtifactLineageService
 from backend.app.services.workflow.budget_manager import BudgetExceededError, BudgetManager
@@ -27,7 +29,7 @@ class WorkflowWorker:
 
     def __init__(self, bind_engine: Optional[Engine] = None, retry_base_delay_seconds: float = 0.02):
         self.bind_engine = bind_engine
-        self.worker_id = f"worker-{uuid.uuid4().hex[:8]}"
+        self.worker_id = f"worker-{uuid.uuid4().hex}"
         self.retry_policy = StageRetryPolicy(base_delay_seconds=retry_base_delay_seconds)
         self._tasks: Dict[str, asyncio.Task] = {}
         self._run_locks: Dict[str, asyncio.Lock] = {}
@@ -110,6 +112,10 @@ class WorkflowWorker:
                             stage_obj = unit_sess.get(WorkflowStageExecution, stage_id)
                             if stage_obj is None or run_obj is None:
                                 raise ValueError(f"Stage '{stage_id}' missing during execution.")
+                            fence_stage_commits(
+                                unit_sess, run_id, stage_id, self.worker_id,
+                                next_stage_info["stage_attempt"] + retry_idx,
+                            )
 
                             # Reconcile if crash happened right after domain persistence before checkpoint commit
                             reconciled = (
@@ -127,6 +133,9 @@ class WorkflowWorker:
                             unit_sess.rollback()
                             last_err = bex
                             break
+                        except WorkflowLeaseLost:
+                            unit_sess.rollback()
+                            return self._read_run(run_id)
                         except Exception as exc:
                             unit_sess.rollback()
                             last_err = exc
@@ -168,35 +177,49 @@ class WorkflowWorker:
             finally:
                 final_sess.close()
 
+    def _read_run(self, run_id: str) -> ResearchWorkflowRun:
+        with create_isolated_session(bind_engine=self.bind_engine) as db:
+            return db.get(ResearchWorkflowRun, run_id)
+
     def _acquire_lease_and_start(self, run_id: str) -> bool:
-        sess = create_isolated_session(bind_engine=self.bind_engine)
-        try:
+        with (
+            create_isolated_session(bind_engine=self.bind_engine) as db,
+            project_mutation(db, run_id=run_id) as sess,
+        ):
             repo = WorkflowRepository(sess)
             run = repo.get_run(run_id)
             if not run:
                 return False
-            if run.status in ("cancelled", "completed", "waiting_for_approval", "paused", "paused_budget_limit"):
+            if run.status not in ("queued", "running"):
                 return False
+            interrupted = run.status == "running" and not self._owns_lease(run)
             if not repo.acquire_worker_lease(run_id, self.worker_id):
                 return False
+            if interrupted:
+                for stage in run.stages:
+                    if stage.status == "running":
+                        # Keep started_at for durable artifact reconciliation on retry.
+                        stage.status = "pending"
+                repo.append_event(
+                    run_id, "run_recovered", "Recovered an interrupted stage after the previous worker lease expired."
+                )
             if run.status != "running":
                 repo.transition_run_status(run_id, "running")
                 repo.append_event(
                     workflow_run_id=run_id,
                     event_type="run_started",
-                    message=f"Workflow worker {self.worker_id} started execution (mode={run.execution_mode}, policy={run.approval_policy}).",
-                    payload={"worker_owner": self.worker_id},
+                    message=f"Workflow worker started execution (mode={run.execution_mode}, policy={run.approval_policy}).",
                 )
             return True
-        finally:
-            sess.close()
 
     def _prepare_next_stage(self, run_id: str) -> Dict[str, Any]:
-        sess = create_isolated_session(bind_engine=self.bind_engine)
-        try:
+        with (
+            create_isolated_session(bind_engine=self.bind_engine) as db,
+            project_mutation(db, run_id=run_id) as sess,
+        ):
             repo = WorkflowRepository(sess)
             run = repo.get_run(run_id)
-            if not run:
+            if not self._owns_lease(run):
                 return {"action": "stop"}
 
             if run.status == "cancelling":
@@ -239,52 +262,34 @@ class WorkflowWorker:
                         break
 
             if next_stage is None:
-                # All runnable stages finished or waiting
-                has_warnings = any(s.status == "completed_with_warnings" or bool(s.warnings) for s in stages)
-                insufficient = any(
-                    isinstance(s.output_summary, dict) and s.output_summary.get("insufficient_evidence")
-                    for s in stages
-                )
-                target_status = (
-                    "completed_insufficient_evidence"
-                    if insufficient
-                    else "completed_with_warnings"
-                    if has_warnings
-                    else "completed"
-                )
-                repo.transition_run_status(run_id, target_status, current_stage_key=None)
-                repo.append_event(
-                    run_id,
-                    "run_completed",
-                    f"Workflow run finished with status '{target_status}'.",
-                    payload={"status": target_status},
-                )
+                # Only ApprovalManager may complete a run. Even a legacy
+                # "approved" checkpoint is not proof of report finalization.
+                if repo.get_pending_checkpoints(run_id):
+                    repo.transition_run_status(run_id, "waiting_for_approval")
+                else:
+                    repo.transition_run_status(run_id, "failed", error_message="No runnable workflow stage.")
                 return {"action": "stop"}
 
-            # Final approval gate stops cleanly in waiting_for_approval unless already approved
+            # The gate is never executed by the scientific worker.
             if next_stage.stage_key == "final_approval_gate":
-                existing_final = [
-                    cp for cp in run.checkpoints if cp.stage_key == "final_approval_gate" and cp.status == "approved"
-                ]
-                if not existing_final:
-                    repo.update_stage_status(next_stage.id, "waiting_approval")
-                    cp = repo.create_checkpoint(
-                        workflow_run_id=run_id,
-                        stage_execution_id=next_stage.id,
-                        stage_key=next_stage.stage_key,
-                        checkpoint_type="approval_gate",
-                        status="pending_approval",
-                        state_snapshot={"awaiting": "human_final_approval"},
-                    )
-                    repo.transition_run_status(run_id, "waiting_for_approval", current_stage_key=next_stage.stage_key)
-                    repo.append_event(
-                        run_id,
-                        "approval_requested",
-                        "Human final approval required before report finalization.",
-                        stage_execution_id=next_stage.id,
-                        payload={"checkpoint_id": cp.id, "stage_key": next_stage.stage_key},
-                    )
-                    return {"action": "stop"}
+                repo.update_stage_status(next_stage.id, "waiting_approval")
+                cp = repo.create_checkpoint(
+                    workflow_run_id=run_id,
+                    stage_execution_id=next_stage.id,
+                    stage_key=next_stage.stage_key,
+                    checkpoint_type="approval_gate",
+                    status="pending_approval",
+                    state_snapshot={"awaiting": "human_final_approval"},
+                )
+                repo.transition_run_status(run_id, "waiting_for_approval", current_stage_key=next_stage.stage_key)
+                repo.append_event(
+                    run_id,
+                    "approval_requested",
+                    "Human final approval required before report finalization.",
+                    stage_execution_id=next_stage.id,
+                    payload={"checkpoint_id": cp.id, "stage_key": next_stage.stage_key},
+                )
+                return {"action": "stop"}
 
             repo.update_stage_status(next_stage.id, "running", increment_attempt=True)
             run.current_stage_key = next_stage.stage_key
@@ -301,13 +306,11 @@ class WorkflowWorker:
             return {
                 "action": "run_stage",
                 "stage_id": next_stage.id,
+                "stage_attempt": next_stage.attempt_count,
                 "stage_key": next_stage.stage_key,
                 "request_id": run.research_request_id,
                 "gate_after_stages": gate_after_stages,
             }
-        finally:
-            sess.close()
-
     def _complete_stage_and_maybe_gate(
         self,
         run_id: str,
@@ -317,15 +320,17 @@ class WorkflowWorker:
         duration_ms: float,
         gate_after_stages: set[str],
     ) -> bool:
-        sess = create_isolated_session(bind_engine=self.bind_engine)
-        try:
+        with (
+            create_isolated_session(bind_engine=self.bind_engine) as db,
+            project_mutation(db, run_id=run_id) as sess,
+        ):
             repo = WorkflowRepository(sess)
             run = repo.get_run(run_id)
             if not run:
                 return False
 
             # Worker lease fencing: stale worker must never overwrite outputs after losing ownership
-            if run.worker_owner and run.worker_owner != self.worker_id:
+            if not self._owns_lease(run):
                 logger.warning(
                     f"Fenced stale worker '{self.worker_id}' on run '{run_id}' (owner is '{run.worker_owner}')."
                 )
@@ -441,8 +446,6 @@ class WorkflowWorker:
                 return False
 
             return True
-        finally:
-            sess.close()
 
     def _record_stage_retry(
         self,
@@ -453,9 +456,13 @@ class WorkflowWorker:
         error_message: str,
         delay_seconds: float,
     ) -> None:
-        sess = create_isolated_session(bind_engine=self.bind_engine)
-        try:
+        with (
+            create_isolated_session(bind_engine=self.bind_engine) as db,
+            project_mutation(db, run_id=run_id) as sess,
+        ):
             repo = WorkflowRepository(sess)
+            if not self._owns_lease(repo.get_run(run_id)):
+                return
             st = sess.get(WorkflowStageExecution, stage_id)
             if st:
                 st.attempt_count += 1
@@ -468,8 +475,6 @@ class WorkflowWorker:
                 stage_execution_id=stage_id,
                 payload={"stage_key": stage_key, "attempt": attempt, "delay_seconds": round(delay_seconds, 3)},
             )
-        finally:
-            sess.close()
 
     def _pause_for_budget(
         self,
@@ -479,9 +484,13 @@ class WorkflowWorker:
         budget_message: str,
         duration_ms: float,
     ) -> None:
-        sess = create_isolated_session(bind_engine=self.bind_engine)
-        try:
+        with (
+            create_isolated_session(bind_engine=self.bind_engine) as db,
+            project_mutation(db, run_id=run_id) as sess,
+        ):
             repo = WorkflowRepository(sess)
+            if not self._owns_lease(repo.get_run(run_id)):
+                return
             repo.update_stage_status(
                 stage_id,
                 "pending",
@@ -510,8 +519,6 @@ class WorkflowWorker:
                 stage_execution_id=stage_id,
                 payload={"stage_key": stage_key, "budget_message": budget_message},
             )
-        finally:
-            sess.close()
 
     def _handle_stage_failure(
         self,
@@ -521,16 +528,20 @@ class WorkflowWorker:
         error_message: str,
         duration_ms: float,
     ) -> None:
-        sess = create_isolated_session(bind_engine=self.bind_engine)
-        try:
+        with (
+            create_isolated_session(bind_engine=self.bind_engine) as db,
+            project_mutation(db, run_id=run_id) as sess,
+        ):
             repo = WorkflowRepository(sess)
+            run = repo.get_run(run_id)
+            if not self._owns_lease(run):
+                return
             repo.update_stage_status(
                 stage_id,
                 "failed",
                 error_message=error_message,
                 duration_ms=duration_ms,
             )
-            run = repo.get_run(run_id)
             if run and run.status == "cancelling":
                 repo.transition_run_status(run_id, "cancelled", current_stage_key=stage_key, error_message=error_message)
                 repo.append_event(run_id, "run_cancelled", "Cancelled during failing stage.", stage_execution_id=stage_id)
@@ -550,8 +561,9 @@ class WorkflowWorker:
                     stage_execution_id=stage_id,
                     payload={"stage_key": stage_key, "error": error_message},
                 )
-        finally:
-            sess.close()
+
+    def _owns_lease(self, run: Optional[ResearchWorkflowRun]) -> bool:
+        return run is not None and lease_is_current(run, self.worker_id)
 
     def _release_lease(self, run_id: str) -> None:
         sess = create_isolated_session(bind_engine=self.bind_engine)

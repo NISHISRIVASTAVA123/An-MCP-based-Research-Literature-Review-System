@@ -117,6 +117,8 @@ async def test_artifact_lineage_versioning_and_selective_invalidation():
                 "final_approval_gate",
             ]
 
+            from backend.app.services.workflow.checkpoint_manager import CheckpointManager
+            CheckpointManager(db).supersede_checkpoints_for_stages(run.id, plan["affected_stages"])
             resumed = await orch.resume_run(run.id, background=False)
             assert resumed.status == "waiting_for_approval"
             # Upstream stages preserved; ONLY invalidated downstream stages ran!

@@ -49,6 +49,7 @@ def _serialize_report_detail(rep, orch: ReportOrchestrator) -> ResearchReportDet
     summary = ResearchReportSummaryResponse.model_validate(rep)
     detail = ResearchReportDetailResponse(
         **summary.model_dump(),
+        reviewed_snapshot_hash=orch.reviewed_revision_hash(rep),
         included_sections=rep.included_sections or [],
         keywords=rep.keywords or [],
         author_metadata=rep.author_metadata or {},

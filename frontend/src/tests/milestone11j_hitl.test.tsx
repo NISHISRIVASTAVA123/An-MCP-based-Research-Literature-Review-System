@@ -157,7 +157,9 @@ describe('Milestone 11I & 11J Live Activity Polling & HITL Preview/Conflict/Disc
 
     // Discard path leaves artifacts unmodified
     fireEvent.click(screen.getByRole('button', { name: /Discard Draft/i }));
-    await waitFor(() => expect(discardSpy).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/discarded (and workflow execution resumed|without changing scientific artifacts)/i))
+      .toBeInTheDocument();
+    expect(discardSpy).toHaveBeenCalledTimes(1);
   });
 
   it('polls incremental workflow events cleanly without active timers once closed/unmounted', async () => {

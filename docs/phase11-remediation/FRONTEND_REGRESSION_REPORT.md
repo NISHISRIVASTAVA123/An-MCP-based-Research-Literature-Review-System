@@ -1,4 +1,10 @@
-# Phase 11R — Frontend Regression & Build Verification Report
+# Phase 11R - Frontend Regression & Build Verification Report
+
+**Final closure replay:** `npm.cmd run test` passed **31 tests across 8 files**, **0 failures**, **0 skipped**, **0 warnings**, **9.81 s** (exit 0). `npm.cmd run build` passed TypeScript and Vite; Vite reported **3.84 s** and the entire command took **18.38 s** (exit 0). The main entry was **483.86 kB / 137.42 kB gzip**.
+
+The baseline `act(...)` warning was traced to a closed intervention modal updating its internal workflow state during a parent refresh. The modal synchronizes while open; its open-boundary polling remains exercised. R-09 is verified without warning suppression.
+
+The remainder of this report records the earlier Phase 11R-A–F run.
 
 ## Executed Commands (`frontend/`)
 1. `npm.cmd run test` (`vitest run`)

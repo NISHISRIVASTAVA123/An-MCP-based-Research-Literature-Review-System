@@ -267,6 +267,7 @@ class ResearchReportSummaryResponse(BaseModel):
 
 
 class ResearchReportDetailResponse(ResearchReportSummaryResponse):
+    reviewed_snapshot_hash: str
     included_sections: List[str] = Field(default_factory=list)
     keywords: List[str] = Field(default_factory=list)
     author_metadata: Dict[str, Any] = Field(default_factory=dict)

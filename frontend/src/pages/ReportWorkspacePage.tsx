@@ -32,7 +32,7 @@ import { useProjectWorkspace } from '../components/workspace/ProjectWorkspaceLay
 import { HumanInterventionModal } from '../components/workflow/HumanInterventionModal';
 import { isWorkflowLockActive, isWorkflowMutationBlocked } from '../utils/workflowLocks';
 import { isAbortError, isNotFoundError, toErrorMessage } from '../types/state';
-import { formatUnitRatioAsPercent } from '../utils/metricFormatters';
+import { formatUnitRatioAsPercent, formatZeroToHundredScore } from '../utils/metricFormatters';
 import {
   Alert,
   Badge,
@@ -227,9 +227,10 @@ export const ReportWorkspacePage: React.FC = () => {
   const [draftContent, setDraftContent] = useState('');
   const [editReason, setEditReason] = useState('');
   const [expandedClaimSectionIds, setExpandedClaimSectionIds] = useState<Record<string, boolean>>({});
-  const [acknowledgeWarnings, setAcknowledgeWarnings] = useState(false);
+  const [acknowledgedSnapshot, setAcknowledgedSnapshot] = useState<string | null>(null);
+  const acknowledgeWarnings = Boolean(report && acknowledgedSnapshot === report.reviewed_snapshot_hash);
 
-  const [finalizeConfirmOpen, setFinalizeConfirmOpen] = useState(false);
+  const [finalizeSnapshot, setFinalizeSnapshot] = useState<string | null>(null);
   const [interventionOpen, setInterventionOpen] = useState(false);
   const [interventionSectionKey, setInterventionSectionKey] = useState<string | undefined>(undefined);
 
@@ -384,14 +385,22 @@ export const ReportWorkspacePage: React.FC = () => {
 
   const handleFinalize = async () => {
     if (!report) return;
+    if (report.reviewed_snapshot_hash !== finalizeSnapshot) {
+      setFinalizeSnapshot(null);
+      pushToast('The manuscript changed. Review the current report before finalizing.', 'info');
+      return;
+    }
     setBusy(true);
     const warningsList = acknowledgeWarnings ? report.latest_validation?.warnings || [] : [];
     try {
-      if (workflow && !workflow.status.startsWith('completed')) {
+      if (workflow?.status === 'waiting_for_approval' && workflow.checkpoints.some(
+        (checkpoint) => checkpoint.stage_key === 'final_approval_gate' && checkpoint.status === 'pending_approval',
+      )) {
         await finalizeWorkflowReport(workflow.id, report.id, {
           decision_by: 'researcher',
           notes: 'Finalized via Report Workspace',
           expected_report_version: report.report_version,
+          expected_snapshot_hash: report.reviewed_snapshot_hash,
           acknowledged_warnings: warningsList,
         });
       } else {
@@ -407,7 +416,7 @@ export const ReportWorkspacePage: React.FC = () => {
       pushToast(e instanceof Error ? e.message : 'Finalization failed.', 'danger');
     } finally {
       setBusy(false);
-      setFinalizeConfirmOpen(false);
+      setFinalizeSnapshot(null);
     }
   };
 
@@ -526,7 +535,7 @@ export const ReportWorkspacePage: React.FC = () => {
                   variant="success"
                   disabled={busy || Boolean(report.latest_validation && !report.latest_validation.can_finalize)}
                   leftIcon={<Lock size={13} />}
-                  onClick={() => setFinalizeConfirmOpen(true)}
+                   onClick={() => setFinalizeSnapshot(report.reviewed_snapshot_hash)}
                 >
                   Finalize Report
                 </Button>
@@ -970,7 +979,7 @@ export const ReportWorkspacePage: React.FC = () => {
                           <input
                             type="checkbox"
                             checked={acknowledgeWarnings}
-                            onChange={(e) => setAcknowledgeWarnings(e.target.checked)}
+                            onChange={(e) => setAcknowledgedSnapshot(e.target.checked ? report.reviewed_snapshot_hash : null)}
                           />
                           Acknowledge these scientific warnings during finalization
                         </label>
@@ -985,8 +994,8 @@ export const ReportWorkspacePage: React.FC = () => {
                           <strong style={{ fontSize: 'var(--text-xs)', textTransform: 'capitalize' }}>
                             {name.replace(/_/g, ' ')}
                           </strong>
-                          <Badge tone={dim.score >= 0.7 ? 'success' : 'warning'}>
-                            {formatUnitRatioAsPercent(dim.score)}
+                          <Badge tone={dim.score >= 70 ? 'success' : 'warning'}>
+                            {formatZeroToHundredScore(dim.score)}
                           </Badge>
                         </div>
                         <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}>
@@ -1065,8 +1074,8 @@ export const ReportWorkspacePage: React.FC = () => {
       )}
 
       <ConfirmDialog
-        isOpen={finalizeConfirmOpen}
-        onCancel={() => setFinalizeConfirmOpen(false)}
+        isOpen={finalizeSnapshot !== null}
+        onCancel={() => setFinalizeSnapshot(null)}
         onConfirm={() => void handleFinalize()}
         title="Finalize and lock this manuscript version?"
         message="Finalizing creates a permanently immutable snapshot of this report version. Future revisions will require generating a new version rather than modifying this snapshot."

@@ -1580,10 +1580,10 @@ export async function finalizeWorkflowReport(
   payload: {
     decision_by?: string;
     notes?: string;
-    expected_report_version?: number;
-    expected_snapshot_hash?: string;
+    expected_report_version: number;
+    expected_snapshot_hash: string;
     acknowledged_warnings?: string[];
-  } = { decision_by: 'researcher' }
+  }
 ): Promise<{
   report_id: string;
   report_version?: number;

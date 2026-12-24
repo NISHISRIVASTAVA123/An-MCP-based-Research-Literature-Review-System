@@ -104,7 +104,7 @@ async def test_autonomous_execution_single_active_lock_and_final_approval():
             gen_stage = WorkflowRepository(db).get_stage(run.id, "generate_report")
             WorkflowRepository(db).update_stage_status(gen_stage.id, "completed", output_artifact_ids=[rep.id])
             ApprovalManager(db).finalize_report_with_human_approval(
-                run.id, rep.id, reviewer_id="faculty_reviewer", comment="Looks great"
+                run.id, rep.id, reviewer_id="faculty_reviewer", comment="Looks great", **report_confirmation(db, rep)
             )
             completed_run = WorkflowRepository(db).get_run(run.id)
             assert completed_run.status == "completed"
@@ -217,3 +217,4 @@ async def test_startup_recovery_resets_stranded_runs_and_resumes_from_checkpoint
         finally:
             db2.close()
         eng.dispose()
+from backend.tests.workflow_support import report_confirmation

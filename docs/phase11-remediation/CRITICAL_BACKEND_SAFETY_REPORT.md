@@ -1,4 +1,6 @@
-# Critical Backend Safety Report — Milestone 11R-A
+# Critical Backend Safety Report - Milestone 11R-A
+
+**Final closure update:** the sequential stale-token and synthetic stage-fence evidence below is historical. The [final safety report](FINAL_SAFETY_AND_INTEGRITY_REPORT.md) records the newly reproduced double-confirmation/partial-commit defects, real scientific MCP write fencing, concurrent resume/transfer, and transaction failure recovery.
 
 **Status:** GATE PASSED (All 4 P0 Backend Safety Defects Fixed and Regression-Tested)
 **Verification Scope:** `backend/tests/test_phase11r_a_backend_safety.py` + `test_phase10b/c/d/f/g` + `test_phase10_e2e_workflow` + `test_phase10_closure_verification` + `test_phase10_comprehensive_verification` (`32 passed in 187.02s`, `0 failed`, `0 skipped`).

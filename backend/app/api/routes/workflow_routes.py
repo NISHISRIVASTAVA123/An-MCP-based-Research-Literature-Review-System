@@ -5,6 +5,7 @@ import weakref
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
+from backend.app.core.logging import logger
 from backend.app.schemas.workflow import (
     HumanInterventionDiscardRequest,
     HumanInterventionRequest,
@@ -14,11 +15,13 @@ from backend.app.schemas.workflow import (
     WorkflowCheckpointDecisionRequest,
     WorkflowCheckpointResponse,
     WorkflowEventResponse,
+    WorkflowFinalApprovalRequest,
     WorkflowRunResponse,
     WorkflowStageExecutionResponse,
     WorkflowStartRequest,
 )
 from backend.app.services.persistence.database import get_db
+from backend.app.services.persistence.project_mutation import ProjectMutationConflict
 from backend.app.services.persistence.workflow_repository import WorkflowRepository
 from backend.app.services.workflow.approval_manager import ApprovalManager
 from backend.app.services.workflow.budget_manager import BudgetManager
@@ -68,7 +71,7 @@ def _serialize_run(db: Session, run) -> WorkflowRunResponse:
         configuration_snapshot=run.configuration_snapshot or {},
         checkpoint_policies=run.checkpoint_policies or {},
         recovery_attempt_count=run.recovery_attempt_count,
-        worker_owner=run.worker_owner,
+        worker_owner="leased" if run.worker_owner else None,
         worker_lease_expires_at=run.worker_lease_expires_at,
         started_at=run.started_at,
         paused_at=run.paused_at,
@@ -331,6 +334,8 @@ def preview_human_intervention(
         )
     except CrossProjectOwnershipError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
+    except PdfStagingError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
@@ -354,7 +359,7 @@ async def apply_human_intervention(
             expected_version_token=payload.expected_version_token,
             submitted_by=payload.submitted_by,
         )
-    except (VersionConflictError, WorkflowBoundaryError) as exc:
+    except (VersionConflictError, WorkflowBoundaryError, ProjectMutationConflict) as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except CrossProjectOwnershipError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
@@ -364,13 +369,19 @@ async def apply_human_intervention(
     if rec.status == "rejected":
         raise HTTPException(status_code=400, detail={"errors": rec.validation_errors, "intervention_id": rec.id})
 
+    response = HumanInterventionResponse.model_validate(rec)
     if payload.auto_recompute and rec.impact_analysis.get("affected_stages"):
         orch = _get_orchestrator(db)
         run = WorkflowRepository(db).get_run(run_id)
         if run and run.status in ("paused", "waiting_for_approval", "waiting_for_human_input", "failed", "interrupted_by_restart"):
-            await orch.resume_run(run_id, background=background)
+            try:
+                await orch.resume_run(run_id, background=background)
+            except ValueError:
+                # The committed audit and stale stages remain the recovery
+                # boundary if another control request wins or approval is needed.
+                logger.info("Workflow %s did not automatically resume after intervention %s.", run_id, rec.id)
 
-    return HumanInterventionResponse.model_validate(rec)
+    return response
 
 
 @router.post("/workflows/{run_id}/interventions/discard", response_model=HumanInterventionResponse)
@@ -410,7 +421,7 @@ def list_workflow_interventions(run_id: str, db: Session = Depends(get_db)):
 def finalize_workflow_report(
     run_id: str,
     report_id: str,
-    payload: WorkflowCheckpointDecisionRequest,
+    payload: WorkflowFinalApprovalRequest,
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     try:
@@ -432,5 +443,7 @@ def finalize_workflow_report(
             "workflow_run_id": run_id,
             "workflow_status": run.status if run else None,
         }
+    except ProjectMutationConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

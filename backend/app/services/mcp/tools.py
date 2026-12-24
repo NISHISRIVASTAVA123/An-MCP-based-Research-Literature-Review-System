@@ -2457,6 +2457,9 @@ async def tool_execute_workflow_stage_mcp(
     run_id: str,
     stage_key: str,
     db: Optional[Any] = None,
+    *,
+    worker_owner: Optional[str] = None,
+    stage_attempt: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Executes any Phase 1–8 workflow stage via MCP protocol against the shared persistent database."""
     from backend.app.services.persistence.database import (
@@ -2466,6 +2469,8 @@ async def tool_execute_workflow_stage_mcp(
     from backend.app.services.workflow.adapters.scientific_pipeline_adapter import STAGE_HANDLER_MAP
     from backend.app.services.workflow.budget_manager import BudgetExceededError
     from backend.app.services.workflow.llm_gateway import active_workflow_db, active_workflow_run_id
+    from backend.app.services.workflow.stage_fence import WorkflowLeaseLost, fence_stage_commits, lease_is_current
+    from backend.app.services.persistence.workflow_repository import WorkflowRepository
 
     handler = STAGE_HANDLER_MAP.get(stage_key)
     if handler is None:
@@ -2482,6 +2487,18 @@ async def tool_execute_workflow_stage_mcp(
         raise ValueError(
             f"Workflow ownership mismatch: run '{run_id}' does not belong to research request '{request_id}'."
         )
+    stage = WorkflowRepository(session).get_stage(run_id, stage_key)
+    if (
+        not worker_owner
+        or not lease_is_current(wf_run, worker_owner)
+        or stage is None
+        or stage.status != "running"
+        or stage.attempt_count != stage_attempt
+    ):
+        if db is None:
+            session.close()
+        raise WorkflowLeaseLost(f"Workflow '{run_id}' has no matching active lease for '{stage_key}'.")
+    fence_stage_commits(session, run_id, stage.id, worker_owner, stage_attempt)
     tok_run = active_workflow_run_id.set(run_id)
     tok_db = active_workflow_db.set(session)
     try:

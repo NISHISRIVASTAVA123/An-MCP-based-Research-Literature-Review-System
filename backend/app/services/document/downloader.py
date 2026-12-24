@@ -18,7 +18,10 @@ from backend.app.models.paper import Paper
 from backend.app.core.config import settings
 from backend.app.core.logging import logger
 
-STORAGE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), "storage", "pdfs")
+STORAGE_DIR = os.environ.get(
+    "RESEARCHMIND_PDF_DIR",
+    os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), "storage", "pdfs"),
+)
 MAX_PDF_BYTES = 35 * 1024 * 1024
 _SAFE_ID_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
@@ -138,7 +141,7 @@ class DocumentDownloader:
             logger.warning(f"Failed to fetch PDF from {url}: {e}")
         return False, None
 
-    def _resolve_safe_path(self, paper_id: str) -> str:
+    def _resolve_safe_path(self, paper_id: str, file_hash: Optional[str] = None) -> str:
         """Resolves destination path inside STORAGE_DIR while rejecting path traversal."""
         if not paper_id or "/" in paper_id or "\\" in paper_id or ".." in paper_id:
             raise ValueError("Invalid paper identifier for PDF storage path.")
@@ -147,7 +150,8 @@ class DocumentDownloader:
             raise ValueError("Invalid paper identifier for PDF storage path.")
         os.makedirs(STORAGE_DIR, exist_ok=True)
         root_real = os.path.realpath(STORAGE_DIR)
-        target_path = os.path.realpath(os.path.join(root_real, f"{sanitized}.pdf"))
+        filename = f"{sanitized}-{file_hash}.pdf" if file_hash else f"{sanitized}.pdf"
+        target_path = os.path.realpath(os.path.join(root_real, filename))
         if os.path.commonpath([root_real, target_path]) != root_real:
             raise ValueError("Resolved PDF path escapes storage directory.")
         return target_path
@@ -159,7 +163,8 @@ class DocumentDownloader:
         if not file_bytes.startswith(b"%PDF-"):
             raise ValueError("PDF payload missing valid %PDF- magic header.")
 
-        file_path = self._resolve_safe_path(paper_id)
+        file_hash = hashlib.sha256(file_bytes).hexdigest()
+        file_path = self._resolve_safe_path(paper_id, file_hash)
         tmp_path: Optional[str] = None
         try:
             with tempfile.NamedTemporaryFile(
@@ -183,6 +188,5 @@ class DocumentDownloader:
                     pass
 
         file_size = len(file_bytes)
-        file_hash = hashlib.sha256(file_bytes).hexdigest()
         return file_path, file_size, file_hash
 

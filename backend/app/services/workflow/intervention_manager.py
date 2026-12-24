@@ -27,10 +27,12 @@ from backend.app.models.screening import ScreeningDecision, ScreeningRun
 from backend.app.models.search_strategy import SearchStrategy, StrategyQuery
 from backend.app.models.synthesis import CandidateResearchGap, SynthesisRun
 from backend.app.models.workflow import ArtifactLineageRecord, HumanIntervention, ResearchWorkflowRun
+from backend.app.services.assessment.gap_assessment_engine import VALID_CLASSIFICATIONS
 from backend.app.services.persistence.claim_verification_repository import ClaimVerificationRepository
 from backend.app.services.persistence.counterevidence_repository import CounterevidenceRepository
 from backend.app.services.persistence.evidence_repository import EvidenceRepository
 from backend.app.services.persistence.gap_assessment_repository import GapAssessmentRepository
+from backend.app.services.persistence.project_mutation import project_mutation
 from backend.app.services.persistence.repositories import StrategyRepository
 from backend.app.services.persistence.screening_repository import ScreeningRepository
 from backend.app.services.persistence.workflow_repository import WorkflowRepository
@@ -70,6 +72,10 @@ SUPPORTED_INTERVENTIONS = {
 }
 
 UNSAFE_INTERVENTION_RUN_STATES = {"queued", "running", "pausing", "cancelling"}
+CLAIM_OUTCOMES = {
+    "supported", "partially_supported", "contradicted", "conflicting_evidence",
+    "qualified", "insufficient_evidence",
+}
 
 
 class VersionConflictError(RuntimeError):
@@ -189,10 +195,13 @@ class InterventionManager:
             raise CrossProjectOwnershipError(
                 f"Historical workflow '{run.id}' (status={run.status}) cannot mutate project state."
             )
-        blocking = self.repo.get_blocking_run_for_request(run.research_request_id)
-        if blocking is not None and blocking.id != run.id:
+        owner = (
+            self.repo.get_blocking_run_for_request(run.research_request_id)
+            or self.repo.get_latest_run_for_request(run.research_request_id)
+        )
+        if owner is not None and owner.id != run.id:
             raise CrossProjectOwnershipError(
-                f"Workflow '{run.id}' cannot mutate project '{run.research_request_id}' owned by '{blocking.id}'."
+                f"Workflow '{run.id}' cannot mutate project '{run.research_request_id}' owned by '{owner.id}'."
             )
 
     def _assert_safe_boundary(self, run: ResearchWorkflowRun) -> None:
@@ -201,7 +210,7 @@ class InterventionManager:
         if run.status in UNSAFE_INTERVENTION_RUN_STATES or run.worker_owner is not None or in_flight_stage:
             raise WorkflowBoundaryError(
                 f"Workflow '{run.id}' is not at a safe intervention boundary "
-                f"(status={run.status}, worker_owner={run.worker_owner}, in_flight_stage={in_flight_stage}). "
+                f"(status={run.status}, worker_lease_held={run.worker_owner is not None}, in_flight_stage={in_flight_stage}). "
                 "Pause workflow and wait for status 'paused' or 'waiting_for_approval' before applying interventions."
             )
 
@@ -439,12 +448,19 @@ class InterventionManager:
                 .order_by(ArtifactLineageRecord.id.asc())
             ).all()
         )
+        last_applied = self.db.scalar(
+            select(HumanIntervention.id)
+            .where(HumanIntervention.workflow_run_id == workflow_run_id, HumanIntervention.status == "applied")
+            .order_by(HumanIntervention.applied_at.desc(), HumanIntervention.id.desc())
+            .limit(1)
+        )
 
         snap = {
             "request_id": req_id,
             "workflow_run_id": workflow_run_id,
             "run_status": run.status,
             "worker_owner": run.worker_owner,
+            "last_applied_intervention_id": last_applied,
             "req_config": (
                 {
                     "years": [req.start_year, req.end_year],
@@ -572,6 +588,11 @@ class InterventionManager:
         elif resolved_type == "override_counterevidence":
             if "override_relevance" in payload and not payload.get("relevance_classification"):
                 payload["relevance_classification"] = payload["override_relevance"]
+        elif resolved_type == "override_claim_verification":
+            aliases = {"refuted": "contradicted", "contested": "conflicting_evidence"}
+            outcome = payload.get("revised_outcome")
+            if isinstance(outcome, str) and outcome in aliases:
+                payload["revised_outcome"] = aliases[outcome]
 
         errors.extend(
             self._validate_cross_project_refs(run, resolved_type, target_entity_type, target_entity_id, payload)
@@ -595,10 +616,21 @@ class InterventionManager:
             if not payload.get("staged_upload_id"):
                 errors.append("staged_upload_id is required from workflow PDF upload staging.")
         elif resolved_type == "adjust_scope_or_criteria":
-            sy = payload.get("start_year")
-            ey = payload.get("end_year")
-            if sy is not None and ey is not None and int(sy) > int(ey):
-                errors.append(f"start_year ({sy}) cannot exceed end_year ({ey}).")
+            request = self.db.get(ResearchRequest, run.research_request_id)
+            try:
+                sy = int(payload["start_year"]) if payload.get("start_year") is not None else request.start_year
+                ey = int(payload["end_year"]) if payload.get("end_year") is not None else request.end_year
+                if not 1900 <= sy <= ey <= 2100:
+                    errors.append("Provide a valid publication year range (1900–2100, start <= end).")
+            except (TypeError, ValueError, OverflowError):
+                errors.append("Publication years must be integers.")
+            for key in ("inclusion_criteria", "exclusion_criteria"):
+                values = payload.get(key)
+                if values is not None and (not isinstance(values, list) or not all(isinstance(v, str) for v in values)):
+                    errors.append(f"{key} must be a list of strings.")
+            stage_key = payload.get("explicit_start_stage")
+            if stage_key is not None and (not isinstance(stage_key, str) or stage_key not in STAGE_ORDER_MAP):
+                errors.append("The requested recomputation stage is unknown.")
             allowed_scope_keys = {"start_year", "end_year", "inclusion_criteria", "exclusion_criteria", "explicit_start_stage", "notes"}
             unknown_keys = set(payload.keys()) - allowed_scope_keys
             if unknown_keys:
@@ -635,6 +667,13 @@ class InterventionManager:
             aid = target_entity_id or payload.get("assessment_id")
             if not aid or not ClaimVerificationRepository(self.db).get_assessment(aid):
                 errors.append(f"Target ClaimVerificationAssessment '{aid}' not found.")
+            action = payload.get("action", "override_outcome")
+            if action not in ("confirm", "override_outcome", "reject_evidence", "flag_for_investigation", "edit_claim"):
+                errors.append("Invalid claim review action.")
+            outcome = payload.get("revised_outcome")
+            if action == "override_outcome" or outcome is not None:
+                if not isinstance(outcome, str) or outcome not in CLAIM_OUTCOMES:
+                    errors.append("Choose a valid revised claim verification outcome.")
         elif resolved_type == "reject_claim_relationship":
             rid = target_entity_id or payload.get("relationship_id")
             if not rid or not ClaimVerificationRepository(self.db).get_relationship(rid):
@@ -645,6 +684,10 @@ class InterventionManager:
             aid = target_entity_id or payload.get("assessment_id")
             if not aid or not GapAssessmentRepository(self.db).get_gap_assessment(aid):
                 errors.append(f"Target ResearchGapAssessment '{aid}' not found.")
+            classification = payload.get("revised_classification")
+            if payload.get("action", "reclassify") == "reclassify" or classification is not None:
+                if classification not in VALID_CLASSIFICATIONS:
+                    errors.append("Choose a valid revised research gap classification.")
         elif resolved_type == "edit_report_section":
             rep_id = payload.get("report_id")
             sec_id = payload.get("section_id") or target_entity_id
@@ -653,10 +696,14 @@ class InterventionManager:
                 errors.append("report_id and section_id or section_key are required for edit_report_section.")
             elif not self.db.get(ResearchReport, str(rep_id)):
                 errors.append(f"Target ResearchReport '{rep_id}' not found.")
+            if not isinstance(payload.get("content_markdown"), str) or not payload["content_markdown"].strip():
+                errors.append("Updated section markdown content cannot be empty.")
 
         plan = DependencyManager.compute_recomputation_plan(
             resolved_type,
-            explicit_start_stage=payload.get("explicit_start_stage"),
+            explicit_start_stage=(
+                payload.get("explicit_start_stage") if isinstance(payload.get("explicit_start_stage"), str) else None
+            ),
         )
         token = self.compute_version_token(
             workflow_run_id,
@@ -686,6 +733,36 @@ class InterventionManager:
         submitted_by: str = "researcher",
         *,
         allow_internal_without_token: bool = False,
+    ) -> HumanIntervention:
+        """Apply the edit, invalidation, checkpoints and audit as one durable operation."""
+        conflict = None
+        with project_mutation(self.db, run_id=workflow_run_id) as unit:
+            try:
+                rec = InterventionManager(unit)._apply_intervention(
+                    workflow_run_id, intervention_type, target_entity_type, target_entity_id,
+                    raw_instruction, structured_payload, expected_version_token, submitted_by,
+                    allow_internal_without_token=allow_internal_without_token,
+                )
+                intervention_id = rec.id
+            except VersionConflictError as exc:
+                # Persist the rejected audit attempt without any domain change.
+                conflict = exc
+        if conflict is not None:
+            raise conflict
+        return self.db.get(HumanIntervention, intervention_id)
+
+    def _apply_intervention(
+        self,
+        workflow_run_id: str,
+        intervention_type: str,
+        target_entity_type: Optional[str],
+        target_entity_id: Optional[str],
+        raw_instruction: Optional[str],
+        structured_payload: Optional[Dict[str, Any]],
+        expected_version_token: Optional[str],
+        submitted_by: str,
+        *,
+        allow_internal_without_token: bool,
     ) -> HumanIntervention:
         """Validates ownership, safe execution boundary & mandatory preview token before applying mutation."""
         run = self.repo.get_run(workflow_run_id)
@@ -774,10 +851,6 @@ class InterventionManager:
                     submitted_by=submitted_by,
                 )
                 raise VersionConflictError(msg)
-
-        # Re-verify worker ownership and safe boundary right prior to mutating domain tables
-        self.db.refresh(run)
-        self._assert_safe_boundary(run)
 
         req_id = run.research_request_id
         changed = self._apply_domain_change(req_id, workflow_run_id, resolved_type, target_entity_id, payload, submitted_by)
@@ -886,23 +959,11 @@ class InterventionManager:
     ) -> bool:
         if resolved_type == "screening_override":
             pid = target_entity_id or str(payload["paper_id"])
-            srepo = ScreeningRepository(self.db)
-            latest_run = srepo.get_latest_run(request_id)
-            if latest_run:
-                dec = self.db.scalars(
-                    select(ScreeningDecision).where(
-                        ScreeningDecision.run_id == latest_run.id,
-                        ScreeningDecision.paper_id == pid,
-                    ).limit(1)
-                ).first()
-                if dec:
-                    srepo.override_decision(
-                        dec.id,
-                        new_decision=payload["decision"],
-                        reviewer_notes=payload.get("reviewer_notes", "Workflow human override"),
-                    )
-                    return True
-            return False
+            return ScreeningRepository(self.db).update_human_override(
+                paper_id=pid,
+                new_decision=payload["decision"],
+                reviewer_notes=payload.get("reviewer_notes", "Workflow human override"),
+            ) is not None
 
         if resolved_type == "add_user_paper":
             title = str(payload["title"]).strip()

@@ -147,7 +147,8 @@ async def test_e2e_phases_1_to_8_with_mocked_providers_offline_deterministic():
             assert len(cps) == 1
             assert cps[0].stage_key == "final_approval_gate"
             ApprovalManager(db).finalize_report_with_human_approval(
-                executed.id, reps[0].id, reviewer_id="faculty_reviewer", comment="Validated report approval"
+                executed.id, reps[0].id, reviewer_id="faculty_reviewer", comment="Validated report approval",
+                **report_confirmation(db, reps[0]),
             )
             final_run = WorkflowRepository(db).get_run(executed.id)
             assert final_run.status in ("completed", "completed_with_warnings", "completed_insufficient_evidence")
@@ -219,7 +220,8 @@ async def test_e2e_zero_papers_insufficiency_branching():
             )
             assert len(reps_empty) == 1
             ApprovalManager(db).finalize_report_with_human_approval(
-                executed.id, reps_empty[0].id, reviewer_id="faculty_reviewer", comment="Verified insufficient evidence report"
+                executed.id, reps_empty[0].id, reviewer_id="faculty_reviewer", comment="Verified insufficient evidence report",
+                **report_confirmation(db, reps_empty[0]),
             )
             completed = WorkflowRepository(db).get_run(executed.id)
             assert completed.status == "completed_insufficient_evidence"
@@ -239,3 +241,4 @@ def test_dependency_manager_selective_recomputation_plan():
     ]
     assert "retrieve_literature" in plan["preserved_upstream_stages"]
     assert "build_evidence_graph" in plan["preserved_upstream_stages"]
+from backend.tests.workflow_support import report_confirmation

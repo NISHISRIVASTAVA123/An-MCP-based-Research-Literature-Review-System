@@ -170,7 +170,9 @@ async def test_phase10_guided_mode_and_report_staleness_gate():
                             .limit(1)
                         ).first()
                         assert latest_rep is not None
-                        ApprovalManager(db).finalize_report_with_human_approval(curr.id, latest_rep.id)
+                        ApprovalManager(db).finalize_report_with_human_approval(
+                            curr.id, latest_rep.id, **report_confirmation(db, latest_rep)
+                        )
                         curr = WorkflowRepository(db).get_run(curr.id)
                         break
                     curr = await orch.approve_checkpoint(curr.id, cps[0].id, background=False)
@@ -187,3 +189,4 @@ async def test_phase10_guided_mode_and_report_staleness_gate():
         finally:
             db.close()
             eng.dispose()
+from backend.tests.workflow_support import report_confirmation

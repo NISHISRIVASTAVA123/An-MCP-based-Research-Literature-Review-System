@@ -817,9 +817,10 @@ export const LiteratureWorkspacePage: React.FC = () => {
                           <label className="rm-btn rm-btn-secondary rm-btn-sm" style={{ margin: 0, cursor: 'pointer' }}>
                             <Upload size={13} aria-hidden="true" />
                             {locked ? 'Upload PDF via Intervention' : 'Upload PDF'}
-                            <input
-                              type="file"
-                              accept="application/pdf"
+                             <input
+                               type="file"
+                               accept="application/pdf"
+                               aria-label={`Upload PDF for ${p.title}`}
                               className="sr-only"
                               disabled={mutationBlocked && !locked}
                               onChange={(e) => {

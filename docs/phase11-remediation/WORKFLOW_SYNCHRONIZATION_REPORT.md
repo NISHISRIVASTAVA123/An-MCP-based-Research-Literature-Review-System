@@ -1,4 +1,6 @@
-# Workflow Synchronization & State Integrity Report — Milestone 11R-B
+# Workflow Synchronization & State Integrity Report - Milestone 11R-B
+
+**Final closure update:** the browser ran each of the Literature, Evidence, Research Gaps and Report pages before the corresponding gated MCP output and observed the results without reload or activity drawer. A separate scenario verified an intentional refresh failure preserves verified rows and that a delayed old-project request cannot populate the next project's workspace.
 
 **Status:** FIXED AND VERIFIED (`DEF-11-01`, `DEF-11-02`, `DEF-11-14`, `DEF-11-15`, `DEF-11-16`)
 **Verification:** `npm.cmd run test` (`21 passed` across 5 suites, including `src/tests/milestone11r_b_sync.test.tsx`) + `tsc && vite build` (`0` errors).

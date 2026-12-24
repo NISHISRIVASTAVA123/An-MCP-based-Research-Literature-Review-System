@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "..\\backend\\env\\Scripts\\python.exe e2e/run_e2e.py"
+    "test:e2e": "python e2e/run_e2e.py"
   },
   "dependencies": {
     "@rollup/wasm-node": "^4.68.2",

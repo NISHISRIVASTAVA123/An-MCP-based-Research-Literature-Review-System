@@ -355,6 +355,7 @@ describe('Milestone 11M Comprehensive Phase 11 Workspace & Route QA', () => {
       author_metadata: {},
       configuration_snapshot: {},
       source_snapshot: {},
+      reviewed_snapshot_hash: 'reviewed-manuscript',
       sections: [
         {
           id: 'sec-1',

@@ -58,6 +58,7 @@ frontend/build/
 Thumbs.db
 
 # Project artifacts & runtime outputs (keep docs/)
+data/report_exports/
 project_snap/
 llm_quota_state.json
 storage/

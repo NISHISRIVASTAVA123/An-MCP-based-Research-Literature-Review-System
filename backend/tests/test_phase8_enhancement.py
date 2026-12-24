@@ -19,7 +19,7 @@ import uuid
 
 import pymupdf
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.models.base import Base
@@ -564,6 +564,40 @@ def test_canonical_snapshot_population_isolation_and_denominators(db_session):
     assert readiness["single_study_mode"] is True
     assert readiness["evidence_adequacy_status"] == "single_study_only"
     assert readiness["readiness_status"] == "preliminary_assessment"
+
+
+def test_historical_candidate_does_not_make_current_report_stale(db_session):
+    req, _, _, current_assessment, _ = _seed_v5_like_project(db_session)
+    old_run = db_session.scalar(select(SynthesisRun).where(
+        SynthesisRun.research_request_id == req.id, SynthesisRun.is_current.is_(False)
+    ))
+    retired = CandidateResearchGap(
+        synthesis_run_id=old_run.id, research_request_id=req.id, is_current=False,
+        title="Retired hypothesis about synthetic measurements", description="Historical finding.",
+        category="empirical_gap", research_domain="Healthcare", rationale="Earlier run.",
+        observed_pattern="Retired candidate.", confidence_explanation="No longer current.",
+    )
+    db_session.add(retired)
+    db_session.flush()
+    old_assessment = ResearchGapAssessment(
+        research_request_id=req.id, candidate_gap_id=retired.id,
+        coverage_assessment_id=current_assessment.coverage_assessment_id,
+        final_classification=current_assessment.final_classification, classification_confidence=0.5,
+        original_automated_classification=current_assessment.original_automated_classification,
+        residual_gap_description="Historical.", evidence_support_summary="Historical.",
+        counterevidence_summary="Historical.", claim_consistency_summary="Historical.",
+        research_significance="Historical.", research_feasibility="Historical.",
+        research_contribution_potential="Historical.", assessment_explanation="Historical.",
+        is_stale=True,
+    )
+    db_session.add(old_assessment)
+    db_session.commit()
+
+    snapshot = CanonicalSnapshotAndReadinessService(db_session).build_snapshot_and_readiness(req.id)
+    assert retired.id not in snapshot["upstream_versions"]["canonical_gap_ids"]
+    assert snapshot["readiness"]["stale_gap_assessments_count"] == 0
+    assert snapshot["population_counts"]["duplicate_gaps_superseded"] == 1
+    assert db_session.get(ResearchGapAssessment, old_assessment.id).is_stale
 
 
 def test_clean_future_direction_title_strips_boilerplate(db_session):

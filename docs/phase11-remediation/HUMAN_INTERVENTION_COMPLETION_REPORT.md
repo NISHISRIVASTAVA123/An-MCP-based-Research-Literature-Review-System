@@ -1,4 +1,26 @@
-# Human Intervention Completion Report — Milestone 11R-C
+# Human Intervention Completion Report - Milestone 11R-C
+
+## Phase 11R-H contract verification
+
+The frontend regression renders all 13 typed forms. The backend contract matrix confirms edits through previews, checks checkpoint invalidation and applied audit rows, and reads back live domain rows. It complements the separate PDF and control-boundary tests.
+
+| Intervention | Persisted assertion |
+|---|---|
+| `edit_strategy_queries` | New query text appears in the strategy query table. |
+| `screening_override` | New verdict and original verdict both persisted; fixed a call to a nonexistent repository method. |
+| `add_user_paper` | User-supplied title and `manual` corpus origin. |
+| `upload_paper_pdf` | Parsed document and `full_text` evidence generation; rollback/retry and duplicate consumption verified separately. |
+| `edit_extracted_evidence` | Exact existing passage marked `flagged_incorrect`. |
+| `edit_candidate_gap` | Title and description both saved; file-backed duplicate confirmation and browser readback independently verified. |
+| `override_counterevidence` | Exact assessment relevance saved as `not_relevant`. |
+| `override_claim_verification` | Canonical revised outcome and original automated value; historical review row. |
+| `reject_claim_relationship` | Rejection and restoration verified separately on the exact relationship. |
+| `reclassify_gap_assessment` | Revised classification and preserved original classification in history. |
+| `edit_report_section` | Precise section ID, edited markdown and section version. |
+| `adjust_scope_or_criteria` | Inclusion criteria persisted. |
+| `natural_language_instruction` | Deterministic year-range parse persisted both values. |
+
+The common ownership, stale-token, resume and cross-project controls are exercised as integration tests. Browser tests cover chosen representative actions, rather than every payload permutation.
 
 **Status:** FIXED AND VERIFIED (`DEF-11-03`, `DEF-11-04`, `DEF-11-05`, `DEF-11-11`)
 **Verification:** `npm.cmd run test` (`24 passed` across 6 test files including `src/tests/milestone11r_c_hitl_forms.test.tsx`) + `tsc && vite build` (`0` errors).

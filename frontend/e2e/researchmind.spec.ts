@@ -1,6 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
+import { createHash } from 'crypto';
 
 const SCREENSHOT_DIR = path.resolve(process.cwd(), '..', 'test-artifacts', 'phase11r', 'screenshots');
 fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
@@ -62,24 +63,50 @@ test.describe('ResearchMind End-to-End Real Browser Verification (Scenarios 1-12
     const projectUrl = page.url();
     const projectId = projectUrl.split('/projects/')[1].split('/')[0];
 
-    // Verify drawer is closed while background polling advances stages & updates Overview cards
+    // Visit each workspace before its scientific output is available. The
+    // isolated server gates actual MCP stage handlers on these test files.
     await expect(page.getByText('Autonomous Workflow Activity')).not.toBeVisible();
-    await expect(page.getByText(/Awaiting Approval|Completed/i).first()).toBeVisible({
-      timeout: 45_000,
-    });
-
-    // Navigate to Literature without opening drawer — verify auto-loaded stubbed papers
-    await page.getByRole('navigation', { name: 'Project sections' }).getByRole('link', { name: 'Literature' }).click();
+    const sections = page.getByRole('navigation', { name: 'Project sections' });
+    const release = (stage: string) => fs.writeFileSync(
+      path.join(process.env.RESEARCHMIND_E2E_STAGE_GATES!, `release-${stage}`), ''
+    );
+    await sections.getByRole('link', { name: 'Literature' }).click();
+    await expect(page.getByText(/No publications match current filters/i)).toBeVisible();
+    release('retrieve_literature');
     await expect(page.getByText(/Federated Clinical XAI Evaluation Using SHAP/i)).toBeVisible();
+    await sections.getByRole('link', { name: 'Evidence' }).click();
+    await expect(page.getByText(/No structured evidence extracted yet/i)).toBeVisible();
+    release('extract_evidence');
+    await expect(page.getByRole('tab', { name: /Evidence Library [1-9]/i })).toBeVisible();
+    await expect(page.getByText(/We evaluate SHAP and Integrated Gradients/i).first()).toBeVisible();
+    await sections.getByRole('link', { name: 'Research Gaps' }).click();
+    await expect(page.getByText(/No research gaps assessed yet/i)).toBeVisible();
+    release('synthesize_literature');
+    await expect(page.getByText(/No research gaps assessed yet/i)).not.toBeVisible();
+    await sections.getByRole('link', { name: 'Report' }).click();
+    await expect(page.getByRole('button', { name: 'Finalize Report', exact: true })).not.toBeVisible();
+    release('generate_report');
+    await expect(page.getByRole('button', { name: 'Finalize Report', exact: true })).toBeVisible();
+    await expect(page.getByText(/Awaiting Approval/i).first()).toBeVisible();
+    await expect(page.getByText('Autonomous Workflow Activity')).not.toBeVisible();
 
     // Scenario 6: Active-workflow PDF upload via intervention from Documents tab
+    await sections.getByRole('link', { name: 'Literature' }).click();
     await page.getByRole('tab', { name: /Documents & Full Text/i }).click();
-    const pdfInput = page.locator('input[type="file"]').first();
-    await pdfInput.setInputFiles({
-      name: 'clinical_trial.pdf',
-      mimeType: 'application/pdf',
-      buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\nClinical cohort validation results: rural shift degrades calibration.\n%%EOF'),
-    });
+    const papers = await (await page.request.get(`/api/research-requests/${projectId}/papers`)).json();
+    const paper = papers.items.find((item: { title: string }) => item.title.startsWith('Federated Clinical XAI'));
+    expect(paper).toBeDefined();
+    const evidenceUrl = `/api/papers/${paper.id}/evidence`;
+    const abstract = await (await page.request.get(evidenceUrl)).json();
+    expect(abstract.source_scope).toBe('abstract_only');
+    const pdfInput = page.getByLabel(`Upload PDF for ${paper.title}`, { exact: true });
+    const fixture = process.env.RESEARCHMIND_E2E_PDF!;
+    const stagedResponse = page.waitForResponse((response) => response.url().includes('/interventions/stage-pdf'));
+    await pdfInput.setInputFiles(fixture);
+    const staged = await (await stagedResponse).json();
+    expect(staged.paper_id).toBe(paper.id);
+    expect(staged.sha256).toBe(createHash('sha256').update(fs.readFileSync(fixture)).digest('hex'));
+    expect(staged.extraction_status).toBe('success');
     await expect(page.getByText(/Workflow Intervention & Dependency Preview/i)).toBeVisible();
     await expect(page.getByText(/Staged: clinical_trial\.pdf/i)).toBeVisible();
     await page.getByRole('button', { name: /Preview Dependency Impact/i }).click();
@@ -92,6 +119,18 @@ test.describe('ResearchMind End-to-End Real Browser Verification (Scenarios 1-12
     await expect(page.getByText(/Awaiting Approval|Completed/i).first()).toBeVisible({
       timeout: 45_000,
     });
+    const documentStatus = await (await page.request.get(`/api/papers/${paper.id}/document-status`)).json();
+    expect(documentStatus).toMatchObject({ page_count: 1, source_type: 'user_upload', extraction_status: 'success' });
+    expect(documentStatus.document_id).toBeTruthy();
+    await expect.poll(async () => {
+      const record = await (await page.request.get(evidenceUrl)).json();
+      return record.source_scope;
+    }).toBe('full_text');
+    const fullText = await (await page.request.get(evidenceUrl)).json();
+    expect(fullText.extraction_run_id).not.toBe(abstract.extraction_run_id);
+    expect(fullText.passages).toEqual(expect.arrayContaining([
+      expect.objectContaining({ page_number: 1, verbatim_passage: expect.stringContaining('Juniper cohort') }),
+    ]));
 
     // Scenario 2 & 3 & 8 check via Drawer: approve or inspect final gate in Report
     await page.goto(`/projects/${projectId}/gaps`);
@@ -107,6 +146,13 @@ test.describe('ResearchMind End-to-End Real Browser Verification (Scenarios 1-12
     await expect(page.getByText(/workflow_plan_strategy|mcp_memory|mcp_stdio/i).first()).toBeVisible({
       timeout: 15_000,
     });
+    const [tracedRun] = await (await page.request.get(`/api/research-requests/${projectId}/workflows`)).json();
+    const traces = await (await page.request.get(`/api/workflows/${tracedRun.id}/mcp-traces`)).json();
+    expect(traces).toEqual(expect.arrayContaining([
+      expect.objectContaining({ tool_name: 'workflow_plan_strategy', transport: 'mcp_memory', status: 'succeeded' }),
+    ]));
+    await expect(page.getByRole('dialog', { name: /Autonomous Workflow Activity/i })
+      .getByText('succeeded', { exact: true }).first()).toBeVisible();
 
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'scenario_autonomous_mcp.png'), fullPage: false });
 
@@ -125,6 +171,55 @@ test.describe('ResearchMind End-to-End Real Browser Verification (Scenarios 1-12
       timeout: 45_000,
     });
 
+    // Edit the candidate itself, not just its classification.
+    const deepDive = page.getByRole('link', { name: /Deep Dive/i }).first();
+    await deepDive.click();
+    const gapId = page.url().split('/').at(-1);
+    const edit = page.getByRole('button', { name: 'Edit Gap', exact: true });
+    await edit.click();
+    const dialog = page.getByRole('dialog', { name: /Workflow Intervention/i });
+    await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(dialog.getByRole('button', { name: /Preview Dependency Impact/i })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(edit).toBeFocused();
+    await edit.click();
+    await dialog.getByLabel(/Updated Gap Title/i).fill('Juniper cohort calibration gap');
+    await dialog.getByLabel(/Updated Gap Description/i).fill('Verify calibration in an independent rural cohort.');
+    await dialog.getByRole('button', { name: /Preview Dependency Impact/i }).click();
+    await dialog.getByRole('button', { name: /Confirm & Apply/i }).click();
+    await expect(dialog).not.toBeVisible();
+    const editedGap = await (await page.request.get(
+      `/api/research-requests/${projectId}/synthesis/candidate-gaps/${gapId}`
+    )).json();
+    expect(editedGap).toMatchObject({
+      title: 'Juniper cohort calibration gap',
+      description: 'Verify calibration in an independent rural cohort.',
+    });
+
+    await sections.getByRole('link', { name: 'Report' }).click();
+    const runList = `/api/research-requests/${projectId}/workflows`;
+    await expect.poll(async () => {
+      const [run] = await (await page.request.get(runList)).json();
+      return run.checkpoints.some((cp: { stage_key: string; status: string }) =>
+        cp.stage_key === 'final_approval_gate' && cp.status === 'pending_approval') && !run.worker_owner;
+    }, { timeout: 35_000 }).toBe(true);
+    await page.getByRole('tab', { name: /Validation & Quality/i }).click();
+    await expect(page.getByText('10000%', { exact: true }).first()).not.toBeVisible();
+    const acknowledge = page.getByLabel(/Acknowledge these scientific warnings/i);
+    if (await acknowledge.isVisible()) await acknowledge.check();
+    await page.getByRole('button', { name: 'Finalize Report', exact: true }).click();
+    const approval = page.waitForResponse((res) => /\/workflows\/[^/]+\/reports\/[^/]+\/finalize$/.test(res.url()));
+    await page.getByRole('dialog', { name: /Finalize and lock/i })
+      .getByRole('button', { name: 'Finalize Report', exact: true }).click();
+    const finalized = await approval;
+    expect(finalized.ok(), await finalized.text()).toBe(true);
+    expect(finalized.request().postDataJSON()).toMatchObject({
+      expected_report_version: expect.any(Number),
+      expected_snapshot_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+    });
+    await expect(page.getByText(/finalized and locked/i)).toBeVisible();
     guards.assertClean();
   });
 
@@ -169,6 +264,16 @@ test.describe('ResearchMind End-to-End Real Browser Verification (Scenarios 1-12
     await expect(page.getByText(/Showing 60 of 75 matching nodes/i)).toBeVisible();
     await page.getByRole('button', { name: /Show All \(75\)/i }).click();
     await expect(page.getByText(/Showing 75 of 75 matching nodes/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Table', exact: true }).click();
+    const graphTable = page.getByRole('table', { name: 'Evidence graph entities' });
+    await expect(graphTable.getByRole('columnheader', { name: 'Entity Type' })).toBeVisible();
+    const provenanceButton = graphTable.getByRole('button', { name: /Provenance/i }).first();
+    await provenanceButton.focus();
+    await expect(provenanceButton).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(provenanceButton).toBeFocused();
 
     await page.getByRole('tab', { name: /Atomic Claims & Contradictions/i }).click();
     await page.getByRole('button', { name: /Show all 6 evidence links/i }).click();
@@ -187,22 +292,35 @@ test.describe('ResearchMind End-to-End Real Browser Verification (Scenarios 1-12
     await expect(page.getByText(/Human Reviewed/i).first()).toBeVisible();
 
     // Scenario 11: Phase 9 Evaluation Lab & Metric Explorer Deep Links
+    const evaluationWrites: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() !== 'GET' && request.url().includes('/api/evaluation/experiments')) {
+        evaluationWrites.push(request.method());
+      }
+    });
+    await page.goto('/evaluation');
+    await expect(page.getByText(/E2E Phase 9 Benchmark Suite/i)).toBeVisible();
     await page.goto('/evaluation/exp-e2e-1');
     await expect(page.getByText(/E2E Phase 9 Benchmark Suite/i)).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'scenario_evaluation_lab.png'), fullPage: false });
     await page.goto('/evaluation/exp-e2e-1/metrics/false_gap_rate');
     await expect(page.getByRole('heading', { name: /False Research[- ]Gap Rate/i })).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'scenario_metric_explorer.png'), fullPage: false });
+    await page.goto('/evaluation/exp-e2e-1/runs/erun-full/metrics/false_gap_rate');
+    await expect(page.getByRole('heading', { name: /False Research[- ]Gap Rate/i })).toBeVisible();
+    expect(evaluationWrites).toEqual([]);
 
-    // Scenario 12: MCP Execution Traces Audit page + Responsive Viewport Checks (390px, 768px, 1440px)
+    // MCP Execution Traces Audit page and responsive overflow.
     await page.goto('/mcp');
     await expect(page.getByRole('heading', { name: /MCP Registry & Execution Audit/i })).toBeVisible();
     await page.getByRole('tab', { name: /Execution Traces Audit/i }).click();
     await expect(page.getByLabel(/Select research project/i)).toBeVisible();
 
     for (const vp of [
+      { width: 360, height: 800 },
       { width: 390, height: 844 },
       { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
       { width: 1440, height: 900 },
     ]) {
       await page.setViewportSize(vp);
@@ -246,5 +364,74 @@ test.describe('ResearchMind End-to-End Real Browser Verification (Scenarios 1-12
     await expect(page.getByText(/Awaiting Approval|Completed/i).first()).toBeVisible({ timeout: 45_000 });
 
     guards.assertClean();
+  });
+
+  test('Guided rejection keeps the next scientific stage blocked', async ({ page }) => {
+    const guards = await attachRuntimeGuards(page);
+    await page.goto('/research/new');
+    await page.getByLabel(/Research Topic/i).fill('Playwright Guided Checkpoint Rejection');
+    await page.getByLabel(/Scientific Objective/i).fill('Verify persisted Guided checkpoints and rejection.');
+    await page.getByRole('radio', { name: /Guided/i }).click();
+    await page.getByRole('button', { name: /Start Research Workflow/i }).click();
+    await page.waitForURL(/\/projects\/[^/]+$/);
+    const projectId = new URL(page.url()).pathname.split('/').at(-1);
+    const runUrl = `/api/research-requests/${projectId}/workflows`;
+    const latestRun = async () => (await (await page.request.get(runUrl)).json())[0];
+    await expect.poll(async () => (await latestRun())?.status).toBe('waiting_for_approval');
+    await page.getByRole('button', { name: /Live Run & Controls/i }).click();
+    await page.getByRole('button', { name: /Approve & Continue/i }).click();
+    await expect(page.getByText(/Checkpoint approved and workflow resumed/i)).toBeVisible();
+    await expect.poll(async () => (await latestRun()).checkpoints.filter(
+      (cp: { status: string }) => cp.status === 'pending_approval'
+    ).length).toBe(1);
+    await page.getByLabel(/Checkpoint approval or rejection notes/i).fill('Review screening criteria before advancing.');
+    await page.getByRole('button', { name: 'Reject', exact: true }).click();
+    await expect(page.getByText(/Checkpoint rejected; awaiting human intervention/i)).toBeVisible();
+    const run = await latestRun();
+    expect(run.status).toBe('paused');
+    const rejected = run.checkpoints.find((cp: { status: string }) => cp.status === 'rejected');
+    expect(rejected.decision_notes).toBe('Review screening criteria before advancing.');
+    const index = run.stages.findIndex((stage: { stage_key: string }) => stage.stage_key === rejected.stage_key);
+    expect(run.stages[index + 1].status).toBe('pending');
+    const resume = await page.request.post(`/api/workflows/${run.id}/resume`);
+    expect(resume.status()).toBe(400);
+    guards.assertClean();
+  });
+
+  test('Literature preserves verified rows on failure and ignores a delayed previous project', async ({ page }) => {
+    await attachRuntimeGuards(page);
+    const large = /\/api\/research-requests\/req-e2e-large\/papers\?/;
+    await page.goto('/projects/req-e2e-large/literature');
+    await expect(page.getByText(/Large Corpus ICU Study/i).first()).toBeVisible();
+    await page.route(large, (route) => route.fulfill({ status: 503, body: '{"detail":"simulate-error"}' }));
+    await page.getByLabel(/Search corpus/i).fill('calibration');
+    await expect(page.getByText(/Workspace refresh incomplete/i)).toBeVisible();
+    await expect(page.getByText(/Large Corpus ICU Study/i).first()).toBeVisible();
+    await page.unroute(large);
+    await page.getByLabel(/Search corpus/i).fill('');
+    await expect(page.getByText(/Workspace refresh incomplete/i)).not.toBeVisible();
+
+    let release = () => {};
+    const delayed = new Promise<void>((resolve) => { release = resolve; });
+    let requestArrived = () => {};
+    const onOldRequest = new Promise<void>((resolve) => { requestArrived = resolve; });
+    await page.route(large, async (route) => {
+      requestArrived();
+      await delayed;
+      await route.continue().catch(() => {}); // navigation can abort this stale request
+    });
+    await page.getByLabel(/Search corpus/i).fill('delayed');
+    await onOldRequest;
+    try {
+      await page.getByRole('link', { name: 'My Research', exact: true }).click();
+      await page.getByRole('link', { name: /Unrelated Quantum Materials Corpus/i }).click();
+      await page.getByRole('navigation', { name: 'Project sections' }).getByRole('link', { name: 'Literature' }).click();
+      await expect(page.getByText(/Confidential Foreign Project Paper/i)).toBeVisible();
+    } finally {
+      release();
+    }
+    await page.unrouteAll({ behavior: 'wait' });
+    await expect(page.getByText(/Large Corpus ICU Study/i)).not.toBeVisible();
+    // The controlled 503 is expected and this scenario asserts its recovery above.
   });
 });

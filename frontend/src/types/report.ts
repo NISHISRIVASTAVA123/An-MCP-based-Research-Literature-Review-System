@@ -203,6 +203,7 @@ export interface ResearchReportSummary {
 }
 
 export interface ResearchReportDetail extends ResearchReportSummary {
+  reviewed_snapshot_hash: string;
   included_sections: string[];
   keywords: string[];
   author_metadata: Record<string, any>;

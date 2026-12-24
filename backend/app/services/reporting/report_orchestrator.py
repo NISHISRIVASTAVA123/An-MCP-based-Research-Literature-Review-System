@@ -8,6 +8,8 @@ checking -> finalization -> multi-format export.
 """
 
 from datetime import datetime, timezone
+import hashlib
+import json
 from typing import Dict, Any, List, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -119,7 +121,7 @@ class ReportOrchestrator:
         return report
 
     def generate_outline(self, report_id: str) -> ReportOutline:
-        rep = self._require_report(report_id)
+        rep = self._require_editable_report(report_id)
         ctx = self.ctx_svc.prepare_context(rep.research_request_id)
         outline_data = self.outline_svc.build_outline(ctx, rep.report_scope, rep.included_sections or None)
         return self.repo.save_outline(
@@ -136,7 +138,7 @@ class ReportOrchestrator:
         approve: bool = False,
         approved_by: Optional[str] = "researcher",
     ) -> ReportOutline:
-        rep = self._require_report(report_id)
+        rep = self._require_editable_report(report_id)
         latest = self.repo.get_latest_outline(report_id)
         warnings = latest.missing_data_warnings if latest else []
         out = self.repo.save_outline(rep.id, sections_spec, warnings, approve=approve, approved_by=approved_by)
@@ -151,7 +153,7 @@ class ReportOrchestrator:
         fail_on_section_keys: Optional[set] = None,
     ) -> ResearchReport:
         """Generates all included outline sections cleanly with partial failure isolation & validation."""
-        rep = self._require_report(report_id)
+        rep = self._require_editable_report(report_id)
         initial_status = self.db.execute(
             select(ResearchReport.status).where(ResearchReport.id == rep.id)
         ).scalar_one_or_none()
@@ -283,7 +285,7 @@ class ReportOrchestrator:
         return rep
 
     def generate_single_section(self, report_id: str, section_key: str, use_llm: bool = False) -> ReportSection:
-        rep = self._require_report(report_id)
+        rep = self._require_editable_report(report_id)
         ctx = self.ctx_svc.prepare_context(rep.research_request_id)
         outline = self.repo.get_latest_outline(rep.id) or self.generate_outline(rep.id)
         spec = next((s for s in outline.sections_spec if s["section_key"] == section_key), None)
@@ -318,7 +320,7 @@ class ReportOrchestrator:
         edited_by: str = "researcher",
         edit_reason: Optional[str] = "Manual refinement",
     ) -> ReportSection:
-        rep = self._require_report(report_id)
+        rep = self._require_editable_report(report_id)
         sec = self.repo.get_section(section_id)
         if not sec or sec.report_id != rep.id:
             raise ValueError(f"ReportSection '{section_id}' not found on report '{report_id}'.")
@@ -380,6 +382,11 @@ class ReportOrchestrator:
         acknowledged_warnings: Optional[List[str]] = None,
     ) -> ReportValidationResult:
         rep = self._require_report(report_id)
+        if rep.status == "finalized":
+            validation = self.repo.get_latest_validation(report_id)
+            if validation is None:
+                raise ValueError("The finalized report has no stored validation result.")
+            return validation
         if ctx is None:
             ctx = self.ctx_svc.prepare_context(rep.research_request_id)
 
@@ -408,7 +415,7 @@ class ReportOrchestrator:
         return saved_val
 
     def change_citation_style(self, report_id: str, citation_style: str) -> ResearchReport:
-        rep = self._require_report(report_id)
+        rep = self._require_editable_report(report_id)
         if citation_style not in SUPPORTED_CITATION_STYLES:
             raise ValueError(f"Unsupported citation style '{citation_style}'. Choose one of: {SUPPORTED_CITATION_STYLES}")
         rep.citation_style = citation_style
@@ -428,13 +435,45 @@ class ReportOrchestrator:
         acknowledged_warnings: Optional[List[str]] = None,
         comment: Optional[str] = None,
     ) -> ResearchReport:
-        rep = self._require_report(report_id)
+        from backend.app.models.workflow import ArtifactLineageRecord
+        from backend.app.services.persistence.project_mutation import project_mutation
+        from backend.app.services.persistence.workflow_repository import WorkflowRepository
+
+        request_id = self._require_report(report_id).research_request_id
+        with project_mutation(self.db, request_id=request_id) as unit:
+            if WorkflowRepository(unit).get_blocking_run_for_request(request_id) or unit.scalar(
+                select(ArtifactLineageRecord.id)
+                .where(
+                    ArtifactLineageRecord.research_request_id == request_id,
+                    ArtifactLineageRecord.stage_key == "generate_report",
+                    ArtifactLineageRecord.artifact_id == report_id,
+                )
+                .limit(1)
+            ):
+                raise ValueError("Workflow-owned reports require workflow final approval.")
+            ReportOrchestrator(unit)._finalize_report(report_id, reviewer_id, acknowledged_warnings, comment)
+        return self.repo.get_report(report_id)
+
+    def _finalize_report(
+        self,
+        report_id: str,
+        reviewer_id: str,
+        acknowledged_warnings: Optional[List[str]],
+        comment: Optional[str],
+        *,
+        require_acknowledgment: bool = False,
+    ) -> ResearchReport:
+        rep = self._require_editable_report(report_id)
+        if rep.status in ("generating_sections", "cancelled"):
+            raise ValueError(f"Cannot finalize a report in status '{rep.status}'.")
         self.check_and_mark_staleness(rep.research_request_id)
         self.db.refresh(rep)
         val = self.validate_report(rep.id, acknowledged_warnings=acknowledged_warnings)
         if not val.can_finalize:
             reasons = val.critical_failures or (["Report is marked stale after upstream changes."] if rep.is_stale else ["Validation did not pass."])
             raise ValueError("Cannot finalize report due to mandatory validation gates: " + "; ".join(reasons))
+        if require_acknowledgment and set(val.warnings or []) - set(acknowledged_warnings or []):
+            raise ValueError("Acknowledge all report validation warnings before final approval.")
 
         rep.status = "finalized"
         rep.generation_stage = "finalized"
@@ -443,6 +482,29 @@ class ReportOrchestrator:
         self.repo.record_review(rep.id, reviewer_id, "finalize_report", comment=comment or "Report validated and finalized.")
         self.db.refresh(rep)
         return rep
+
+    def reviewed_revision_hash(self, rep: ResearchReport) -> str:
+        """Identify the scientific source and exact manuscript presented for review."""
+        manuscript = {
+            "id": rep.id,
+            "version": rep.report_version,
+            "title": rep.title,
+            "subtitle": rep.subtitle,
+            "citation_style": rep.citation_style,
+            "language": rep.language,
+            "keywords": rep.keywords,
+            "author_metadata": rep.author_metadata,
+            "source_snapshot": rep.source_snapshot,
+            "sections": [
+                [
+                    section.id, section.section_key, section.title, section.order_index,
+                    section.current_version_number, section.content_markdown,
+                    self.render_section_markdown(rep, section),
+                ]
+                for section in sorted(rep.sections, key=lambda item: (item.order_index, item.id))
+            ],
+        }
+        return hashlib.sha256(json.dumps(manuscript, sort_keys=True).encode("utf-8")).hexdigest()
 
     def export_report(
         self,
@@ -486,7 +548,7 @@ class ReportOrchestrator:
         return marked
 
     def cancel_report(self, report_id: str) -> ResearchReport:
-        rep = self._require_report(report_id)
+        rep = self._require_editable_report(report_id)
         rep.status = "cancelled"
         rep.generation_stage = "cancelled_by_user"
         self.db.commit()
@@ -501,3 +563,9 @@ class ReportOrchestrator:
         if not rep:
             raise ValueError(f"ResearchReport '{report_id}' not found.")
         return rep
+
+    def _require_editable_report(self, report_id: str) -> ResearchReport:
+        report = self._require_report(report_id)
+        if report.status == "finalized":
+            raise ValueError("Finalized reports are immutable. Create a new manuscript version to revise this report.")
+        return report

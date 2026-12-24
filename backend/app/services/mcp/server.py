@@ -1032,14 +1032,20 @@ def resume_live_llm_experiment(experiment_id: str) -> Dict[str, Any]:
 
 
 @mcp_server.tool()
-async def execute_workflow_stage(request_id: str, run_id: str, stage_key: str) -> Dict[str, Any]:
+async def execute_workflow_stage(
+    request_id: str, run_id: str, stage_key: str, worker_owner: str, stage_attempt: int
+) -> Dict[str, Any]:
     """Executes a Phase 1–8 autonomous workflow stage over genuine MCP protocol (Phase 10)."""
-    return await tool_execute_workflow_stage_mcp(request_id, run_id, stage_key)
+    return await tool_execute_workflow_stage_mcp(
+        request_id, run_id, stage_key, worker_owner=worker_owner, stage_attempt=stage_attempt
+    )
 
 
 def _register_stage_mcp_tool(tool_name: str, fixed_stage_key: str, doc_text: str) -> None:
-    async def _stage_tool(request_id: str, run_id: str) -> Dict[str, Any]:
-        return await tool_execute_workflow_stage_mcp(request_id, run_id, fixed_stage_key)
+    async def _stage_tool(request_id: str, run_id: str, worker_owner: str, stage_attempt: int) -> Dict[str, Any]:
+        return await tool_execute_workflow_stage_mcp(
+            request_id, run_id, fixed_stage_key, worker_owner=worker_owner, stage_attempt=stage_attempt
+        )
 
     _stage_tool.__name__ = tool_name
     _stage_tool.__doc__ = doc_text

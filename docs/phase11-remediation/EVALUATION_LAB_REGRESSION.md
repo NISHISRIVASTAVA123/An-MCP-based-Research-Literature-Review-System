@@ -1,4 +1,6 @@
-# Phase 11R — Phase 9 Evaluation Lab & Metric Explorer Regression Report
+# Phase 11R - Phase 9 Evaluation Lab & Metric Explorer Regression Report
+
+**Final closure update:** Chromium opened `/evaluation`, `/evaluation/exp-e2e-1`, `/evaluation/exp-e2e-1/metrics/false_gap_rate`, and `/evaluation/exp-e2e-1/runs/erun-full/metrics/false_gap_rate`. The isolated browser observed zero experiment mutation requests while opening these views. Historical datasets, annotations, metrics, result snapshots and designated test evidence were preserved. Engineering fixes do not recalculate historical benchmark results; any new scientific assessment requires a separately versioned experiment.
 
 ## Scope & Preserved Capabilities
 Verified that Phase 11R remediation preserved Phase 9 benchmarking isolation, registered metric definitions (`METRIC_REGISTRY`), clickable metric deep links, and scientific explanations without altering historical benchmark calculations or annotations.

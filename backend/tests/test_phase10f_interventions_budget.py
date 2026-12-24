@@ -189,13 +189,16 @@ async def test_hitl_interventions_selective_recomputation_and_final_approval():
                     run.id,
                     latest_rep.id,
                     reviewer_id="prof_reviewer",
+                    **report_confirmation(db, latest_rep),
                     comment="Approved after human HITL paper addition",
                 )
                 assert fin.status == "finalized"
             else:
                 # Non-compensatory validation blocks finalizing incomplete evidence cleanly
                 with pytest.raises(ValueError, match="Cannot finalize report"):
-                    app_mgr.finalize_report_with_human_approval(run.id, latest_rep.id)
+                    app_mgr.finalize_report_with_human_approval(
+                        run.id, latest_rep.id, **report_confirmation(db, latest_rep)
+                    )
         finally:
             db.close()
             eng.dispose()
@@ -257,3 +260,4 @@ async def test_budget_reservations_no_overspend_and_pause_limit():
         finally:
             db.close()
             eng.dispose()
+from backend.tests.workflow_support import report_confirmation

@@ -1,23 +1,19 @@
 """Isolated FastAPI + SQLite + built SPA server for Playwright E2E verification."""
 
+import asyncio
 import os
 import sys
 from pathlib import Path
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 STUBS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "e2e_stubs"))
-ARTIFACTS_DIR = os.path.join(ROOT_DIR, "test-artifacts", "phase11r")
-os.makedirs(ARTIFACTS_DIR, exist_ok=True)
-DB_PATH = str(Path(os.path.join(ARTIFACTS_DIR, "e2e.db")).resolve())
-
-for ext in ("", "-shm", "-wal", "-journal"):
-    cand = DB_PATH + ext
-    if os.path.exists(cand):
-        os.remove(cand)
-
-os.environ.setdefault("DATABASE_URL", f"sqlite:///{Path(DB_PATH).as_posix()}")
-os.environ.setdefault("LLM_ENABLED", "false")
-os.environ.setdefault("RESEARCHMIND_E2E_STUB", "1")
+expected_db = f"sqlite:///{(Path.cwd() / 'e2e.db').as_posix()}"
+if (
+    os.environ.get("DATABASE_URL") != expected_db
+    or os.environ.get("LLM_ENABLED") != "false"
+    or os.environ.get("RESEARCHMIND_E2E_STUB") != "1"
+):
+    raise RuntimeError("Start the isolated backend with e2e/run_e2e.py.")
 os.environ["PYTHONPATH"] = f"{STUBS_DIR}{os.pathsep}{ROOT_DIR}{os.pathsep}{os.environ.get('PYTHONPATH', '')}"
 
 sys.path.insert(0, STUBS_DIR)
@@ -67,6 +63,26 @@ from backend.app.models.report import (  # noqa: E402
     ReportValidationResult,
 )
 from backend.app.models.evaluation import Experiment, ExperimentRun, EvaluationResult  # noqa: E402
+from backend.app.services.workflow.adapters.scientific_pipeline_adapter import STAGE_HANDLER_MAP  # noqa: E402
+
+
+def install_browser_stage_gates():
+    directory = Path(os.environ["RESEARCHMIND_E2E_STAGE_GATES"])
+
+    def gate(stage_key, handler):
+        async def gated(db, request_id, run_id):
+            request = db.get(ResearchRequest, request_id)
+            if request and request.topic == "Playwright Autonomous Sepsis XAI Audit":
+                release = directory / f"release-{stage_key}"
+                async with asyncio.timeout(30):
+                    while not release.exists():
+                        await asyncio.sleep(0.05)
+            return await handler(db, request_id, run_id)
+
+        return gated
+
+    for stage in ("retrieve_literature", "extract_evidence", "synthesize_literature", "generate_report"):
+        STAGE_HANDLER_MAP[stage] = gate(stage, STAGE_HANDLER_MAP[stage])
 
 
 def seed_isolated_e2e_data():
@@ -686,5 +702,6 @@ def seed_isolated_e2e_data():
 
 if __name__ == "__main__":
     seed_isolated_e2e_data()
+    install_browser_stage_gates()
     port = int(os.environ.get("E2E_BACKEND_PORT", "8119"))
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")

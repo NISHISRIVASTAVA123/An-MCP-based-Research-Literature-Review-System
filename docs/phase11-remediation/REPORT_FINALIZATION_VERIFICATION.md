@@ -1,5 +1,7 @@
 # Report Finalization & Feature Restoration Verification
 
+**Final closure update:** dedicated final approval now requires both the read report version and the exact `reviewed_snapshot_hash`, exact generation-stage artifact identity, current scientific data, validation, warning acknowledgments and an unleased waiting boundary. Checkpoint, report and workflow completion are committed together. Generic approve/resume cannot finalize the workflow. Next-release report rejection supersedes the rejected gate and invalidates the manuscript before regeneration; historical manuscripts remain immutable. The final Chromium suite passed both workflow-owned and standalone report flows.
+
 **Status:** FIXED AND VERIFIED (`DEF-11-10` + Report Workspace Parity)
 
 ## Summary of Restored Capabilities (`ReportWorkspacePage.tsx`)

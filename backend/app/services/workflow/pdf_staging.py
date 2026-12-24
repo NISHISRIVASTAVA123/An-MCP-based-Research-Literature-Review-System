@@ -5,12 +5,17 @@ import json
 import os
 import re
 from datetime import datetime, timedelta, timezone
+from itertools import islice
 from pathlib import Path
 from typing import Any, Dict, Optional
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.models.base import generate_uuid
+from backend.app.models.document import FulltextDocument
 from backend.app.models.paper import Paper
+from backend.app.models.workflow import HumanIntervention
+from backend.app.core.logging import logger
 from backend.app.services.document.downloader import DocumentDownloader, MAX_PDF_BYTES
 from backend.app.services.document.pdf_processor import ScientificPdfProcessor
 from backend.app.services.persistence.document_repository import DocumentRepository
@@ -60,6 +65,10 @@ def stage_pdf_for_workflow_paper(
     if not file_bytes.lstrip().startswith(b"%PDF-"):
         raise PdfStagingError("Invalid file format: uploaded content does not have a valid %PDF- header.")
 
+    parsed = ScientificPdfProcessor().process_pdf(file_bytes)
+    if parsed["status"] == "corrupt_unreadable":
+        raise PdfStagingError("The uploaded PDF is structurally invalid or unreadable.")
+
     root = (staging_root or DEFAULT_STAGING_ROOT).resolve()
     staged_id = generate_uuid()
     safe_name = _sanitize_filename(filename)
@@ -68,6 +77,7 @@ def stage_pdf_for_workflow_paper(
         raise PdfStagingError("Path containment check failed for staging directory.")
 
     target_dir.mkdir(parents=True, exist_ok=True)
+    _cleanup_expired(db, target_dir.parent, workflow_run_id)
     pdf_path = (target_dir / safe_name).resolve()
     if not pdf_path.is_relative_to(target_dir):
         raise PdfStagingError("Path containment check failed for uploaded filename.")
@@ -97,7 +107,38 @@ def stage_pdf_for_workflow_paper(
         "file_size_bytes": len(file_bytes),
         "sha256": sha256_hex,
         "expires_at": manifest["expires_at"],
+        "extraction_status": parsed["status"],
     }
+
+
+def _cleanup_expired(db: Session, workflow_dir: Path, workflow_run_id: str) -> None:
+    """Only remove owned, expired staging entries with no document reference."""
+    for entry in islice(workflow_dir.iterdir(), 64):
+        if entry.is_symlink() or not entry.is_dir():
+            continue
+        manifest_file = entry / "manifest.json"
+        try:
+            if manifest_file.is_symlink():
+                continue
+            manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+            if (
+                manifest["workflow_run_id"] != workflow_run_id
+                or manifest["staged_upload_id"] != entry.name
+                or datetime.fromisoformat(manifest["expires_at"]) >= datetime.now(timezone.utc)
+            ):
+                continue
+            candidate = Path(manifest["pdf_path"])
+            if candidate.is_symlink() or candidate.resolve().parent != entry:
+                continue
+            if db.scalar(select(FulltextDocument.id).where(FulltextDocument.file_path == str(candidate)).limit(1)):
+                continue
+            if set(entry.iterdir()) != {manifest_file, candidate}:
+                continue
+            candidate.unlink()
+            manifest_file.unlink()
+            entry.rmdir()
+        except (OSError, ValueError, KeyError, TypeError):
+            logger.debug("Skipped an unavailable or unrecognized workflow staging entry.")
 
 
 def consume_staged_pdf_for_paper(
@@ -115,6 +156,15 @@ def consume_staged_pdf_for_paper(
     paper = db.get(Paper, paper_id)
     if not paper or paper.request_id != run.research_request_id:
         raise PdfStagingError("Staged upload paper ownership mismatch.")
+    if db.scalar(
+        select(HumanIntervention.id).where(
+            HumanIntervention.workflow_run_id == workflow_run_id,
+            HumanIntervention.intervention_type == "upload_paper_pdf",
+            HumanIntervention.status == "applied",
+            HumanIntervention.structured_payload["staged_upload_id"].as_string() == staged_upload_id,
+        ).limit(1)
+    ):
+        raise PdfStagingError("This staged PDF upload has already been consumed.")
 
     root = (staging_root or DEFAULT_STAGING_ROOT).resolve()
     target_dir = (root / workflow_run_id / staged_upload_id).resolve()
@@ -123,7 +173,12 @@ def consume_staged_pdf_for_paper(
         raise PdfStagingError(f"Staged PDF upload '{staged_upload_id}' not found or expired.")
 
     manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
-    if manifest.get("workflow_run_id") != workflow_run_id or manifest.get("paper_id") != paper_id:
+    if (
+        manifest.get("workflow_run_id") != workflow_run_id
+        or manifest.get("staged_upload_id") != staged_upload_id
+        or manifest.get("paper_id") != paper_id
+        or manifest.get("research_request_id") != run.research_request_id
+    ):
         raise PdfStagingError("Staged upload does not match target workflow run or paper.")
 
     expires_at = datetime.fromisoformat(manifest["expires_at"])
@@ -136,15 +191,17 @@ def consume_staged_pdf_for_paper(
 
     file_bytes = pdf_path.read_bytes()
     actual_sha = hashlib.sha256(file_bytes).hexdigest()
-    if actual_sha != manifest.get("sha256"):
+    if actual_sha != manifest.get("sha256") or len(file_bytes) != manifest.get("file_size_bytes"):
         raise PdfStagingError("Staged PDF checksum verification failed.")
 
     downloader = DocumentDownloader()
     processor = ScientificPdfProcessor()
     doc_repo = DocumentRepository(db)
 
-    saved_path, file_size, file_hash = downloader.save_pdf(paper.id, file_bytes)
     parsed = processor.process_pdf(file_bytes)
+    if parsed["status"] == "corrupt_unreadable":
+        raise PdfStagingError("The staged PDF is structurally invalid or unreadable.")
+    saved_path, file_size, file_hash = downloader.save_pdf(paper.id, file_bytes)
     doc = doc_repo.create_document(
         paper_id=paper.id,
         source_type="user_upload",
@@ -160,15 +217,15 @@ def consume_staged_pdf_for_paper(
     paper.has_pdf = True
     db.commit()
 
-    # Cleanup staged file directory safely after committed persistence
-    for child in target_dir.iterdir():
-        child.unlink(missing_ok=True)
-    target_dir.rmdir()
-
+    # Keep the staging copy until expiry. A rollback leaves the same upload
+    # available for retry; the applied intervention audit prevents re-consumption.
     WorkflowRepository(db).append_event(
         workflow_run_id,
         "document_uploaded",
         f"Consumed staged PDF for paper '{paper.id}' ({doc.page_count} pages, status={doc.extraction_status}).",
-        payload={"paper_id": paper.id, "document_id": doc.id, "file_hash_sha256": file_hash},
+        payload={
+            "paper_id": paper.id, "document_id": doc.id, "file_hash_sha256": file_hash,
+            "extraction_status": doc.extraction_status, "page_count": doc.page_count,
+        },
     )
     return True

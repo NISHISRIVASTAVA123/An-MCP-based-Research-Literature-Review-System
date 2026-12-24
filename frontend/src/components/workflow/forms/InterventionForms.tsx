@@ -47,9 +47,10 @@ const CE_IMPACT_OPTIONS = [
 const CLAIM_OUTCOME_OPTIONS = [
   { value: 'supported', label: 'Supported' },
   { value: 'partially_supported', label: 'Partially Supported' },
-  { value: 'refuted', label: 'Refuted' },
+  { value: 'contradicted', label: 'Contradicted' },
   { value: 'insufficient_evidence', label: 'Insufficient Evidence' },
-  { value: 'contested', label: 'Contested' },
+  { value: 'conflicting_evidence', label: 'Conflicting Evidence' },
+  { value: 'qualified', label: 'Qualified' },
 ];
 
 const GAP_CLASSIFICATIONS = [
@@ -121,6 +122,9 @@ export function validateTypedInterventionForm(
     case 'override_claim_verification': {
       const aid = targetEntityId || payload.assessment_id;
       if (!aid) return 'Claim Assessment ID is required.';
+      if ((payload.action ?? 'override_outcome') === 'override_outcome' && !payload.revised_outcome) {
+        return 'Choose a revised claim verification outcome.';
+      }
       return null;
     }
     case 'reject_claim_relationship': {
@@ -131,6 +135,9 @@ export function validateTypedInterventionForm(
     case 'reclassify_gap_assessment': {
       const aid = targetEntityId || payload.assessment_id;
       if (!aid) return 'Gap Assessment ID is required.';
+      if ((payload.action ?? 'reclassify') === 'reclassify' && !payload.revised_classification) {
+        return 'Choose a revised gap classification.';
+      }
       return null;
     }
     case 'edit_report_section': {

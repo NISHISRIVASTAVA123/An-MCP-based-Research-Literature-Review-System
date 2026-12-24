@@ -1,60 +1,84 @@
 """Cross-platform Playwright E2E runner managing isolated FastAPI lifecycle cleanly on Windows."""
 
 import os
+import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
+from pathlib import Path
 
 FRONTEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 ROOT_DIR = os.path.abspath(os.path.join(FRONTEND_DIR, ".."))
-PYTHON_EXE = os.path.join(ROOT_DIR, "backend", "env", "Scripts", "python.exe")
-BACKEND_PORT = os.environ.get("E2E_BACKEND_PORT", "8125")
-HEALTH_URL = f"http://127.0.0.1:{BACKEND_PORT}/api/health"
+LOCAL_PYTHON = Path(ROOT_DIR) / "backend" / "env" / "Scripts" / "python.exe"
 
 
-def wait_for_health(timeout: float = 45.0) -> None:
+def wait_for_health(port: str, server: subprocess.Popen, timeout: float = 45.0) -> None:
+    url = f"http://127.0.0.1:{port}/api/health"
     deadline = time.time() + timeout
     while time.time() < deadline:
+        if server.poll() is not None:
+            raise RuntimeError(f"Isolated backend exited with status {server.returncode}. See the E2E server log.")
         try:
-            with urllib.request.urlopen(HEALTH_URL, timeout=2.0) as resp:
+            with urllib.request.urlopen(url, timeout=2.0) as resp:
                 if resp.status == 200:
                     return
         except Exception:
             time.sleep(0.4)
-    raise RuntimeError(f"Isolated backend did not become healthy at {HEALTH_URL} within {timeout}s.")
+    raise RuntimeError(f"Isolated backend did not become healthy at {url} within {timeout}s.")
 
 
 def main() -> int:
-    from pathlib import Path
-
     stubs_dir = os.path.join(FRONTEND_DIR, "e2e", "e2e_stubs")
     artifacts_dir = os.path.join(ROOT_DIR, "test-artifacts", "phase11r")
     os.makedirs(artifacts_dir, exist_ok=True)
-    db_path = Path(os.path.join(artifacts_dir, "e2e.db")).resolve()
-    for ext in ("", "-shm", "-wal", "-journal"):
-        cand = Path(str(db_path) + ext)
-        if cand.exists():
-            cand.unlink()
+    python = str(LOCAL_PYTHON) if LOCAL_PYTHON.is_file() else sys.executable
+    with tempfile.TemporaryDirectory(prefix="researchmind-e2e-", ignore_cleanup_errors=True) as runtime:
+        exit_code = run_browser_tests(Path(runtime), python, artifacts_dir, stubs_dir)
+    if Path(runtime).exists():
+        print(f"Isolated E2E runtime files could not be completely removed: {runtime}", file=sys.stderr)
+    return exit_code
 
+
+def run_browser_tests(runtime: Path, python: str, artifacts_dir: str, stubs_dir: str) -> int:
     log_path = os.path.join(artifacts_dir, "server.log")
     env = dict(os.environ)
-    env["E2E_BACKEND_PORT"] = BACKEND_PORT
-    env["DATABASE_URL"] = f"sqlite:///{db_path.as_posix()}"
+    port = env.get("E2E_BACKEND_PORT")
+    if not port:
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            port = str(listener.getsockname()[1])
+    env["E2E_BACKEND_PORT"] = port
+    env["DATABASE_URL"] = f"sqlite:///{(runtime / 'e2e.db').as_posix()}"
     env["LLM_ENABLED"] = "false"
+    env["LLM_ALLOW_PAID_USAGE"] = "false"
+    env["LLM_API_KEY"] = ""
+    env["SEMANTIC_SCHOLAR_API_KEY"] = ""
+    env["LLM_QUOTA_STATE_PATH"] = str(runtime / "quota.json")
+    env["RESEARCHMIND_PDF_DIR"] = str(runtime / "pdfs")
+    env["RESEARCHMIND_STAGING_DIR"] = str(runtime / "staging")
+    env["RESEARCHMIND_EXPORT_DIR"] = str(runtime / "exports")
     env["RESEARCHMIND_E2E_STUB"] = "1"
+    env["PYTHONHASHSEED"] = "0"
+    env["RESEARCHMIND_E2E_PDF"] = str(runtime / "clinical_trial.pdf")
+    env["RESEARCHMIND_E2E_STAGE_GATES"] = str(runtime)
     env["PYTHONPATH"] = f"{stubs_dir}{os.pathsep}{ROOT_DIR}{os.pathsep}{env.get('PYTHONPATH', '')}"
+    subprocess.run(
+        [python, os.path.join(FRONTEND_DIR, "e2e", "synthetic_pdf.py"), env["RESEARCHMIND_E2E_PDF"]],
+        cwd=runtime, check=True,
+    )
     log_file = open(log_path, "w", encoding="utf-8")
     server_proc = subprocess.Popen(
-        [PYTHON_EXE, os.path.join(FRONTEND_DIR, "e2e", "start_isolated_backend.py")],
-        cwd=FRONTEND_DIR,
+        [python, os.path.join(FRONTEND_DIR, "e2e", "start_isolated_backend.py")],
+        cwd=runtime,
         env=env,
         stdout=log_file,
         stderr=subprocess.STDOUT,
         text=True,
     )
     try:
-        wait_for_health()
+        wait_for_health(port, server_proc)
         npx_cmd = "npx.cmd" if os.name == "nt" else "npx"
         res = subprocess.run(
             [npx_cmd, "playwright", "test", *sys.argv[1:]],
@@ -64,7 +88,15 @@ def main() -> int:
         )
         return res.returncode
     finally:
-        server_proc.terminate()
+        if server_proc.poll() is None:
+            if os.name == "nt":
+                # A Windows venv launcher may spawn the interpreter as a child.
+                subprocess.run(
+                    ["taskkill", "/T", "/F", "/PID", str(server_proc.pid)],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+                )
+            else:
+                server_proc.terminate()
         try:
             server_proc.wait(timeout=5)
         except subprocess.TimeoutExpired:

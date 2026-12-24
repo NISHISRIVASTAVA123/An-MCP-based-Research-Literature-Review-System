@@ -1,9 +1,11 @@
 """Artifact Provenance Lineage & Selective Recomputation Manager (Phase 10D)."""
 
 from typing import Any, Dict, List, Optional
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from backend.app.models.gap_assessment import ResearchGapAssessment
+from backend.app.models.report import ResearchReport
 from backend.app.models.workflow import ArtifactLineageRecord, WorkflowStageExecution
 from backend.app.services.persistence.workflow_repository import WorkflowRepository
 from backend.app.services.workflow.dependency_manager import DependencyManager
@@ -51,7 +53,6 @@ class ArtifactLineageService:
         prior_stmt = select(ArtifactLineageRecord).where(
             ArtifactLineageRecord.workflow_run_id == workflow_run_id,
             ArtifactLineageRecord.stage_key == stage.stage_key,
-            ArtifactLineageRecord.is_current == True,
         )
         prior_rows = list(self.db.scalars(prior_stmt).all())
         max_ver = max([r.version for r in prior_rows], default=0)
@@ -59,8 +60,9 @@ class ArtifactLineageService:
 
         first_new_id = artifact_ids[0] if artifact_ids else None
         for prev in prior_rows:
-            prev.is_current = False
-            if first_new_id:
+            if prev.is_current:
+                prev.is_current = False
+            if first_new_id and prev.version == max_ver and prev.superseded_by_id is None:
                 prev.superseded_by_id = first_new_id
 
         created: List[ArtifactLineageRecord] = []
@@ -109,6 +111,28 @@ class ArtifactLineageService:
                 marked_stale.append(st.stage_key)
             else:
                 preserved.append(st.stage_key)
+
+        self.db.execute(
+            update(ArtifactLineageRecord)
+            .where(
+                ArtifactLineageRecord.workflow_run_id == workflow_run_id,
+                ArtifactLineageRecord.stage_key.in_(affected),
+                ArtifactLineageRecord.is_current.is_(True),
+            )
+            .values(is_current=False)
+        )
+        run = self.repo.get_run(workflow_run_id)
+        for stage_key, artifact in (
+            ("assess_gaps", ResearchGapAssessment),
+            ("generate_report", ResearchReport),
+        ):
+            if stage_key in affected_set:
+                self.db.execute(
+                    update(artifact)
+                    .where(artifact.research_request_id == run.research_request_id, artifact.is_current.is_(True))
+                    .values(is_stale=True)
+                )
+        self.db.commit()
 
         return {
             "root_stages": root_stages,

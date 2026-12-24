@@ -142,8 +142,8 @@ export const HumanInterventionModal: React.FC<HumanInterventionModalProps> = ({
   const openInitKeyRef = React.useRef<string | null>(null);
 
   useEffect(() => {
-    setLiveWorkflow(workflow);
-  }, [workflow]);
+    if (isOpen) setLiveWorkflow(workflow);
+  }, [isOpen, workflow]);
 
   useEffect(() => {
     if (!isOpen) {
