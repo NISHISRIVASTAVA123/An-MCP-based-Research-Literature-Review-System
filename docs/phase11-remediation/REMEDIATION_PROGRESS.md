@@ -2,6 +2,26 @@
 
 Starting revision: `205a28b741e5a50ba3625356f8497ce8c0a7e7c1` on `main`. Initially the only untracked path was `prompts/`. Commit and push require explicit approval.
 
+## GitHub Actions browser follow-up
+
+Reviewed revision: `c2ea7974e399f7f07fe8302c95763016e25b838e` on `main`. [Run 51647753357](https://github.com/NISHISRIVASTAVA123/An-MCP-based-Research-Literature-Review-System/actions/runs/51647753357) passed backend and frontend regression and the production build; Chromium passed four tests and timed out at `frontend/e2e/researchmind.spec.ts:213` on the autonomous workflow approval (`POST /api/workflows/{run_id}/reports/{report_id}/finalize`). The public Jobs API records 123 seconds for the complete browser step. The artifact metadata was accessible, but the ZIP and job logs required authentication.
+
+- **Reproduced:** An unmodified local browser run passed in 49.7 s. With browser workflow reads held stale after the final edit, a traced run opened approval on v3; the page refreshed to v4 and showed “The manuscript changed.” No finalization POST was sent and the response wait timed out, reproducing the CI failure shape without the 90-second overall timeout. The local server log showed no exception. The separate stale-status frontend test also exposed the incorrect standalone route selection. The exact sequence on the remote runner remains unverified.
+- **Corrected (Local Verified):**
+  - Finalization readiness (`getReportFinalApprovalReadiness` in `workflowCapabilities.ts`, `ReportWorkspacePage.tsx`) now requires a synchronized `waiting_for_approval` workflow, released worker (`worker_owner == null` and no running stage), the exact generated report, a single pending `final_approval_gate` checkpoint matching that stage, and an acknowledged valid reviewed snapshot. Confirmation rechecks workflow runs, report snapshot identity, and persisted `generate_report` lineage before ever allowing standalone finalization.
+  - Workspace polling (`shouldPollWorkflow` in `ProjectWorkspaceLayout.tsx`) continues through `waiting_for_approval` until worker lease release and running stages clear.
+  - Playwright Test 1 (`frontend/e2e/researchmind.spec.ts`) now sets a targeted `180_000` ms timeout (other tests retain `90_000` ms), polls backend readiness (`waiting_for_approval`, released worker, current eligible validated report), waits for frontend synchronization via `data-report-id`/`data-report-version`/`data-reviewed-snapshot` and enabled `Finalize Report` readiness, coordinates confirmation with `Promise.all` filtered by `POST` pathname, emits rich sanitized failure diagnostics, and verifies the latest `final_approval_gate` checkpoint reaches `approved` alongside `"Finalized (Immutable)"`.
+  - Isolated E2E runner (`frontend/e2e/run_e2e.py`) replaces `taskkill /T` with clean process termination and writes `test-artifacts/phase11r/e2e-summary.txt`. CI workflow (`.github/workflows/researchmind-regression.yml`) uploads `frontend/test-results/**/*.md`, `test-artifacts/phase11r/server.log`, `test-artifacts/phase11r/e2e-summary.txt` on failure, and writes `e2e-summary.txt` to `$GITHUB_STEP_SUMMARY`.
+- **Verified Locally After Final Code Edits:**
+  - `reportFinalApproval.test.tsx`: **10 passed (10)**
+  - Targeted Playwright scenario (`npm.cmd run test:e2e -- --grep "Autonomous run syncs"`) across **3 consecutive runs** on independent temporary DBs: **1 passed** cleanly in `31.5s`, `31.9s`, and `32.8s` (`0` flakiness).
+  - Full Vitest suite: **9 passed (9) files, 41 passed (41) tests** (`19.67s`, 0 warnings).
+  - Production TypeScript & Vite build: **Passed** (`4.17s`, main bundle `485.33 kB` / `137.89 kB` gzip).
+  - Full Playwright E2E suite: **5 passed (5) in `48.1s`** (`0` failed).
+  - Remote GitHub Actions re-verification remains **pending** an approved commit and push (`backend/` files were unmodified; Phase 11R offline backend `211 passed` remains unchanged).
+
+## Original closure record
+
 | Task | Priority | Status | Root cause / files inspected | Files modified / tests added | Tests executed / actual result | Remaining work / exact next command | Last updated (UTC date) |
 |---|---|---|---|---|---|---|---|
 | Baseline | P0 | FIXED_AND_VERIFIED | Git history, remediation reports and test harness | This tracker and `FINAL_CLOSURE_BASELINE.md` | 189 backend, 31 frontend, 3 browser passed; production build passed. See baseline for warnings and timings. | Baseline complete. | 2026-12-24T17:56Z |

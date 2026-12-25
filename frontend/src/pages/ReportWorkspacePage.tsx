@@ -23,7 +23,9 @@ import {
   generateReportOutline,
   getReportPrerequisites,
   getResearchReport,
+  getWorkflowLineage,
   listResearchReports,
+  listRequestWorkflows,
   regenerateReportSection,
   updateReportOutline,
   validateResearchReport,
@@ -31,6 +33,7 @@ import {
 import { useProjectWorkspace } from '../components/workspace/ProjectWorkspaceLayout';
 import { HumanInterventionModal } from '../components/workflow/HumanInterventionModal';
 import { isWorkflowLockActive, isWorkflowMutationBlocked } from '../utils/workflowLocks';
+import { getReportFinalApprovalReadiness } from '../utils/workflowCapabilities';
 import { isAbortError, isNotFoundError, toErrorMessage } from '../types/state';
 import { formatUnitRatioAsPercent, formatZeroToHundredScore } from '../utils/metricFormatters';
 import {
@@ -58,6 +61,33 @@ import {
 } from '../types/report';
 
 type ReportTab = 'reader' | 'outline' | 'edit' | 'validation' | 'exports';
+
+interface FinalApprovalReview {
+  reportId: string;
+  version: number;
+  snapshotHash: string;
+  runId: string | null;
+  warnings: string[];
+}
+
+const MANUSCRIPT_CHANGED = 'The manuscript changed. Review the current report and confirm again before finalizing.';
+const APPROVAL_UNVERIFIED = 'Could not verify final approval. Refresh approval status and try again.';
+
+function matchesReviewedManuscript(report: ResearchReportDetail, review: FinalApprovalReview) {
+  return report.id === review.reportId && report.report_version === review.version &&
+    report.reviewed_snapshot_hash === review.snapshotHash;
+}
+
+function reportApprovalBlock(report: ResearchReportDetail): string | undefined {
+  if (!report.is_current || report.is_stale) return 'Review the current, up-to-date report before finalizing.';
+  if (!/^[a-f0-9]{64}$/.test(report.reviewed_snapshot_hash)) return 'Reload the report to verify its reviewed snapshot.';
+  if (['finalized', 'cancelled', 'generating_sections'].includes(report.status)) {
+    return 'This report version is not available for finalization.';
+  }
+  if (report.latest_validation && !report.latest_validation.can_finalize) {
+    return 'Resolve the scientific validation failures before finalizing.';
+  }
+}
 
 const EXPORT_FORMATS: { format: ExportFormat; label: string }[] = [
   { format: 'pdf', label: 'Manuscript PDF' },
@@ -202,7 +232,7 @@ const SafeMarkdownBlock: React.FC<{ markdown: string }> = ({ markdown }) => {
 };
 
 export const ReportWorkspacePage: React.FC = () => {
-  const { project, workflow, workflowFetchError, artifactVersions, reloadProject } = useProjectWorkspace();
+  const { project, workflow, workflowFetchError, pollError, artifactVersions, reloadProject } = useProjectWorkspace();
   const { pushToast } = useToast();
   const locked = isWorkflowLockActive(workflow);
   const mutationBlocked = isWorkflowMutationBlocked(workflow, workflowFetchError);
@@ -227,10 +257,12 @@ export const ReportWorkspacePage: React.FC = () => {
   const [draftContent, setDraftContent] = useState('');
   const [editReason, setEditReason] = useState('');
   const [expandedClaimSectionIds, setExpandedClaimSectionIds] = useState<Record<string, boolean>>({});
-  const [acknowledgedSnapshot, setAcknowledgedSnapshot] = useState<string | null>(null);
-  const acknowledgeWarnings = Boolean(report && acknowledgedSnapshot === report.reviewed_snapshot_hash);
+  const [acknowledgment, setAcknowledgment] = useState<{ hash: string; warnings: string[] } | null>(null);
+  const warnings = report?.latest_validation?.warnings ?? [];
+  const acknowledgeWarnings = Boolean(report && acknowledgment?.hash === report.reviewed_snapshot_hash &&
+    warnings.every((warning) => acknowledgment.warnings.includes(warning)));
 
-  const [finalizeSnapshot, setFinalizeSnapshot] = useState<string | null>(null);
+  const [finalApprovalReview, setFinalApprovalReview] = useState<FinalApprovalReview | null>(null);
   const [interventionOpen, setInterventionOpen] = useState(false);
   const [interventionSectionKey, setInterventionSectionKey] = useState<string | undefined>(undefined);
 
@@ -308,6 +340,10 @@ export const ReportWorkspacePage: React.FC = () => {
 
   const isFinalized = report?.status === 'finalized';
   const currentSection = report?.sections.find((s) => s.id === selectedSectionId) || null;
+  const workflowApproval = report ? getReportFinalApprovalReadiness(workflow ? [workflow] : [], report.id) : null;
+  const approvalBlock = (workflowFetchError || pollError) ? APPROVAL_UNVERIFIED
+    : workflowApproval?.blockedReason || (report && reportApprovalBlock(report));
+  const warningBlock = warnings.length > 0 && !acknowledgeWarnings;
 
   const handleGenerateDraft = async () => {
     setBusy(true);
@@ -384,39 +420,65 @@ export const ReportWorkspacePage: React.FC = () => {
   };
 
   const handleFinalize = async () => {
-    if (!report) return;
-    if (report.reviewed_snapshot_hash !== finalizeSnapshot) {
-      setFinalizeSnapshot(null);
-      pushToast('The manuscript changed. Review the current report before finalizing.', 'info');
+    const review = finalApprovalReview;
+    if (!review || busy) return;
+    if (!report || !matchesReviewedManuscript(report, review)) {
+      setFinalApprovalReview(null);
+      pushToast(MANUSCRIPT_CHANGED, 'info');
       return;
     }
     setBusy(true);
-    const warningsList = acknowledgeWarnings ? report.latest_validation?.warnings || [] : [];
     try {
-      if (workflow?.status === 'waiting_for_approval' && workflow.checkpoints.some(
-        (checkpoint) => checkpoint.stage_key === 'final_approval_gate' && checkpoint.status === 'pending_approval',
-      )) {
-        await finalizeWorkflowReport(workflow.id, report.id, {
+      // Verify ownership and the reviewed manuscript from the server; the workspace may be between polls.
+      const [runs, current] = await Promise.all([
+        listRequestWorkflows(project.id),
+        getResearchReport(review.reportId),
+      ]).catch(() => { throw new Error(APPROVAL_UNVERIFIED); });
+      if (current.research_request_id !== project.id || !matchesReviewedManuscript(current, review) || !current.is_current) {
+        await loadReports();
+        throw new Error(MANUSCRIPT_CHANGED);
+      }
+      const reportBlock = reportApprovalBlock(current);
+      if (reportBlock) throw new Error(reportBlock);
+      if ((current.latest_validation?.warnings ?? []).some((warning) => !review.warnings.includes(warning))) {
+        await loadReports();
+        throw new Error('Scientific warnings changed. Review and acknowledge the current warnings before finalizing.');
+      }
+
+      const readiness = getReportFinalApprovalReadiness(runs, review.reportId);
+      if (readiness.blockedReason) throw new Error(readiness.blockedReason);
+      if (readiness.runId !== review.runId) {
+        throw new Error('Workflow ownership changed. Refresh approval status and review the report before confirming again.');
+      }
+
+      if (readiness.runId) {
+        await finalizeWorkflowReport(readiness.runId, review.reportId, {
           decision_by: 'researcher',
           notes: 'Finalized via Report Workspace',
-          expected_report_version: report.report_version,
-          expected_snapshot_hash: report.reviewed_snapshot_hash,
-          acknowledged_warnings: warningsList,
+          expected_report_version: review.version,
+          expected_snapshot_hash: review.snapshotHash,
+          acknowledged_warnings: review.warnings,
         });
       } else {
-        await finalizeResearchReport(report.id, {
-          acknowledged_warnings: warningsList,
+        // Superseded stage outputs can still have persisted workflow ownership.
+        const lineage = await Promise.all(runs.map((run) => getWorkflowLineage(run.id, 'generate_report')))
+          .catch(() => { throw new Error(APPROVAL_UNVERIFIED); });
+        if (lineage.some((records) => records.some((record) => record.artifact_id === review.reportId))) {
+          throw new Error('Workflow-owned reports require workflow final approval.');
+        }
+        await finalizeResearchReport(review.reportId, {
+          acknowledged_warnings: review.warnings,
           finalized_by: 'researcher',
         });
       }
       await reloadProject();
-      await loadReports(report.id);
-      pushToast(`Report v${report.report_version} finalized and locked.`, 'success');
+      await loadReports(review.reportId);
+      pushToast(`Report v${review.version} finalized and locked.`, 'success');
     } catch (e: unknown) {
       pushToast(e instanceof Error ? e.message : 'Finalization failed.', 'danger');
     } finally {
       setBusy(false);
-      setFinalizeSnapshot(null);
+      setFinalApprovalReview(null);
     }
   };
 
@@ -533,9 +595,21 @@ export const ReportWorkspacePage: React.FC = () => {
                 <Button
                   size="sm"
                   variant="success"
-                  disabled={busy || Boolean(report.latest_validation && !report.latest_validation.can_finalize)}
+                  disabled={busy || loading || Boolean(loadError || approvalBlock || warningBlock)}
+                  data-report-id={report.id}
+                  data-report-version={report.report_version}
+                  data-reviewed-snapshot={report.reviewed_snapshot_hash}
                   leftIcon={<Lock size={13} />}
-                   onClick={() => setFinalizeSnapshot(report.reviewed_snapshot_hash)}
+                  onClick={() => {
+                    if (!workflowApproval || workflowApproval.runId === undefined) return;
+                    setFinalApprovalReview({
+                      reportId: report.id,
+                      version: report.report_version,
+                      snapshotHash: report.reviewed_snapshot_hash,
+                      runId: workflowApproval.runId,
+                      warnings,
+                    });
+                  }}
                 >
                   Finalize Report
                 </Button>
@@ -555,6 +629,22 @@ export const ReportWorkspacePage: React.FC = () => {
           <Alert tone="warning" title="Draft Report — Validation & Final Approval Required">
             Exports produced prior to finalization are clearly marked as drafts. Run validation checks
             and approve finalization when ready.
+          </Alert>
+        )}
+        {report && !isFinalized && (approvalBlock || warningBlock) && (
+          <Alert
+            tone="info"
+            title="Finalization unavailable"
+            actions={approvalBlock && (
+              <Button size="sm" variant="secondary" disabled={busy || loading} onClick={async () => {
+                await reloadProject();
+                await loadReports();
+              }}>
+                Refresh approval status
+              </Button>
+            )}
+          >
+            {approvalBlock || 'Review and acknowledge the scientific warnings in Validation & Quality.'}
           </Alert>
         )}
       </Card>
@@ -979,7 +1069,10 @@ export const ReportWorkspacePage: React.FC = () => {
                           <input
                             type="checkbox"
                             checked={acknowledgeWarnings}
-                            onChange={(e) => setAcknowledgedSnapshot(e.target.checked ? report.reviewed_snapshot_hash : null)}
+                            onChange={(e) => setAcknowledgment(e.target.checked ? {
+                              hash: report.reviewed_snapshot_hash,
+                              warnings,
+                            } : null)}
                           />
                           Acknowledge these scientific warnings during finalization
                         </label>
@@ -1074,8 +1167,8 @@ export const ReportWorkspacePage: React.FC = () => {
       )}
 
       <ConfirmDialog
-        isOpen={finalizeSnapshot !== null}
-        onCancel={() => setFinalizeSnapshot(null)}
+        isOpen={finalApprovalReview !== null}
+        onCancel={() => setFinalApprovalReview(null)}
         onConfirm={() => void handleFinalize()}
         title="Finalize and lock this manuscript version?"
         message="Finalizing creates a permanently immutable snapshot of this report version. Future revisions will require generating a new version rather than modifying this snapshot."

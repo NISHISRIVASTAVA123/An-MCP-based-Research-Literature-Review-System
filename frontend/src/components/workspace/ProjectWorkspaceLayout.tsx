@@ -66,6 +66,13 @@ const WORKSPACE_TABS = [
   { to: 'report', label: 'Report', icon: FileText },
 ];
 
+function shouldPollWorkflow(run: WorkflowRun | null): boolean {
+  // The worker may publish the checkpoint before releasing its lease.
+  return Boolean(run && (isWorkflowActiveStatus(run.status) ||
+    (run.status === 'waiting_for_approval' &&
+      (run.worker_owner != null || run.stages.some((stage) => stage.status === 'running')))));
+}
+
 export const ProjectWorkspaceLayout: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
@@ -203,7 +210,7 @@ export const ProjectWorkspaceLayout: React.FC = () => {
         getWorkflowRun(runId, signal),
         listWorkflowEvents(runId, lastSeqRef.current, 200, signal),
       ]);
-      if (gen !== generationRef.current) return null;
+      if (gen !== generationRef.current || signal?.aborted) return null;
 
       const stageChanged =
         (runRes.stages || []).some((st) => {
@@ -236,7 +243,6 @@ export const ProjectWorkspaceLayout: React.FC = () => {
       const gen = generationRef.current;
       setLoading(true);
       setError(null);
-      setWorkflowFetchError(null);
       try {
         const reqData = await getResearchRequest(projectId, signal);
         if (gen !== generationRef.current) return;
@@ -258,6 +264,7 @@ export const ProjectWorkspaceLayout: React.FC = () => {
         setProject(reqData);
         projectRef.current = reqData;
         setWorkflowFetchError(wfErr);
+        if (!wfErr) setPollError(null);
 
         if (latestRun) {
           const isNewRun = workflowRef.current?.id !== latestRun.id;
@@ -349,11 +356,11 @@ export const ProjectWorkspaceLayout: React.FC = () => {
     };
   }, [projectId, loadWorkspace, setActiveProjectContext]);
 
-  const workflowActive = isWorkflowActiveStatus(workflow?.status);
+  const workflowNeedsPolling = shouldPollWorkflow(workflow);
 
   // Continuous project-scoped polling for active workflows EVEN WHEN drawer is closed (DEF-11-01 / DEF-11-02)
   useEffect(() => {
-    if (!workflow?.id || !workflowActive) return;
+    if (!workflow?.id || !workflowNeedsPolling) return;
 
     const runId = workflow.id;
     const gen = generationRef.current;
@@ -376,11 +383,11 @@ export const ProjectWorkspaceLayout: React.FC = () => {
       }
       pollInFlightRef.current = true;
       let nextDelay = basePollMs;
-      let stillActive = true;
+      let needsPolling = true;
       try {
         const latestRun = await syncWorkflowRunDetails(runId, drawerOpenRef.current, controller.signal, gen);
         if (latestRun) {
-          stillActive = isWorkflowActiveStatus(latestRun.status);
+          needsPolling = shouldPollWorkflow(latestRun);
           backoffRef.current = basePollMs;
           nextDelay = basePollMs;
         }
@@ -393,7 +400,7 @@ export const ProjectWorkspaceLayout: React.FC = () => {
         pollInFlightRef.current = false;
       }
 
-      if (!cancelled && stillActive && gen === generationRef.current) {
+      if (!cancelled && needsPolling && gen === generationRef.current) {
         scheduleNext(nextDelay);
       }
     };
@@ -405,7 +412,7 @@ export const ProjectWorkspaceLayout: React.FC = () => {
       controller.abort();
       if (timerId !== undefined) window.clearTimeout(timerId);
     };
-  }, [workflow?.id, workflowActive, basePollMs, syncWorkflowRunDetails]);
+  }, [workflow?.id, workflowNeedsPolling, basePollMs, syncWorkflowRunDetails]);
 
   const handleWorkflowSynced = useCallback(
     (updated: WorkflowRun) => {

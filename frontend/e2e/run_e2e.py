@@ -69,6 +69,7 @@ def run_browser_tests(runtime: Path, python: str, artifacts_dir: str, stubs_dir:
         cwd=runtime, check=True,
     )
     log_file = open(log_path, "w", encoding="utf-8")
+    summary_path = os.path.join(artifacts_dir, "e2e-summary.txt")
     server_proc = subprocess.Popen(
         [python, os.path.join(FRONTEND_DIR, "e2e", "start_isolated_backend.py")],
         cwd=runtime,
@@ -77,6 +78,8 @@ def run_browser_tests(runtime: Path, python: str, artifacts_dir: str, stubs_dir:
         stderr=subprocess.STDOUT,
         text=True,
     )
+    started_at = time.time()
+    playwright_rc = 1
     try:
         wait_for_health(port, server_proc)
         npx_cmd = "npx.cmd" if os.name == "nt" else "npx"
@@ -86,23 +89,31 @@ def run_browser_tests(runtime: Path, python: str, artifacts_dir: str, stubs_dir:
             env=env,
             check=False,
         )
-        return res.returncode
+        playwright_rc = res.returncode
+        return playwright_rc
     finally:
-        if server_proc.poll() is None:
-            if os.name == "nt":
-                # A Windows venv launcher may spawn the interpreter as a child.
-                subprocess.run(
-                    ["taskkill", "/T", "/F", "/PID", str(server_proc.pid)],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
-                )
-            else:
-                server_proc.terminate()
-        try:
-            server_proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            server_proc.kill()
-            server_proc.wait(timeout=5)
+        server_rc = server_proc.poll()
+        if server_rc is None:
+            server_proc.terminate()
+            try:
+                server_proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                server_proc.kill()
+                try:
+                    server_proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    pass
         log_file.close()
+        elapsed = time.time() - started_at
+        args_str = " ".join(sys.argv[1:]) if sys.argv[1:] else "(all specs)"
+        with open(summary_path, "w", encoding="utf-8") as sf:
+            sf.write(
+                f"Playwright Exit Code: {playwright_rc}\n"
+                f"Forwarded Args: {args_str}\n"
+                f"Isolated Backend Port: {port}\n"
+                f"Duration Seconds: {elapsed:.2f}\n"
+                f"Server Exit During Run: {server_rc}\n"
+            )
 
 
 if __name__ == "__main__":

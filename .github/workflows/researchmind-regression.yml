@@ -67,12 +67,23 @@ jobs:
       - name: Browser regression on isolated API and production frontend
         run: npm run test:e2e
         working-directory: frontend
+      - name: Write sanitized browser execution summary
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path test-artifacts/phase11r/e2e-summary.txt) {
+            "### Isolated E2E Execution Summary" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            Get-Content test-artifacts/phase11r/e2e-summary.txt | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: synthetic-browser-failures
           path: |
             frontend/test-results/**/*.png
+            frontend/test-results/**/*.md
             frontend/test-results/**/trace.zip
+            test-artifacts/phase11r/server.log
+            test-artifacts/phase11r/e2e-summary.txt
           if-no-files-found: ignore
           retention-days: 7

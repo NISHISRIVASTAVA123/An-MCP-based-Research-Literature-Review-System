@@ -12,10 +12,13 @@ The [initial baseline](FINAL_CLOSURE_BASELINE.md) recorded **189 backend**, **31
 
 | Suite | Passed | Failed | Skipped | Warnings | Tool-reported duration |
 |---|---:|---:|---:|---:|---:|
-| Backend, isolated full replay | 211 | 0 | 0 | 0 | 268.66 s |
-| Frontend Vitest | 31 | 0 | 0 | 0 | 9.81 s |
-| Production build | TypeScript and Vite | 0 | — | 0 | 18.38 s command; Vite 3.84 s |
-| Playwright Chromium | 5 | 0 | 0 | 0 unexpected | 46.9 s |
+| Backend, isolated full replay (`c2ea797` / unchanged `backend/`) | 211 | 0 | 0 | 0 | 268.66 s |
+| Frontend Vitest (post-CI-fix, incl. `reportFinalApproval.test.tsx`) | 41 | 0 | 0 | 0 | 19.67 s (`tests: 11.46 s`) |
+| Production build (`tsc && vite build`, post-CI-fix) | TypeScript and Vite | 0 | — | 0 | Vite 4.17 s |
+| Playwright Chromium full suite (post-CI-fix) | 5 | 0 | 0 | 0 unexpected | 48.1 s |
+| Playwright Chromium targeted repeat ×3 (`--grep Autonomous run syncs`) | 3 / 3 runs | 0 | 0 | 0 unexpected | 31.5 s, 31.9 s, 32.8 s |
+
+*(Distinction between local and remote CI verification: All post-fix suites above — 41 Vitest tests, TypeScript/Vite build, 3 consecutive targeted Chromium runs on independent temp databases, and all 5 Playwright E2E tests — passed locally against the final working tree. Remote GitHub Actions re-execution has not yet run because commit/push await explicit user approval.)*
 
 The backend replay ran twice through intermediate states (206 passed/1 failed; 208 passed/1 failed) — each failure was diagnosed, corrected and verified before the final 211-test pass. A second, fully clean checkout of the frontend (fresh `npm ci`) reproduced **31/31 Vitest passes** and the production build (Vite **4.21 s**), all with exit 0, validating the committed lockfile-based CI path. The Chromium suite passed twice consecutively after the last source change.
 
@@ -46,7 +49,7 @@ Review bindings distinguish reviewed manuscript content from its upstream scient
 ## Remaining limitations
 
 - **Live integration:** no new hosted LLM or live academic-provider requests were executed. Phase 10 live evidence remains historical; a fresh live smoke requires explicit authorization.
-- **Remote CI:** the GitHub Actions workflow is prepared and locally validated but has not executed on GitHub; it activates only after an approved push.
+- **Remote CI:** the GitHub Actions workflow has been updated with sanitized E2E diagnostics (`test-artifacts/phase11r/server.log`, `test-artifacts/phase11r/e2e-summary.txt`, `frontend/test-results/**/*.md`) and locally validated, but remote re-execution on GitHub Actions Run triggers only after an approved commit/push. The reviewed CI Run `51647753357` ZIP artifacts required authentication and could not be downloaded unauthenticated from this environment.
 - **Database engine:** verification used SQLite (WAL) exclusively. The PostgreSQL path was not exercised.
 - **Lease semantics:** fencing prevents stale commits but does not undo work completed under a valid lease before expiry; recovery reconciles persisted artifacts instead.
 - **Staged uploads:** a rollback leaves the staged copy available for retry until expiry; an interrupted upload can leave an unreferenced permanent file that never overwrites or duplicates persisted documents.

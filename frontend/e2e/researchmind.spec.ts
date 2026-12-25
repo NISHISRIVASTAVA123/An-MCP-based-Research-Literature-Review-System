@@ -41,6 +41,8 @@ test.describe('ResearchMind End-to-End Real Browser Verification (Scenarios 1-12
   test('Scenarios 1 & 3 & 6 & 7: Autonomous run syncs with drawer closed, HITL gap edit + PDF staging + recompute works', async ({
     page,
   }) => {
+    // Full workflow, PDF recompute, gap edits, and final approval on slower CI runners.
+    test.setTimeout(180_000);
     const guards = await attachRuntimeGuards(page);
 
     // Scenario 12 pre-check: Settings persistence -> Preferences flow to NewResearch
@@ -200,26 +202,143 @@ test.describe('ResearchMind End-to-End Real Browser Verification (Scenarios 1-12
 
     await sections.getByRole('link', { name: 'Report' }).click();
     const runList = `/api/research-requests/${projectId}/workflows`;
+    let readyRunId = '';
+    let targetReportId = '';
     await expect.poll(async () => {
       const [run] = await (await page.request.get(runList)).json();
-      return run.checkpoints.some((cp: { stage_key: string; status: string }) =>
-        cp.stage_key === 'final_approval_gate' && cp.status === 'pending_approval') && !run.worker_owner;
-    }, { timeout: 35_000 }).toBe(true);
+      if (!run || run.status !== 'waiting_for_approval' || run.worker_owner) return false;
+      if ((run.stages || []).some((st: { status: string }) => st.status === 'running')) return false;
+      const genStage = (run.stages || []).find((st: { stage_key: string }) => st.stage_key === 'generate_report');
+      if (
+        !genStage ||
+        !['completed', 'completed_with_warnings'].includes(genStage.status) ||
+        (genStage.output_artifact_ids || []).length !== 1
+      ) {
+        return false;
+      }
+      const finalStage = (run.stages || []).find((st: { stage_key: string }) => st.stage_key === 'final_approval_gate');
+      const pendingCps = (run.checkpoints || []).filter(
+        (cp: { stage_key: string; stage_execution_id?: string; status: string }) =>
+          cp.stage_key === 'final_approval_gate' &&
+          cp.stage_execution_id === finalStage?.id &&
+          cp.status === 'pending_approval'
+      );
+      if (finalStage?.status !== 'waiting_approval' || pendingCps.length !== 1) return false;
+      readyRunId = run.id;
+      targetReportId = genStage.output_artifact_ids[0];
+      return true;
+    }, { timeout: 45_000 }).toBe(true);
+
+    let targetReportVersion = 0;
+    let targetSnapshotHash = '';
+    await expect.poll(async () => {
+      const repRes = await page.request.get(`/api/reports/${targetReportId}`);
+      if (!repRes.ok()) return false;
+      const rep = await repRes.json();
+      if (
+        !rep.is_current ||
+        rep.is_stale ||
+        !/^[a-f0-9]{64}$/.test(rep.reviewed_snapshot_hash || '') ||
+        (rep.latest_validation && !rep.latest_validation.can_finalize)
+      ) {
+        return false;
+      }
+      targetReportVersion = rep.report_version;
+      targetSnapshotHash = rep.reviewed_snapshot_hash;
+      return true;
+    }, { timeout: 30_000 }).toBe(true);
+
+    const finalizeButton = page.getByRole('button', { name: 'Finalize Report', exact: true });
+    await expect(page.getByText(/Awaiting Approval/i).first()).toBeVisible();
+    await expect(finalizeButton).toHaveAttribute('data-report-id', targetReportId);
+    await expect(finalizeButton).toHaveAttribute('data-report-version', String(targetReportVersion));
+    await expect(finalizeButton).toHaveAttribute('data-reviewed-snapshot', targetSnapshotHash);
+    await expect(page.getByText(/Waiting for the workflow/i)).not.toBeVisible();
+
     await page.getByRole('tab', { name: /Validation & Quality/i }).click();
     await expect(page.getByText('10000%', { exact: true }).first()).not.toBeVisible();
     const acknowledge = page.getByLabel(/Acknowledge these scientific warnings/i);
     if (await acknowledge.isVisible()) await acknowledge.check();
-    await page.getByRole('button', { name: 'Finalize Report', exact: true }).click();
-    const approval = page.waitForResponse((res) => /\/workflows\/[^/]+\/reports\/[^/]+\/finalize$/.test(res.url()));
-    await page.getByRole('dialog', { name: /Finalize and lock/i })
-      .getByRole('button', { name: 'Finalize Report', exact: true }).click();
-    const finalized = await approval;
-    expect(finalized.ok(), await finalized.text()).toBe(true);
+    await expect(finalizeButton).toBeEnabled();
+
+    const expectedPath = `/api/workflows/${readyRunId}/reports/${targetReportId}/finalize`;
+    const capturedFinalizations: Array<{ pathname: string; status: number; error: string }> = [];
+    const onFinalizeResponse = async (res: import('@playwright/test').Response) => {
+      if (res.request().method() !== 'POST') return;
+      const pathname = new URL(res.url()).pathname;
+      if (/^\/api\/(?:workflows\/[^/]+\/)?reports\/[^/]+\/finalize$/.test(pathname)) {
+        let error = '';
+        if (!res.ok()) {
+          error = (await res.text().catch(() => '')).slice(0, 300);
+        }
+        capturedFinalizations.push({ pathname, status: res.status(), error });
+      }
+    };
+    page.on('response', onFinalizeResponse);
+
+    await finalizeButton.click();
+    const confirmDialog = page.getByRole('dialog', { name: /Finalize and lock/i });
+    await expect(confirmDialog).toBeVisible();
+    const confirmButton = confirmDialog.getByRole('button', { name: 'Finalize Report', exact: true });
+
+    let finalized: import('@playwright/test').Response;
+    try {
+      const [res] = await Promise.all([
+        page.waitForResponse(
+          (res) => res.request().method() === 'POST' && new URL(res.url()).pathname === expectedPath,
+          { timeout: 30_000 }
+        ),
+        confirmButton.click(),
+      ]);
+      finalized = res;
+    } catch (err) {
+      const [latestRun] = await (await page.request.get(runList)).json().catch(() => [null]);
+      const latestReport = await (await page.request.get(`/api/reports/${targetReportId}`)).json().catch(() => null);
+      const pendingCp = (latestRun?.checkpoints || []).find(
+        (cp: { stage_key: string }) => cp.stage_key === 'final_approval_gate'
+      );
+      const visibleAlerts = await page.locator('[role="alert"], [role="status"]').allTextContents().catch(() => []);
+      throw new Error(
+        `Workflow finalization failed diagnostic summary: ${err instanceof Error ? err.message : String(err)}\n` +
+        `  workflow_status=${latestRun?.status} worker_owner=${latestRun?.worker_owner} pending_checkpoint=${pendingCp?.status}\n` +
+        `  report_id=${latestReport?.id} report_version=${latestReport?.report_version} snapshot=${latestReport?.reviewed_snapshot_hash}\n` +
+        `  expected_path=${expectedPath} captured=${JSON.stringify(capturedFinalizations)}\n` +
+        `  visible_notifications=${JSON.stringify(visibleAlerts.map((t) => t.slice(0, 160)))}`
+      );
+    } finally {
+      page.off('response', onFinalizeResponse);
+    }
+
+    expect(capturedFinalizations.map((c) => c.pathname)).toEqual([expectedPath]);
+    expect(finalized.ok(), `Status ${finalized.status()}: ${await finalized.text()}`).toBe(true);
     expect(finalized.request().postDataJSON()).toMatchObject({
-      expected_report_version: expect.any(Number),
-      expected_snapshot_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+      expected_report_version: targetReportVersion,
+      expected_snapshot_hash: targetSnapshotHash,
     });
+    const finalizedPayload = await finalized.json();
+    expect(finalizedPayload).toMatchObject({
+      report_id: targetReportId,
+      report_version: targetReportVersion,
+      status: 'finalized',
+      workflow_run_id: readyRunId,
+    });
+    expect(String(finalizedPayload.workflow_status || '')).toMatch(/^completed/);
+
     await expect(page.getByText(/finalized and locked/i)).toBeVisible();
+    await expect(page.getByText(/Finalized \(Immutable\)/i)).toBeVisible();
+    await expect.poll(async () => {
+      const [run] = await (await page.request.get(runList)).json();
+      const finalStage = (run?.stages || []).find(
+        (s: { stage_key: string }) => s.stage_key === 'final_approval_gate'
+      );
+      const matchingCps = (run?.checkpoints || []).filter(
+        (c: { stage_key: string; stage_execution_id?: string }) =>
+          c.stage_key === 'final_approval_gate' && c.stage_execution_id === finalStage?.id
+      );
+      const cp = matchingCps.at(-1);
+      const anyPending = matchingCps.some((c: { status: string }) => c.status === 'pending_approval');
+      return `${run?.status}|${cp?.status}|pending=${anyPending}`;
+    }).toMatch(/^completed.*\|approved\|pending=false$/);
     guards.assertClean();
   });
 
