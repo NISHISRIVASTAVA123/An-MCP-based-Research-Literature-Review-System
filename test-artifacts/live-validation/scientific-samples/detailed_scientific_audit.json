@@ -1,0 +1,1593 @@
+{
+  "production_db_requests_count": 23,
+  "exports": [
+    {
+      "format": "markdown",
+      "status": "completed",
+      "file_name": "Autonomous_Literature_Review_Research_v1_APA.md",
+      "file_size_bytes": 39123,
+      "exists": true,
+      "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\report-exports\\45fc2a50-1586-4bdd-ba6f-b63ac8999e99\\Autonomous_Literature_Review_Research_v1_APA.md",
+      "error": null
+    },
+    {
+      "format": "html",
+      "status": "completed",
+      "file_name": "Autonomous_Literature_Review_Research_v1_APA.html",
+      "file_size_bytes": 279120,
+      "exists": true,
+      "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\report-exports\\45fc2a50-1586-4bdd-ba6f-b63ac8999e99\\Autonomous_Literature_Review_Research_v1_APA.html",
+      "error": null
+    },
+    {
+      "format": "pdf",
+      "status": "completed",
+      "file_name": "Autonomous_Literature_Review_Research_v1_APA.pdf",
+      "file_size_bytes": 9051137,
+      "exists": true,
+      "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\report-exports\\45fc2a50-1586-4bdd-ba6f-b63ac8999e99\\Autonomous_Literature_Review_Research_v1_APA.pdf",
+      "error": null
+    },
+    {
+      "format": "docx",
+      "status": "completed",
+      "file_name": "Autonomous_Literature_Review_Research_v1_APA.docx",
+      "file_size_bytes": 11874,
+      "exists": true,
+      "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\report-exports\\45fc2a50-1586-4bdd-ba6f-b63ac8999e99\\Autonomous_Literature_Review_Research_v1_APA.docx",
+      "error": null
+    },
+    {
+      "format": "audit_json",
+      "status": "completed",
+      "file_name": "Autonomous_Literature_Review_Research_v1_APA.audit.json",
+      "file_size_bytes": 30056,
+      "exists": true,
+      "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\report-exports\\45fc2a50-1586-4bdd-ba6f-b63ac8999e99\\Autonomous_Literature_Review_Research_v1_APA.audit.json",
+      "error": null
+    },
+    {
+      "format": "audit_markdown",
+      "status": "completed",
+      "file_name": "Autonomous_Literature_Review_Research_v1_APA.audit.md",
+      "file_size_bytes": 16182,
+      "exists": true,
+      "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\report-exports\\45fc2a50-1586-4bdd-ba6f-b63ac8999e99\\Autonomous_Literature_Review_Research_v1_APA.audit.md",
+      "error": null
+    },
+    {
+      "format": "audit_pdf",
+      "status": "completed",
+      "file_name": "Autonomous_Literature_Review_Research_v1_APA.audit.pdf",
+      "file_size_bytes": 276201,
+      "exists": true,
+      "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\report-exports\\45fc2a50-1586-4bdd-ba6f-b63ac8999e99\\Autonomous_Literature_Review_Research_v1_APA.audit.pdf",
+      "error": null
+    }
+  ],
+  "initial_papers": [
+    {
+      "id": "paper_43c7129d92c16b01ad79452a",
+      "title": "Causality Learning: A New Perspective for Interpretable Machine Learning",
+      "year": 2020,
+      "doi": null,
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "arxiv"
+      ],
+      "screening_decision": "needs_human_review",
+      "screening_reason": "Partial concept overlap detected. Abstract requires human review to confirm thematic alignment.",
+      "confidence_score": 0.5
+    },
+    {
+      "id": "doi_a3ffb47af8e07598899841fa",
+      "title": "Explainability Is in the Mind of the Beholder: Establishing the Foundations of Explainable Artificial Intelligence",
+      "year": 2021,
+      "doi": "10.48550/arxiv.2112.14466",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "openalex",
+        "arxiv"
+      ],
+      "screening_decision": "needs_human_review",
+      "screening_reason": "Partial concept overlap detected. Abstract requires human review to confirm thematic alignment.",
+      "confidence_score": 0.5
+    },
+    {
+      "id": "doi_4f6c70df90d2efb838926ab3",
+      "title": "Levels of explainable artificial intelligence for human-aligned conversational explanations",
+      "year": 2021,
+      "doi": "10.1016/j.artint.2021.103525",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "arxiv"
+      ],
+      "screening_decision": "needs_human_review",
+      "screening_reason": "Partial concept overlap detected. Abstract requires human review to confirm thematic alignment.",
+      "confidence_score": 0.5
+    },
+    {
+      "id": "doi_f29096261d997c32e5018d4f",
+      "title": "Interpretable Machine Learning in Athletics for Injury Risk Prediction",
+      "year": 2023,
+      "doi": "10.1201/9781003333425-13",
+      "has_abstract": false,
+      "has_pdf_url": false,
+      "sources": [
+        "crossref"
+      ],
+      "screening_decision": "excluded",
+      "screening_reason": "Publication type 'book-chapter' does not match requested publication types: journal, conference, review, preprint.",
+      "confidence_score": 0.9
+    },
+    {
+      "id": "doi_b821b57250ae23191b8f93b2",
+      "title": "Federated Learning and Explainable AI in Healthcare",
+      "year": 2023,
+      "doi": "10.1201/9781003333425-14",
+      "has_abstract": false,
+      "has_pdf_url": false,
+      "sources": [
+        "crossref"
+      ],
+      "screening_decision": "excluded",
+      "screening_reason": "Publication type 'book-chapter' does not match requested publication types: journal, conference, review, preprint.",
+      "confidence_score": 0.9
+    },
+    {
+      "id": "doi_9f1a8fa5fde65fdcdb002a93",
+      "title": "Cracking the Chronic Pain code: A scoping review of Artificial Intelligence in Chronic Pain research",
+      "year": 2024,
+      "doi": "10.1016/j.artmed.2024.102849",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": "needs_human_review",
+      "screening_reason": "Partial concept overlap detected. Abstract requires human review to confirm thematic alignment.",
+      "confidence_score": 0.5
+    },
+    {
+      "id": "doi_41d0a7364591f143e98bb56e",
+      "title": "Comprehensible Artificial Intelligence on Knowledge Graphs: A survey",
+      "year": 2024,
+      "doi": "10.1016/j.websem.2023.100806",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "arxiv"
+      ],
+      "screening_decision": "needs_human_review",
+      "screening_reason": "Partial concept overlap detected. Abstract requires human review to confirm thematic alignment.",
+      "confidence_score": 0.5
+    },
+    {
+      "id": "doi_92bc0a47bb8908792adadeb4",
+      "title": "Explainable AI in Healthcare: Enhancing Trust through Interpretable Machine Learning Models",
+      "year": 2025,
+      "doi": "10.63665/ijmlaidse.v1i1.03",
+      "has_abstract": true,
+      "has_pdf_url": false,
+      "sources": [
+        "crossref"
+      ],
+      "screening_decision": "included",
+      "screening_reason": "Satisfies topic relevance (50% concept overlap), aligns with research objective and timeframe.",
+      "confidence_score": 0.825
+    },
+    {
+      "id": "doi_180986504d4ccf4b088ea6d7",
+      "title": "Explainable AI for Pancreatic Cancer Prediction and Survival Prognosis: An Interpretable Deep Learning and Machine Learning Approach",
+      "year": 2025,
+      "doi": "10.31449/inf.v48i4.5151",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "crossref"
+      ],
+      "screening_decision": "included",
+      "screening_reason": "Satisfies topic relevance (75% concept overlap), aligns with research objective and timeframe.",
+      "confidence_score": 0.8875
+    },
+    {
+      "id": "paper_5b8a19f79410101526fbad79",
+      "title": "Imputation Uncertainty in Interpretable Machine Learning Methods",
+      "year": 2025,
+      "doi": null,
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "arxiv"
+      ],
+      "screening_decision": "excluded",
+      "screening_reason": "Insufficient thematic relevance: paper content exhibits less than 20% vocabulary overlap with research topic.",
+      "confidence_score": 0.8
+    },
+    {
+      "id": "paper_dbb70de3cfe47cc86a525a12",
+      "title": "Interpretable Machine Learning in Physics: A Review",
+      "year": 2025,
+      "doi": null,
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "arxiv"
+      ],
+      "screening_decision": "needs_human_review",
+      "screening_reason": "Partial concept overlap detected. Abstract requires human review to confirm thematic alignment.",
+      "confidence_score": 0.5
+    },
+    {
+      "id": "doi_5115eb566c4f982e3bc31dac",
+      "title": "Artificial Intelligence in Finance: A Systematic Review of Applications, Challenges, and Future Research Directions (2010\u20132025)",
+      "year": 2026,
+      "doi": "10.12688/f1000research.184681.1",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": "included",
+      "screening_reason": "Satisfies topic relevance (50% concept overlap), aligns with research objective and timeframe.",
+      "confidence_score": 0.825
+    },
+    {
+      "id": "doi_b0d0977893a47c351af2b3b4",
+      "title": "Artificial intelligence and research integrity in reproductive medicine: reproducibility, transparency, accountability, and responsible translation",
+      "year": 2026,
+      "doi": "10.1186/s12958-026-01628-8",
+      "has_abstract": true,
+      "has_pdf_url": false,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": "included",
+      "screening_reason": "Satisfies topic relevance (50% concept overlap), aligns with research objective and timeframe.",
+      "confidence_score": 0.825
+    }
+  ],
+  "counterevidence_papers": [
+    {
+      "id": "doi_82dfda0ad6e8ed873a6efe5a",
+      "title": "Deep Transfer Learning in Diagnosing Leukemia in Blood Cells",
+      "year": 2020,
+      "doi": "10.3390/computers9020029",
+      "has_abstract": true,
+      "has_pdf_url": false,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_a27fea7c95608d7a5d43f7e3",
+      "title": "An accurate and transferable machine learning potential for carbon",
+      "year": 2020,
+      "doi": "10.1063/5.0005084",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_080cea13f2166d2c0804c79b",
+      "title": "Towards Out-Of-Distribution Generalization: A Survey",
+      "year": 2021,
+      "doi": "10.48550/arxiv.2108.13624",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_026f54fd51061910201f9531",
+      "title": "Transfer Learning in Breast Cancer Diagnoses via Ultrasound Imaging",
+      "year": 2021,
+      "doi": "10.3390/cancers13040738",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_14c37c4206eedcbaf79dff50",
+      "title": "Assaying Out-Of-Distribution Generalization in Transfer Learning",
+      "year": 2022,
+      "doi": "10.52202/068431-0521",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_3e62180f52f5834a6c29554f",
+      "title": "Domain Generalization: A Survey",
+      "year": 2022,
+      "doi": "10.1109/tpami.2022.3195549",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_6ffa869b9e142712d14b6015",
+      "title": "Uncertainty Modeling for Out-of-Distribution Generalization",
+      "year": 2022,
+      "doi": "10.48550/arxiv.2202.03958",
+      "has_abstract": true,
+      "has_pdf_url": false,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_8cb70e3dc81602ac1293be0b",
+      "title": "Generalizing to Unseen Domains: A Survey on Domain Generalization",
+      "year": 2022,
+      "doi": "10.1109/tkde.2022.3178128",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_9e08441681fdf36a655edcd8",
+      "title": "Quantitative measures used in empirical evaluations of mental health policy implementation: A systematic review",
+      "year": 2022,
+      "doi": "10.1177/26334895221141116",
+      "has_abstract": true,
+      "has_pdf_url": false,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_cf6ff1de6dc18d8acb98e5e9",
+      "title": "Four Papers in Empirical Economics",
+      "year": 2023,
+      "doi": "10.22215/etd/2023-15697",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_a871205d7f78596ded9d3f30",
+      "title": "On the Importance of Attention and Augmentations for Hypothesis Transfer in Domain Adaptation and Generalization",
+      "year": 2023,
+      "doi": "10.3390/s23208409",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "semantic_scholar"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_cbb5619a6da8eecbfa708c87",
+      "title": "An Intelligent Attention-Based Transfer Learning Model for Accurate Differentiation of Bone Marrow Stains to Diagnose Hematological Disorder",
+      "year": 2023,
+      "doi": "10.3390/life13102091",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_5b3385e0f5cd5d82c8bb00e9",
+      "title": "Implementation of Machine Learning Applications in Health Care Organizations: Systematic Review of Empirical Studies",
+      "year": 2024,
+      "doi": "10.2196/55897",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_d82756cdb33c62dc9be5489d",
+      "title": "Can Large Language Models Provide Useful Feedback on Research Papers? A Large-Scale Empirical Analysis",
+      "year": 2024,
+      "doi": "10.1056/aioa2400196",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_a574105b4fd72534657b66d7",
+      "title": "Adaptive Meta-Domain Transfer Learning (AMDTL): A Novel Approach for Knowledge Transfer in AI",
+      "year": 2024,
+      "doi": "10.48550/arxiv.2409.06800",
+      "has_abstract": true,
+      "has_pdf_url": false,
+      "sources": [
+        "semantic_scholar"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_e2c62e6b1db3fd7ab6a2f975",
+      "title": "Employing deep learning and transfer learning for accurate brain tumor detection",
+      "year": 2024,
+      "doi": "10.1038/s41598-024-57970-7",
+      "has_abstract": true,
+      "has_pdf_url": false,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_69b77dd026a022829ff9da35",
+      "title": "Empirical Study of Robotic Process Automation: Implementation and Evaluation",
+      "year": 2025,
+      "doi": "10.1155/hbe2/2876164",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "openalex"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_bd05fdc9d377f3785848f7c7",
+      "title": "On the Mechanisms of Adversarial Data Augmentation for Robust and Adaptive Transfer Learning",
+      "year": 2025,
+      "doi": "10.48550/arxiv.2505.12681",
+      "has_abstract": true,
+      "has_pdf_url": false,
+      "sources": [
+        "semantic_scholar"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "doi_07ab6e1d766b2ec4577aaab8",
+      "title": "Reinforced Multi-Source Transformer-LSTM Domain Alignment Framework for Cross-Session EEG Emotion Generalization",
+      "year": 2026,
+      "doi": "10.47392/irjaeh.2026.0175",
+      "has_abstract": true,
+      "has_pdf_url": true,
+      "sources": [
+        "semantic_scholar"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    },
+    {
+      "id": "paper_eb570c531ee9c8d7c7b3923d",
+      "title": "Learning to Select Source Domains: Proxy-Rewarded Policy Optimization for Molecular OOD Generalization",
+      "year": 2026,
+      "doi": null,
+      "has_abstract": true,
+      "has_pdf_url": false,
+      "sources": [
+        "semantic_scholar"
+      ],
+      "screening_decision": null,
+      "screening_reason": null,
+      "confidence_score": null
+    }
+  ],
+  "fulltext_docs": [
+    {
+      "id": "e59ac52f-999d-4a98-b44e-9d2d41eb93e9",
+      "paper_id": "doi_a3ffb47af8e07598899841fa",
+      "title": "Explainability Is in the Mind of the Beholder: Establishing the Foundations of Explainable Artificial Intelligence",
+      "source_type": "arxiv_direct",
+      "page_count": 26,
+      "extraction_status": "success",
+      "file_size_bytes": 1127779
+    },
+    {
+      "id": "ea123622-c4d3-4815-9f48-ed9efdd9cb6e",
+      "paper_id": "paper_43c7129d92c16b01ad79452a",
+      "title": "Causality Learning: A New Perspective for Interpretable Machine Learning",
+      "source_type": "arxiv_direct",
+      "page_count": 8,
+      "extraction_status": "success",
+      "file_size_bytes": 384611
+    }
+  ],
+  "passage_stats": {
+    "total": 63,
+    "by_category": {
+      "finding": 14,
+      "methodology": 20,
+      "metric": 1,
+      "objective": 10,
+      "future_work": 12,
+      "limitation": 6
+    },
+    "with_page_number": 27,
+    "with_section_heading": 63,
+    "by_paper_origin_and_scope": {
+      "abstract_only": 36,
+      "full_text": 27
+    },
+    "sample_fulltext_passages": [
+      {
+        "paper_title": "Explainability Is in the Mind of the Beholder: Establishing the Foundations of Explainable",
+        "category": "finding",
+        "page_number": 1,
+        "section_heading": "Preamble",
+        "verification_status": "machine_extracted",
+        "statement": "We then employ this conceptualisation to revisit strategies for evaluating explainability as well as the much disputed trade-off between transparency and predictive power, includin"
+      },
+      {
+        "paper_title": "Explainability Is in the Mind of the Beholder: Establishing the Foundations of Explainable",
+        "category": "finding",
+        "page_number": 3,
+        "section_heading": "Preamble",
+        "verification_status": "machine_extracted",
+        "statement": "Creating a faithful post-hoc explainer requires navigating multiple trade-offs reflected in choosing specific components of otherwise highly-modular explainability framework and pa"
+      },
+      {
+        "paper_title": "Explainability Is in the Mind of the Beholder: Establishing the Foundations of Explainable",
+        "category": "finding",
+        "page_number": 4,
+        "section_heading": "Preamble",
+        "verification_status": "machine_extracted",
+        "statement": "4 Kacper Sokol and Peter Flach us to revisit the disputed transparency\u2013predictive power trade-off and assess benefits of interpretability that go beyond understanding of predictive"
+      },
+      {
+        "paper_title": "Explainability Is in the Mind of the Beholder: Establishing the Foundations of Explainable",
+        "category": "finding",
+        "page_number": 14,
+        "section_heading": "Preamble",
+        "verification_status": "machine_extracted",
+        "statement": "Fictitious depiction of the anecdotal trade-off between trans- parency and predictive power of AI systems [44]."
+      },
+      {
+        "paper_title": "Explainability Is in the Mind of the Beholder: Establishing the Foundations of Explainable",
+        "category": "finding",
+        "page_number": 14,
+        "section_heading": "Preamble",
+        "verification_status": "machine_extracted",
+        "statement": "This trade-off has been reiterated in the DARPA XAI program\u2019s Broad Agency Announcement [44] and supported by an appealing graph reproduced in Figure 1."
+      }
+    ],
+    "sample_abstract_passages": [
+      {
+        "paper_title": "Explainable AI for Pancreatic Cancer Prediction and Survival Prognosis: An Interpretable D",
+        "category": "finding",
+        "page_number": null,
+        "section_heading": "Abstract",
+        "verification_status": "machine_extracted",
+        "statement": "This study holds immense potential to aid healthcare professionals in diagnosis, prognosis, and personalized treatment strategies, contributing to enhanced patient outcomes in the "
+      },
+      {
+        "paper_title": "Explainable AI for Pancreatic Cancer Prediction and Survival Prognosis: An Interpretable D",
+        "category": "methodology",
+        "page_number": null,
+        "section_heading": "Abstract",
+        "verification_status": "machine_extracted",
+        "statement": "DenseNet: Named algorithm/technique evaluated: By leveraging CT images with Deep learning models such as Convolutional Neural Networks, VGG-16 and DenseNet-201, effective diagnosis"
+      },
+      {
+        "paper_title": "Explainable AI for Pancreatic Cancer Prediction and Survival Prognosis: An Interpretable D",
+        "category": "methodology",
+        "page_number": null,
+        "section_heading": "Abstract",
+        "verification_status": "machine_extracted",
+        "statement": "XAI: Named algorithm/technique evaluated: To address this, Explainable Artificial Intelligence (XAI) has gained traction, aiming to create transparent AI systems."
+      },
+      {
+        "paper_title": "Explainable AI for Pancreatic Cancer Prediction and Survival Prognosis: An Interpretable D",
+        "category": "metric",
+        "page_number": null,
+        "section_heading": "Abstract",
+        "verification_status": "machine_extracted",
+        "statement": "Accuracy: 95% (DenseNet-201 outperformed the other models in terms of accuracy and interpretability with a predictive accuracy of 95%.)"
+      },
+      {
+        "paper_title": "Explainable AI for Pancreatic Cancer Prediction and Survival Prognosis: An Interpretable D",
+        "category": "objective",
+        "page_number": null,
+        "section_heading": "Abstract",
+        "verification_status": "machine_extracted",
+        "statement": "In this study, we propose a comprehensive approach that combines the power of Deep Learning for pancreatic cancer detection using Computed Tomography (CT) images and Machine Learni"
+      }
+    ]
+  },
+  "themes_count": 7,
+  "candidate_gaps": [
+    {
+      "id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "title": "Out-of-Distribution Generalization & Domain Transfer Gap",
+      "category": "generalisation_gap",
+      "description": "Across 2 of 4 retrieved papers, empirical validation is largely confined to in-domain benchmark distributions. Authors explicitly report degraded stability or unverified generalization when deployed on unseen data regimes.",
+      "scope": "Subset of 4 analyzed studies",
+      "supporting_paper_ids": [
+        "doi_b0d0977893a47c351af2b3b4",
+        "doi_5115eb566c4f982e3bc31dac"
+      ]
+    },
+    {
+      "id": "7b5a5d1c-5133-435d-8704-c5b4b26ce0ed",
+      "title": "Underexplored Evaluation of DenseNet on Unspecified Dataset Benchmark",
+      "category": "dataset_or_benchmark_gap",
+      "description": "While DenseNet is adopted across 1 papers, and Unspecified Dataset serves as a standard benchmark in 2 papers, none of the 4 retrieved publications evaluate DenseNet directly against Unspecified Dataset.",
+      "scope": "Subset of 4 analyzed studies",
+      "supporting_paper_ids": [
+        "doi_b0d0977893a47c351af2b3b4",
+        "doi_92bc0a47bb8908792adadeb4",
+        "doi_180986504d4ccf4b088ea6d7"
+      ]
+    },
+    {
+      "id": "303d70c2-7997-4650-bac3-17f0d859599a",
+      "title": "Future Research Gap: This review examines the evolving role of AI in finance by",
+      "category": "methodological_gap",
+      "description": "Authors in the analyzed literature explicitly identify 'This review examines the evolving role of AI in finance by synthesizing empirical evidence on applications, be...' as an open, unresolved research trajectory requiring systematic investigation.",
+      "scope": "Subset of 4 analyzed studies",
+      "supporting_paper_ids": [
+        "doi_5115eb566c4f982e3bc31dac"
+      ]
+    }
+  ],
+  "ce_queries": [
+    {
+      "db": "openalex",
+      "type": "direct_counter",
+      "status": "success",
+      "results": 5,
+      "query": "Out-of-Distribution Generalization Domain Transfer implementation evaluation",
+      "err": null
+    },
+    {
+      "db": "semantic_scholar",
+      "type": "methodology_application",
+      "status": "success",
+      "results": 5,
+      "query": "Out-of-Distribution Generalization Domain Transfer framework benchmark",
+      "err": null
+    },
+    {
+      "db": "arxiv",
+      "type": "newer_publications",
+      "status": "empty_results",
+      "results": 0,
+      "query": "advances in Out-of-Distribution Generalization Domain Transfer recent results",
+      "err": null
+    },
+    {
+      "db": "openalex",
+      "type": "direct_counter",
+      "status": "success",
+      "results": 5,
+      "query": "Across retrieved papers empirical implementation evaluation",
+      "err": null
+    },
+    {
+      "db": "semantic_scholar",
+      "type": "methodology_application",
+      "status": "rate_limited",
+      "results": 0,
+      "query": "Across retrieved papers empirical framework benchmark",
+      "err": "[SEMANTIC_SCHOLAR] Rate limit exceeded (HTTP 429)"
+    },
+    {
+      "db": "arxiv",
+      "type": "newer_publications",
+      "status": "empty_results",
+      "results": 0,
+      "query": "advances in Across retrieved papers empirical recent results",
+      "err": null
+    },
+    {
+      "db": "openalex",
+      "type": "direct_counter",
+      "status": "success",
+      "results": 5,
+      "query": "Authors accurately diagnosed transfer implementation evaluation",
+      "err": null
+    },
+    {
+      "db": "semantic_scholar",
+      "type": "methodology_application",
+      "status": "failed",
+      "results": 0,
+      "query": "Authors accurately diagnosed transfer framework benchmark",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "arxiv",
+      "type": "newer_publications",
+      "status": "failed",
+      "results": 0,
+      "query": "advances in Authors accurately diagnosed transfer recent results",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "openalex",
+      "type": "direct_counter",
+      "status": "failed",
+      "results": 0,
+      "query": "Underexplored Evaluation DenseNet Unspecified implementation evaluation",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "semantic_scholar",
+      "type": "methodology_application",
+      "status": "failed",
+      "results": 0,
+      "query": "Underexplored Evaluation DenseNet Unspecified framework benchmark",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "arxiv",
+      "type": "newer_publications",
+      "status": "failed",
+      "results": 0,
+      "query": "advances in Underexplored Evaluation DenseNet Unspecified recent results",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "openalex",
+      "type": "direct_counter",
+      "status": "failed",
+      "results": 0,
+      "query": "While DenseNet adopted across implementation evaluation",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "semantic_scholar",
+      "type": "methodology_application",
+      "status": "failed",
+      "results": 0,
+      "query": "While DenseNet adopted across framework benchmark",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "arxiv",
+      "type": "newer_publications",
+      "status": "failed",
+      "results": 0,
+      "query": "advances in While DenseNet adopted across recent results",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "openalex",
+      "type": "direct_counter",
+      "status": "failed",
+      "results": 0,
+      "query": "Unspecified Dataset compatible input implementation evaluation",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "semantic_scholar",
+      "type": "methodology_application",
+      "status": "failed",
+      "results": 0,
+      "query": "Unspecified Dataset compatible input framework benchmark",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "arxiv",
+      "type": "newer_publications",
+      "status": "failed",
+      "results": 0,
+      "query": "advances in Unspecified Dataset compatible input recent results",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "openalex",
+      "type": "direct_counter",
+      "status": "failed",
+      "results": 0,
+      "query": "Future review examines evolving implementation evaluation",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "semantic_scholar",
+      "type": "methodology_application",
+      "status": "failed",
+      "results": 0,
+      "query": "Future review examines evolving framework benchmark",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "arxiv",
+      "type": "newer_publications",
+      "status": "failed",
+      "results": 0,
+      "query": "advances in Future review examines evolving recent results",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "openalex",
+      "type": "direct_counter",
+      "status": "failed",
+      "results": 0,
+      "query": "Authors analyzed explicitly identify implementation evaluation",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "semantic_scholar",
+      "type": "methodology_application",
+      "status": "failed",
+      "results": 0,
+      "query": "Authors analyzed explicitly identify framework benchmark",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "arxiv",
+      "type": "newer_publications",
+      "status": "failed",
+      "results": 0,
+      "query": "advances in Authors analyzed explicitly identify recent results",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "openalex",
+      "type": "direct_counter",
+      "status": "failed",
+      "results": 0,
+      "query": "proposed future direction not implementation evaluation",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "semantic_scholar",
+      "type": "methodology_application",
+      "status": "failed",
+      "results": 0,
+      "query": "proposed future direction not framework benchmark",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    },
+    {
+      "db": "arxiv",
+      "type": "newer_publications",
+      "status": "failed",
+      "results": 0,
+      "query": "advances in proposed future direction not recent results",
+      "err": "Approved cumulative counterevidence query cap (10) reached."
+    }
+  ],
+  "ce_assessments": [
+    {
+      "paper_title": "Assaying Out-Of-Distribution Generalization in Transfer Learning",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding Assaying Out-Of-Distribution Generalization in Transfer Learning."
+    },
+    {
+      "paper_title": "Towards Out-Of-Distribution Generalization: A Survey",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding Towards Out-Of-Distribution Generalization: A Survey."
+    },
+    {
+      "paper_title": "Domain Generalization: A Survey",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding Domain Generalization: A Survey."
+    },
+    {
+      "paper_title": "Uncertainty Modeling for Out-of-Distribution Generalization",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding Uncertainty Modeling for Out-of-Distribution Generalization."
+    },
+    {
+      "paper_title": "Generalizing to Unseen Domains: A Survey on Domain Generalization",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "This paper presents the first review of recent advances in this area."
+    },
+    {
+      "paper_title": "Quantitative measures used in empirical evaluations of mental health policy implementation: A system",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding Quantitative measures used in empirical evaluations of mental health policy implementation: A systematic"
+    },
+    {
+      "paper_title": "Implementation of Machine Learning Applications in Health Care Organizations: Systematic Review of E",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding Implementation of Machine Learning Applications in Health Care Organizations: Systematic Review of Empir"
+    },
+    {
+      "paper_title": "Empirical Study of Robotic Process Automation: Implementation and Evaluation",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding Empirical Study of Robotic Process Automation: Implementation and Evaluation."
+    },
+    {
+      "paper_title": "Can Large Language Models Provide Useful Feedback on Research Papers? A Large-Scale Empirical Analys",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding Can Large Language Models Provide Useful Feedback on Research Papers? A Large-Scale Empirical Analysis."
+    },
+    {
+      "paper_title": "Four Papers in Empirical Economics",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding Four Papers in Empirical Economics."
+    },
+    {
+      "paper_title": "Adaptive Meta-Domain Transfer Learning (AMDTL): A Novel Approach for Knowledge Transfer in AI",
+      "relevance": "related_evidence",
+      "impact": "weakly_challenged",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "This paper presents Adaptive Meta-Domain Transfer Learning (AMDTL), a novel methodology that combines principles of meta-learning with domain-specific adaptatio"
+    },
+    {
+      "paper_title": "On the Importance of Attention and Augmentations for Hypothesis Transfer in Domain Adaptation and Ge",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding On the Importance of Attention and Augmentations for Hypothesis Transfer in Domain Adaptation and Genera"
+    },
+    {
+      "paper_title": "Reinforced Multi-Source Transformer-LSTM Domain Alignment Framework for Cross-Session EEG Emotion Ge",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding Reinforced Multi-Source Transformer-LSTM Domain Alignment Framework for Cross-Session EEG Emotion Genera"
+    },
+    {
+      "paper_title": "Learning to Select Source Domains: Proxy-Rewarded Policy Optimization for Molecular OOD Generalizati",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "We introduce SCOPE-Bench, a scaffold-cluster benchmark constructed by partitioning Bemis-Murcko scaffolds in an explicit physicochemical descriptor space, and P"
+    },
+    {
+      "paper_title": "On the Mechanisms of Adversarial Data Augmentation for Robust and Adaptive Transfer Learning",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding On the Mechanisms of Adversarial Data Augmentation for Robust and Adaptive Transfer Learning."
+    },
+    {
+      "paper_title": "Deep Transfer Learning in Diagnosing Leukemia in Blood Cells",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding Deep Transfer Learning in Diagnosing Leukemia in Blood Cells."
+    },
+    {
+      "paper_title": "Transfer Learning in Breast Cancer Diagnoses via Ultrasound Imaging",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding Transfer Learning in Breast Cancer Diagnoses via Ultrasound Imaging."
+    },
+    {
+      "paper_title": "An accurate and transferable machine learning potential for carbon",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding An accurate and transferable machine learning potential for carbon."
+    },
+    {
+      "paper_title": "An Intelligent Attention-Based Transfer Learning Model for Accurate Differentiation of Bone Marrow S",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding An Intelligent Attention-Based Transfer Learning Model for Accurate Differentiation of Bone Marrow Stain"
+    },
+    {
+      "paper_title": "Employing deep learning and transfer learning for accurate brain tumor detection",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "is_abstract_based": true,
+      "contribution": "Reports experimental evaluations and findings regarding Employing deep learning and transfer learning for accurate brain tumor detection."
+    }
+  ],
+  "claims_count": 12,
+  "claim_relationships_by_level": {
+    "level_1_fulltext_verified": 100,
+    "level_2_fulltext_unverified": 3,
+    "level_3_abstract_supported": 257
+  },
+  "coverage_overall": {
+    "score": 79.8,
+    "status": "high_coverage",
+    "confidence": 0.64,
+    "confidence_label": "moderate",
+    "limitations": [
+      "Provider failures occurred for: arxiv, openalex, semantic_scholar.",
+      "21 counterevidence queries failed.",
+      "Empirical coverage relies on at most 1 dataset; cross-domain transferability unverified.",
+      "36 evidence passage(s) lack page numbers."
+    ]
+  },
+  "coverage_dimensions": [
+    {
+      "name": "database_coverage",
+      "score": 65.0,
+      "status": "moderate_coverage",
+      "confidence": "low",
+      "observed_data": {
+        "searched_databases": [
+          "arxiv",
+          "crossref",
+          "openalex",
+          "semantic_scholar"
+        ],
+        "failed_databases": [
+          "arxiv",
+          "openalex",
+          "semantic_scholar"
+        ],
+        "missing_from_target_pool": []
+      },
+      "explanation": "Successfully queried 4 database(s) (arxiv, crossref, openalex, semantic_scholar); 3 failed; score=65.0/100."
+    },
+    {
+      "name": "search_query_coverage",
+      "score": 76.7,
+      "status": "high_coverage",
+      "confidence": "high",
+      "observed_data": {
+        "concepts_count": 3,
+        "keywords_count": 15,
+        "synonym_groups_count": 2,
+        "phase1_queries_count": 4,
+        "phase5_counter_queries_count": 27,
+        "phase5_query_angles": [
+          "direct_counter",
+          "methodology_application",
+          "newer_publications"
+        ],
+        "failed_queries_count": 21
+      },
+      "explanation": "Evaluated 4 Phase 1 + 27 Phase 5 queries (15 keywords, 2 synonym groups, 3 CE angles)."
+    },
+    {
+      "name": "temporal_coverage",
+      "score": 90.0,
+      "status": "high_coverage",
+      "confidence": "high",
+      "observed_data": {
+        "requested_start_year": 2020,
+        "requested_end_year": 2026,
+        "earliest_paper_year": 2020,
+        "latest_paper_year": 2026,
+        "distinct_years_covered": [
+          2020,
+          2021,
+          2023,
+          2024,
+          2025,
+          2026
+        ],
+        "latest_search_executed_at": "2026-12-25T18:35:01.916891"
+      },
+      "explanation": "Papers span 2020\u20132026 covering 6/7 requested years (retrieval timestamp: 2026-12-25T18:35:01.916891)."
+    },
+    {
+      "name": "publication_type_coverage",
+      "score": 99.9,
+      "status": "high_coverage",
+      "confidence": "moderate",
+      "observed_data": {
+        "observed_types": {
+          "preprint": 6,
+          "book-chapter": 2,
+          "review": 3,
+          "journal-article": 2
+        },
+        "has_peer_reviewed": true
+      },
+      "explanation": "Observed 4 publication type(s): book-chapter (2), journal-article (2), preprint (6), review (3)."
+    },
+    {
+      "name": "methodological_coverage",
+      "score": 100.0,
+      "status": "high_coverage",
+      "confidence": "high",
+      "observed_data": {
+        "distinct_methods_models_count": 10,
+        "sample_methods": [
+          "attention mechanism",
+          "densenet",
+          "domain adaptation",
+          "explainable ai",
+          "lime",
+          "random forest",
+          "reinforcement learning",
+          "shap",
+          "unspecified study design (no specific algorithm extracted)",
+          "xai"
+        ]
+      },
+      "explanation": "Identified 10 distinct methodological/model entities across extracted evidence and graph."
+    },
+    {
+      "name": "application_domain_coverage",
+      "score": 53.1,
+      "status": "moderate_coverage",
+      "confidence": "moderate",
+      "observed_data": {
+        "target_domain": "Artificial Intelligence",
+        "domain_aligned_papers": 9,
+        "total_papers": 13,
+        "distinct_datasets_count": 1
+      },
+      "explanation": "9/13 papers align with 'Artificial Intelligence' across 1 benchmark dataset(s)."
+    },
+    {
+      "name": "evidence_coverage",
+      "score": 53.7,
+      "status": "moderate_coverage",
+      "confidence": "high",
+      "observed_data": {
+        "eligible_papers": 10,
+        "fulltext_accessible_papers": 2,
+        "fulltext_failed_papers": 0,
+        "papers_with_evidence_records": 10,
+        "total_passages": 63,
+        "verified_or_paged_passages": 27,
+        "abstract_only_papers": 8,
+        "metadata_only_papers": 0
+      },
+      "explanation": "Full text verified for 2/10 papers; structured evidence for 10/10; 27/63 passages have verification/page anchors."
+    },
+    {
+      "name": "claim_coverage",
+      "score": 100.0,
+      "status": "high_coverage",
+      "confidence": "high",
+      "observed_data": {
+        "total_claims": 12,
+        "outcome_breakdown": {
+          "supported": 0,
+          "contradicted": 0,
+          "partially_supported": 12,
+          "qualified": 0,
+          "conflicting_evidence": 0,
+          "insufficient_evidence": 0,
+          "unassessed": 0
+        }
+      },
+      "explanation": "Verified 12/12 claims (12 with sufficient evidence to classify support/contradiction/qualification)."
+    }
+  ],
+  "gap_assessments": [
+    {
+      "gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "classification": "promising_requires_further_investigation",
+      "confidence": 0.66,
+      "composite_indicator": 76.1,
+      "gate": "blocked_by_retrieval_failures_or_low_confidence",
+      "rules": [
+        "GATE_PROMISING: Meaningful support (ev=69.0) exists, but requires further investigation (cov_status=high_coverage, claims_total=4)."
+      ],
+      "limitations": [
+        "Provider failures occurred for: arxiv, semantic_scholar.",
+        "3 counterevidence queries failed.",
+        "Empirical coverage relies on at most 1 dataset; cross-domain transferability unverified.",
+        "36 evidence passage(s) lack page numbers.",
+        "88 supporting/counter evidence relationship(s) rely on abstract-only or metadata-only levels."
+      ]
+    },
+    {
+      "gap_id": "7b5a5d1c-5133-435d-8704-c5b4b26ce0ed",
+      "classification": "promising_requires_further_investigation",
+      "confidence": 0.66,
+      "composite_indicator": 80.8,
+      "gate": "blocked_by_retrieval_failures_or_low_confidence",
+      "rules": [
+        "GATE_PROMISING: Meaningful support (ev=96.0) exists, but requires further investigation (cov_status=high_coverage, claims_total=4)."
+      ],
+      "limitations": [
+        "Provider failures occurred for: arxiv, openalex, semantic_scholar.",
+        "9 counterevidence queries failed.",
+        "Empirical coverage relies on at most 1 dataset; cross-domain transferability unverified.",
+        "36 evidence passage(s) lack page numbers.",
+        "95 supporting/counter evidence relationship(s) rely on abstract-only or metadata-only levels."
+      ]
+    },
+    {
+      "gap_id": "303d70c2-7997-4650-bac3-17f0d859599a",
+      "classification": "promising_requires_further_investigation",
+      "confidence": 0.66,
+      "composite_indicator": 68.5,
+      "gate": "blocked_by_retrieval_failures_or_low_confidence",
+      "rules": [
+        "GATE_PROMISING: Meaningful support (ev=42.0) exists, but requires further investigation (cov_status=high_coverage, claims_total=4)."
+      ],
+      "limitations": [
+        "Provider failures occurred for: arxiv, openalex, semantic_scholar.",
+        "9 counterevidence queries failed.",
+        "Empirical coverage relies on at most 1 dataset; cross-domain transferability unverified.",
+        "36 evidence passage(s) lack page numbers.",
+        "74 supporting/counter evidence relationship(s) rely on abstract-only or metadata-only levels."
+      ]
+    }
+  ],
+  "residual_gaps": [
+    {
+      "orig": "Out-of-Distribution Generalization & Domain Transfer Gap",
+      "refined": "Verified residual formulation of 'Out-of-Distribution Generalization & Domain Transfer Gap' in Artificial Intelligence: 4 atomic claim(s) remain supported without direct refutation (Partially supported assertion (requires further verificati"
+    },
+    {
+      "orig": "Underexplored Evaluation of DenseNet on Unspecified Dataset Benchmark",
+      "refined": "Verified residual formulation of 'Underexplored Evaluation of DenseNet on Unspecified Dataset Benchmark' in Artificial Intelligence: 4 atomic claim(s) remain supported without direct refutation (Partially supported assertion (requires furth"
+    },
+    {
+      "orig": "Future Research Gap: This review examines the evolving role of AI in finance by",
+      "refined": "Verified residual formulation of 'Future Research Gap: This review examines the evolving role of AI in finance by' in Artificial Intelligence: 4 atomic claim(s) remain supported without direct refutation (Partially supported assertion (requ"
+    }
+  ],
+  "report": {
+    "id": "45fc2a50-1586-4bdd-ba6f-b63ac8999e99",
+    "status": "validated",
+    "readiness": "preliminary_assessment",
+    "adequacy": "limited_preliminary",
+    "sections": [
+      {
+        "key": "title_page",
+        "title": "Title Page",
+        "words": 177
+      },
+      {
+        "key": "abstract",
+        "title": "Abstract",
+        "words": 188
+      },
+      {
+        "key": "keywords",
+        "title": "Keywords",
+        "words": 27
+      },
+      {
+        "key": "introduction",
+        "title": "1. Introduction",
+        "words": 156
+      },
+      {
+        "key": "methodology",
+        "title": "2. Research Methodology",
+        "words": 195
+      },
+      {
+        "key": "literature_review",
+        "title": "3. Thematic Literature Review",
+        "words": 697
+      },
+      {
+        "key": "comparative_analysis",
+        "title": "4. Comparative Analysis of Existing Research",
+        "words": 507
+      },
+      {
+        "key": "thematic_synthesis_trends",
+        "title": "5. Thematic Synthesis & Research Trends",
+        "words": 107
+      },
+      {
+        "key": "evidence_based_discussion",
+        "title": "6. Evidence-Based Discussion & Claim Verification",
+        "words": 712
+      },
+      {
+        "key": "counterevidence_analysis",
+        "title": "7. Counterevidence & Contradictory Findings",
+        "words": 216
+      },
+      {
+        "key": "literature_coverage",
+        "title": "8. Literature Coverage Assessment",
+        "words": 304
+      },
+      {
+        "key": "identified_research_gaps",
+        "title": "9. Identified & Classified Research Gaps",
+        "words": 599
+      },
+      {
+        "key": "opportunity_prioritization",
+        "title": "10. Research Opportunity Prioritization",
+        "words": 159
+      },
+      {
+        "key": "future_research_directions",
+        "title": "11. Recommended Future Research Directions",
+        "words": 489
+      },
+      {
+        "key": "limitations",
+        "title": "12. Limitations of the Review",
+        "words": 77
+      },
+      {
+        "key": "conclusion",
+        "title": "13. Conclusion",
+        "words": 101
+      },
+      {
+        "key": "references",
+        "title": "14. References",
+        "words": 237
+      }
+    ],
+    "citations_count": 8,
+    "validation": {
+      "passed": true,
+      "can_finalize": true,
+      "critical_failures": [],
+      "warnings": [
+        "Paper 'Causality Learning: A New Perspective for Interpretable Mach' (paper_43c7129d92c16b01ad79452a) missing: doi"
+      ],
+      "dimension_mean_indicator": 93.7,
+      "quality_dimensions": {
+        "structural_completeness": {
+          "score": 100.0,
+          "status": "strong",
+          "calculation_rule": "(completed_or_edited_sections / expected_outline_sections) * 100",
+          "interpretation": "17/17 planned sections materialized cleanly."
+        },
+        "evidence_grounding": {
+          "score": 100.0,
+          "status": "strong",
+          "calculation_rule": "(verified_report_claims / total_report_claims) * 100",
+          "interpretation": "34/34 claims verified without unsupported flags."
+        },
+        "citation_integrity": {
+          "score": 100.0,
+          "status": "strong",
+          "calculation_rule": "100 - 30 * (unresolved_citations + missing_bibliography_entries)",
+          "interpretation": "0 unresolved citation(s), 0 missing bibliography link(s)."
+        },
+        "source_traceability": {
+          "score": 100.0,
+          "status": "strong",
+          "calculation_rule": "(claims_with_source_locations_or_paper_ids / total_report_claims) * 100",
+          "interpretation": "34/34 report claims linked to corpus/passage records."
+        },
+        "literature_coverage_disclosure": {
+          "score": 100.0,
+          "status": "strong",
+          "calculation_rule": "100 if Phase 7 coverage status accurately disclosed else 60",
+          "interpretation": "Coverage completeness & limitations disclosed faithfully."
+        },
+        "counterevidence_integration": {
+          "score": 100.0,
+          "status": "strong",
+          "calculation_rule": "100 if all direct/partial counterevidence cited/addressed else 20",
+          "interpretation": "Relevant counterevidence studies integrated."
+        },
+        "claim_consistency": {
+          "score": 100.0,
+          "status": "strong",
+          "calculation_rule": "100 if Phase 6 verification outcomes & uncertainty preserved else 60",
+          "interpretation": "Preserves 0 inconclusive claim disclosure(s) faithfully."
+        },
+        "gap_consistency": {
+          "score": 100.0,
+          "status": "strong",
+          "calculation_rule": "100 if Phase 7 gap classifications match upstream verbatim else 25",
+          "interpretation": "Phase 7 classifications preserved without silent mutation."
+        },
+        "academic_coherence": {
+          "score": 92.0,
+          "status": "strong",
+          "calculation_rule": "92 baseline for ordered outline completion without section failures",
+          "interpretation": "Ordered thematic-to-gap-to-direction progression verified."
+        },
+        "repetition_control": {
+          "score": 40.0,
+          "status": "critical_issue",
+          "calculation_rule": "100 - 15 * duplicate_body_paragraphs",
+          "interpretation": "7 duplicate paragraph(s) detected across core body sections."
+        },
+        "reference_completeness": {
+          "score": 92.0,
+          "status": "strong",
+          "calculation_rule": "100 - 8 * cited_papers_with_missing_metadata (disclosed cleanly)",
+          "interpretation": "1 cited reference(s) missing optional fields (authors/year/venue/DOI)."
+        },
+        "methodological_transparency": {
+          "score": 100.0,
+          "status": "strong",
+          "calculation_rule": "100 if executed vs configured search & fulltext access disclosed honestly else 60",
+          "interpretation": "Methodology strictly distinguishes executed vs configured actions."
+        }
+      }
+    }
+  },
+  "workflow_stage_timings_ms": [
+    {
+      "stage": "plan_strategy",
+      "status": "completed",
+      "duration_ms": 2954.53
+    },
+    {
+      "stage": "retrieve_literature",
+      "status": "completed_with_warnings",
+      "duration_ms": 10877.18
+    },
+    {
+      "stage": "screen_literature",
+      "status": "completed",
+      "duration_ms": 2835.8
+    },
+    {
+      "stage": "retrieve_documents",
+      "status": "completed_with_warnings",
+      "duration_ms": 6577.03
+    },
+    {
+      "stage": "extract_evidence",
+      "status": "completed",
+      "duration_ms": 3289.13
+    },
+    {
+      "stage": "build_evidence_graph",
+      "status": "completed",
+      "duration_ms": 3148.61
+    },
+    {
+      "stage": "synthesize_literature",
+      "status": "completed",
+      "duration_ms": 2934.0
+    },
+    {
+      "stage": "retrieve_counterevidence",
+      "status": "completed",
+      "duration_ms": 26305.07
+    },
+    {
+      "stage": "verify_claims",
+      "status": "completed",
+      "duration_ms": 5337.81
+    },
+    {
+      "stage": "assess_gaps",
+      "status": "completed",
+      "duration_ms": 3141.36
+    },
+    {
+      "stage": "generate_report",
+      "status": "completed",
+      "duration_ms": 4072.92
+    },
+    {
+      "stage": "final_approval_gate",
+      "status": "waiting_approval",
+      "duration_ms": null
+    }
+  ],
+  "budget_policy": {
+    "max_provider_queries": 80,
+    "used_provider_queries": 2,
+    "authorize_llm": false,
+    "max_llm_calls": 0,
+    "used_llm_calls": 0,
+    "max_llm_tokens": 0,
+    "used_llm_tokens": 0,
+    "elapsed_runtime_seconds": 67.52
+  },
+  "phase9_datasets_count": 4,
+  "phase9_datasets": [
+    {
+      "id": "ds-cs-ai-graphs",
+      "name": "CS/AI: Evidence-Graph Claim Verification & Hallucination Control",
+      "domain": "Computer Science / Artificial Intelligence",
+      "source": "curated_evaluation_corpus",
+      "version": "v1.0-frozen",
+      "papers_count": 5
+    },
+    {
+      "id": "ds-health-clinical-nlp",
+      "name": "Healthcare: Federated Clinical Trial Evidence Synthesis",
+      "domain": "Healthcare Informatics",
+      "source": "curated_evaluation_corpus",
+      "version": "v1.0-frozen",
+      "papers_count": 3
+    },
+    {
+      "id": "ds-climate-remote-sensing",
+      "name": "Climate: Multi-Spectral Flood Extent Detection Under Cloud Cover",
+      "domain": "Climate and Earth Sciences",
+      "source": "curated_evaluation_corpus",
+      "version": "v1.0-frozen",
+      "papers_count": 1
+    },
+    {
+      "id": "ds-se-program-repair",
+      "name": "Software Engineering: Concurrency Bug Localization & Patch Verification",
+      "domain": "Software Engineering",
+      "source": "curated_evaluation_corpus",
+      "version": "v1.0-frozen",
+      "papers_count": 4
+    }
+  ]
+}

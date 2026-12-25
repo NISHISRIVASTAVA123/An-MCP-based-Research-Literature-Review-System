@@ -1,0 +1,333 @@
+{
+  "browser": {
+    "status": "PASSED",
+    "projectId": "d2deeefa-417d-47c7-895f-ec5079683dbf",
+    "milestones": [
+      {
+        "name": "workflow_started",
+        "elapsed_s": 3.21,
+        "projectId": "d2deeefa-417d-47c7-895f-ec5079683dbf"
+      },
+      {
+        "name": "workflow_reached_terminal_or_approval_gate",
+        "elapsed_s": 76.8
+      },
+      {
+        "name": "literature_viewed",
+        "elapsed_s": 76.93
+      },
+      {
+        "name": "evidence_viewed",
+        "elapsed_s": 77.01
+      },
+      {
+        "name": "gaps_viewed",
+        "elapsed_s": 77.09
+      },
+      {
+        "name": "report_viewed",
+        "elapsed_s": 77.18
+      },
+      {
+        "name": "mcp_traces_verified_in_ui",
+        "elapsed_s": 77.36
+      }
+    ],
+    "consoleErrors": [],
+    "pageErrors": [],
+    "serverErrors": []
+  },
+  "workflow_id": "40b0ece3-1ed2-4164-9899-58ca33b3284d",
+  "workflow_status": "waiting_for_approval",
+  "stages": [
+    {
+      "stage_key": "plan_strategy",
+      "status": "completed",
+      "attempt_count": 1,
+      "warnings": [],
+      "output_summary": {
+        "strategy_id": "493b077d-1927-48c7-970f-5a9413b9e5a7",
+        "query_count": 4
+      }
+    },
+    {
+      "stage_key": "retrieve_literature",
+      "status": "completed_with_warnings",
+      "attempt_count": 1,
+      "warnings": [
+        "Provider failures during retrieval: semantic_scholar."
+      ],
+      "output_summary": {
+        "total_retrieved": 14,
+        "canonical_papers_count": 13,
+        "failed_providers": [
+          "semantic_scholar"
+        ],
+        "insufficient_evidence": false
+      }
+    },
+    {
+      "stage_key": "screen_literature",
+      "status": "completed",
+      "attempt_count": 1,
+      "warnings": [],
+      "output_summary": {
+        "screening_run_id": "0e49ae15-099d-4091-a80a-5426c3d0c68b",
+        "total_papers": 13,
+        "included_count": 4,
+        "excluded_count": 3,
+        "review_needed_count": 6,
+        "insufficient_evidence": false
+      }
+    },
+    {
+      "stage_key": "retrieve_documents",
+      "status": "completed_with_warnings",
+      "attempt_count": 1,
+      "warnings": [
+        "8 eligible paper(s) remain abstract-only (open-access PDF unavailable)."
+      ],
+      "output_summary": {
+        "eligible_papers": 10,
+        "fulltext_count": 2,
+        "abstract_only_count": 8
+      }
+    },
+    {
+      "stage_key": "extract_evidence",
+      "status": "completed",
+      "attempt_count": 1,
+      "warnings": [],
+      "output_summary": {
+        "extracted_count": 10,
+        "authorize_llm": false
+      }
+    },
+    {
+      "stage_key": "build_evidence_graph",
+      "status": "completed",
+      "attempt_count": 1,
+      "warnings": [],
+      "output_summary": {
+        "build_run_id": "9ee501aa-5a1d-4659-b716-a5bd20fd7a62",
+        "total_nodes": 170,
+        "total_edges": 267,
+        "integrity_status": "valid"
+      }
+    },
+    {
+      "stage_key": "synthesize_literature",
+      "status": "completed",
+      "attempt_count": 1,
+      "warnings": [],
+      "output_summary": {
+        "synthesis_run_id": "71c3964a-0651-4f94-94da-fc398bd29544",
+        "candidate_gaps_count": 3,
+        "insufficient_evidence": false
+      }
+    },
+    {
+      "stage_key": "retrieve_counterevidence",
+      "status": "completed",
+      "attempt_count": 1,
+      "warnings": [],
+      "output_summary": {
+        "gaps_checked": 3,
+        "counterevidence_runs": 3
+      }
+    },
+    {
+      "stage_key": "verify_claims",
+      "status": "completed",
+      "attempt_count": 1,
+      "warnings": [],
+      "output_summary": {
+        "verification_run_id": "376acf0a-49b3-4f21-b1bf-2889ef2e3ef3",
+        "total_gaps": 3,
+        "total_claims": 12,
+        "contradictions": 0
+      }
+    },
+    {
+      "stage_key": "assess_gaps",
+      "status": "completed",
+      "attempt_count": 1,
+      "warnings": [],
+      "output_summary": {
+        "assessed_gaps_count": 3
+      }
+    },
+    {
+      "stage_key": "generate_report",
+      "status": "completed",
+      "attempt_count": 1,
+      "warnings": [],
+      "output_summary": {
+        "report_id": "45fc2a50-1586-4bdd-ba6f-b63ac8999e99",
+        "report_status": "validated",
+        "readiness_status": "preliminary_assessment",
+        "evidence_adequacy_status": "limited_preliminary",
+        "insufficient_evidence": false
+      }
+    },
+    {
+      "stage_key": "final_approval_gate",
+      "status": "waiting_approval",
+      "attempt_count": 0,
+      "warnings": [],
+      "output_summary": {}
+    }
+  ],
+  "checkpoints": [
+    {
+      "stage_key": "plan_strategy",
+      "status": "saved",
+      "type": "stage_boundary"
+    },
+    {
+      "stage_key": "retrieve_literature",
+      "status": "saved",
+      "type": "stage_boundary"
+    },
+    {
+      "stage_key": "screen_literature",
+      "status": "saved",
+      "type": "stage_boundary"
+    },
+    {
+      "stage_key": "retrieve_documents",
+      "status": "saved",
+      "type": "stage_boundary"
+    },
+    {
+      "stage_key": "extract_evidence",
+      "status": "saved",
+      "type": "stage_boundary"
+    },
+    {
+      "stage_key": "build_evidence_graph",
+      "status": "saved",
+      "type": "stage_boundary"
+    },
+    {
+      "stage_key": "synthesize_literature",
+      "status": "saved",
+      "type": "stage_boundary"
+    },
+    {
+      "stage_key": "retrieve_counterevidence",
+      "status": "saved",
+      "type": "stage_boundary"
+    },
+    {
+      "stage_key": "verify_claims",
+      "status": "saved",
+      "type": "stage_boundary"
+    },
+    {
+      "stage_key": "assess_gaps",
+      "status": "saved",
+      "type": "stage_boundary"
+    },
+    {
+      "stage_key": "generate_report",
+      "status": "saved",
+      "type": "stage_boundary"
+    },
+    {
+      "stage_key": "final_approval_gate",
+      "status": "pending_approval",
+      "type": "approval_gate"
+    }
+  ],
+  "mcp_traces_count": 11,
+  "mcp_stdio_count": 11,
+  "initial_papers_count": 13,
+  "counterevidence_papers_count": 20,
+  "total_paper_rows": 33,
+  "fulltext_docs_count": 2,
+  "extraction_backends": [
+    "rule_based"
+  ],
+  "passages_count": 63,
+  "ce_queries_count": 27,
+  "ce_query_statuses": {
+    "rate_limited": 1,
+    "failed": 20,
+    "success": 4,
+    "empty_results": 2
+  },
+  "ce_assessments_count": 20,
+  "candidate_gaps_count": 3,
+  "claims_count": 12,
+  "claim_outcomes": {
+    "partially_supported": 12
+  },
+  "coverage": {
+    "overall_score": 79.8,
+    "status": "high_coverage",
+    "confidence_label": "moderate"
+  },
+  "gap_assessments": [
+    {
+      "id": "0a1a6253-2e34-47c7-b344-d6d6ca6ad409",
+      "classification": "promising_requires_further_investigation",
+      "confidence": 0.66,
+      "composite_indicator": 76.1,
+      "gate": "blocked_by_retrieval_failures_or_low_confidence"
+    },
+    {
+      "id": "7c8e3cd3-589c-474d-be35-0d8d984d09b3",
+      "classification": "promising_requires_further_investigation",
+      "confidence": 0.66,
+      "composite_indicator": 80.8,
+      "gate": "blocked_by_retrieval_failures_or_low_confidence"
+    },
+    {
+      "id": "25b0d97e-9395-4f08-8388-f217ab7fdd41",
+      "classification": "promising_requires_further_investigation",
+      "confidence": 0.66,
+      "composite_indicator": 68.5,
+      "gate": "blocked_by_retrieval_failures_or_low_confidence"
+    }
+  ],
+  "report": {
+    "id": "45fc2a50-1586-4bdd-ba6f-b63ac8999e99",
+    "version": 1,
+    "status": "validated",
+    "readiness": "preliminary_assessment",
+    "adequacy": "limited_preliminary",
+    "exports": [
+      {
+        "format": "markdown",
+        "status": "failed",
+        "error": "'str' object has no attribute 'citation_style'"
+      },
+      {
+        "format": "html",
+        "status": "failed",
+        "error": "'str' object has no attribute 'citation_style'"
+      },
+      {
+        "format": "pdf",
+        "status": "failed",
+        "error": "'str' object has no attribute 'citation_style'"
+      },
+      {
+        "format": "docx",
+        "status": "failed",
+        "error": "'str' object has no attribute 'citation_style'"
+      },
+      {
+        "format": "audit_json",
+        "status": "failed",
+        "error": "'str' object has no attribute 'citation_style'"
+      },
+      {
+        "format": "audit_markdown",
+        "status": "failed",
+        "error": "'str' object has no attribute 'citation_style'"
+      }
+    ]
+  }
+}

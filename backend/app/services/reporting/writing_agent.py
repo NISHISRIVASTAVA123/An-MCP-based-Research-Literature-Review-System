@@ -19,6 +19,7 @@ from typing import Dict, Any, List, Optional, Tuple
 from backend.app.models.paper import Paper
 from backend.app.models.report import ResearchReport
 from backend.app.core.logging import logger
+from backend.app.services.graph.normalization_service import is_placeholder_entity
 from backend.app.services.reporting.citation_service import CITE_PATTERN
 from backend.app.services.reporting.chart_service import (
     build_screening_flow_figure,
@@ -29,6 +30,7 @@ from backend.app.services.reporting.snapshot_and_readiness_service import (
     SIX_GAP_CATEGORIES,
     is_malformed_gap_title,
 )
+from backend.app.services.synthesis.pattern_analysis_service import summarize_pattern_frequencies
 
 
 ENUM_DISPLAY_MAP: Dict[str, str] = {
@@ -329,11 +331,13 @@ class AcademicWritingAgent:
         items = meth.get("items", []) if isinstance(meth, dict) else (meth if isinstance(meth, list) else [])
         for it in items:
             if not isinstance(it, dict):
-                designs.append(_clean_text(it))
+                name = _clean_text(it)
+                if not is_placeholder_entity(name):
+                    designs.append(name)
                 continue
             name = _clean_text(it.get("method_name") or it.get("approach_name") or "")
             atype = str(it.get("approach_type") or "")
-            if not name:
+            if is_placeholder_entity(name):
                 continue
             if atype == "study_design_category" or name.lower().startswith("unspecified") or name.lower() == "empirical evaluation":
                 designs.append(name)
@@ -357,10 +361,12 @@ class AcademicWritingAgent:
             if isinstance(d, dict):
                 name = _clean_text(d.get("dataset_name") or d.get("name") or "")
                 mod = _clean_text(d.get("modality") or "")
-                if name:
+                if not is_placeholder_entity(name):
                     parts.append(f"{name} ({human_label(mod)})" if mod and mod != "unspecified" else name)
-            elif d:
-                parts.append(_clean_text(d))
+            else:
+                name = _clean_text(d)
+                if not is_placeholder_entity(name):
+                    parts.append(name)
         return ", ".join(parts) if parts else "Not reported"
 
     def _get_metrics(self, er: Any) -> str:
@@ -872,32 +878,45 @@ class AcademicWritingAgent:
             "rows": rows,
         })
 
-        # Dedicated Per-RQ Findings & Objective Matrix (Defect #15 fix)
+        # Lexical matches surface passages for review; they do not establish an answer.
         if qs:
             blocks.append({"type": "heading", "level": 3, "text": "4.1 Evidence-Grounded Answers to Research Questions"})
             rq_rows = []
+            rq_stop = {
+                "what", "which", "where", "when", "does", "across", "their", "with", "that", "from",
+                "have", "been", "between", "remain", "after", "evidence", "exists", "concerning",
+                "explicit", "research", "study", "studies", "methods", "techniques", "systems", "evaluated",
+            }
+            rq_token = re.compile(r"\b[a-z0-9][a-z0-9_-]{2,}\b")
             for q_idx, rq in enumerate(qs, start=1):
-                q_terms = {t for t in re.findall(r"\b[a-z0-9_-]{4,}\b", rq.question_text.lower()) if t not in {"what", "does", "across", "their", "with", "that", "from"}}
-                matched_lines: List[str] = []
-                matched_pids: List[str] = []
+                q_terms = set(rq_token.findall(rq.question_text.lower())) - rq_stop
+                scored_matches: List[Tuple[int, str, str]] = []
                 for p in analyzed:
                     er = ctx["ev_by_paper"].get(p.id)
-                    ev_blob = " ".join([
+                    ev_pieces = [
                         self._summarize_er_method(er) or "",
                         self._get_datasets(er),
                         self._get_metrics(er),
                         self._summarize_er_findings(er) or "",
                         self._get_limitations(er),
                         p.abstract or "",
-                    ]).lower()
-                    if any(t in ev_blob for t in q_terms):
-                        matched_pids.append(p.id)
-                        summary_piece = self._summarize_er_findings(er) or self._summarize_er_method(er) or _word_bound_clip(p.abstract or "", 140)
-                        matched_lines.append(f"{_word_bound_clip(summary_piece, 180)} {_cite_tag(p.id)}")
+                    ]
+                    best_score, best_excerpt = 0, ""
+                    for piece in ev_pieces:
+                        if not piece or piece == "Not reported":
+                            continue
+                        for sentence in re.split(r"(?<=[.!?])\s+", _clean_text(piece)):
+                            excerpt = _word_bound_clip(sentence, 180)
+                            score = len(q_terms.intersection(rq_token.findall(excerpt.lower())))
+                            if score > best_score:
+                                best_score, best_excerpt = score, excerpt
+                    if best_score >= min(2, len(q_terms)) and best_excerpt:
+                        scored_matches.append((best_score, p.id, best_excerpt))
 
-                if matched_lines:
-                    status = "Partially Answered (Single-Study Evidence)" if len(matched_pids) == 1 else "Evidence-Grounded"
-                    answer = " ".join(matched_lines[:2])
+                scored_matches.sort(key=lambda item: (-item[0], item[1]))
+                if scored_matches:
+                    status = "Potentially Relevant Evidence"
+                    answer = " ".join(f"{excerpt} {_cite_tag(pid)}" for _, pid, excerpt in scored_matches[:2])
                 else:
                     status = "Insufficient Evidence"
                     answer = "Insufficient extracted evidence in currently included studies to answer definitively; further screening/extraction needed."
@@ -956,9 +975,14 @@ class AcademicWritingAgent:
         max_pts = 5 if depth == "concise" else 10
         for pt in patterns[:max_pts]:
             cites = _cite_list(pt.related_paper_ids or [], valid_ids, max_items=3)
+            interpretation = pt.interpretation
+            frequency_key = {"methodology": "method_frequencies", "dataset": "dataset_frequencies"}.get(pt.pattern_type)
+            observed_data = pt.observed_data or {}
+            if frequency_key in observed_data and "total_papers" in observed_data:
+                interpretation = summarize_pattern_frequencies(pt.pattern_type, observed_data)
             items.append(
                 f"**[{human_label(pt.pattern_type)}]** {_clean_text(pt.description)}{cites} "
-                f"*Interpretation:* {_clean_text(pt.interpretation)} (confidence {pt.confidence:.2f}; sample N={len(papers)} included)"
+                f"*Interpretation:* {_clean_text(interpretation)} (confidence {pt.confidence:.2f}; sample N={len(papers)} included)"
             )
             claims.append(
                 self._make_claim(
@@ -1282,7 +1306,7 @@ class AcademicWritingAgent:
                     "text": (
                         f"**Domain & Scope:** {eff_domain} ({gap.scope})\n\n"
                         f"**Original Candidate Formulation (Phase 4):** {_clean_text(gap.description)}{cites}\n\n"
-                        f"**Phase 7 Final Classification:** **{human_label(ass.final_classification)}** "
+                        f"**Phase 7 Final Classification ({_word_bound_clip(_clean_text(gap.title), 64)}):** **{human_label(ass.final_classification)}** "
                         f"(Confidence: {ass.classification_confidence:.2f}"
                         + (f"; Gate Applied: {human_label(ass.coverage_gate_applied)}" if ass.coverage_gate_applied else "")
                         + (f"; Human Review: {human_label(ass.human_review_status)}" if ass.human_review_status != "pending_review" else "")

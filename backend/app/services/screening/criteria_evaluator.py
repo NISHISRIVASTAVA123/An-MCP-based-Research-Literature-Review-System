@@ -28,6 +28,23 @@ def _stem(w: str) -> str:
     return w
 
 
+_GENERIC_RESEARCH_TOKENS = {
+    "ai", "artificial", "intellig", "intelligence", "machin", "machine",
+    "learn", "learning", "deep", "model", "models", "method", "methods",
+    "system", "systems", "framework", "frameworks", "approach", "approaches",
+    "technique", "techniques", "predict", "prediction", "predictive", "analys",
+    "analysis", "evaluat", "evaluation", "review", "survey", "paper", "study",
+    "studies", "explain", "explainable", "explainability", "interpret",
+    "interpretable", "data", "algorithm", "algorithms", "task", "tasks",
+    "research", "application", "applications", "limit", "limitation",
+    "limitations", "identif", "identifying", "evaluat", "evaluating", "evid",
+    "evidence", "exist", "existing", "address", "candid", "candidate", "gap",
+    "gaps", "futur", "future", "base", "based", "using", "via", "new",
+    "novel", "improv", "improve", "role", "chall", "challenge", "challenges",
+    "investigat", "investigate", "examin", "examine", "examines", "effect", "effective",
+}
+
+
 def _normalize_tokens(text: str) -> set:
     if not text:
         return set()
@@ -40,6 +57,10 @@ def _normalize_tokens(text: str) -> set:
         "all", "any", "both", "each", "few", "more", "most", "other", "some", "such",
         "no", "nor", "not", "only", "own", "same", "so", "than", "too", "very", "can",
         "will", "just", "don", "should", "now", "approach", "study", "paper", "presents",
+        "that", "this", "these", "those", "which", "whose", "while", "when", "where",
+        "may", "might", "must", "could", "would", "shall", "should", "already", "also",
+        "been", "being", "have", "has", "had", "were", "was", "are", "within", "across",
+        "beyond", "among", "during", "without", "using", "whether", "however",
     }
     return {_stem(w) for w in cleaned.split() if len(w) > 2 and w not in stop_words}
 
@@ -145,12 +166,15 @@ class ScreeningCriteriaEvaluator:
         else:
             criteria_satisfied.append("publication_type")
 
-        # 5. Topic Relevance check
+        # 5. Topic Relevance check (distinguish generic modifiers from domain/task qualifiers)
         criteria_evaluated.append("topic_relevance")
         topic_tokens = _normalize_tokens(request.topic)
         title_tokens = _normalize_tokens(paper.title)
         topic_overlap = topic_tokens.intersection(paper_tokens)
         title_overlap = topic_tokens.intersection(title_tokens)
+
+        specific_topic_tokens = topic_tokens - _GENERIC_RESEARCH_TOKENS
+        specific_topic_overlap = specific_topic_tokens.intersection(paper_tokens)
 
         # Proportion of topic tokens matched
         topic_match_ratio = len(topic_overlap) / max(len(topic_tokens), 1)
@@ -160,6 +184,35 @@ class ScreeningCriteriaEvaluator:
         obj_tokens = _normalize_tokens(request.objective)
         obj_overlap = obj_tokens.intersection(paper_tokens)
         obj_match_ratio = len(obj_overlap) / max(len(obj_tokens), 1)
+        specific_obj_tokens = obj_tokens - _GENERIC_RESEARCH_TOKENS - topic_tokens
+        specific_obj_overlap = specific_obj_tokens.intersection(paper_tokens)
+
+        # Domain-qualifier guard: when the topic specifies >= 2 domain/task qualifiers
+        # (beyond broad AI/ML/review modifiers) and ZERO appear anywhere in the paper,
+        # never auto-include solely on generic methodological keywords.
+        if len(specific_topic_tokens) >= 2 and len(specific_topic_overlap) == 0:
+            missing_qualifiers = ", ".join(sorted(specific_topic_tokens)[:4])
+            criteria_unsatisfied.append("topic_domain_alignment")
+            if len(specific_obj_overlap) == 0:
+                criteria_unsatisfied.append("topic_relevance")
+                return (
+                    "excluded",
+                    f"Insufficient domain alignment: paper lacks core topic qualifiers ({missing_qualifiers}) and matches only generic methodology terms.",
+                    criteria_evaluated,
+                    criteria_satisfied,
+                    criteria_unsatisfied,
+                    missing_info,
+                    0.85,
+                )
+            return (
+                "needs_human_review",
+                f"Matches secondary objective/methodology keywords only; lacks core topic qualifiers ({missing_qualifiers}) and requires human confirmation.",
+                criteria_evaluated,
+                criteria_satisfied,
+                criteria_unsatisfied,
+                missing_info,
+                0.45,
+            )
 
         # 7. Research Questions Relevance check
         criteria_evaluated.append("rq_relevance")

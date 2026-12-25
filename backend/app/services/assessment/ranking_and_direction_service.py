@@ -223,14 +223,22 @@ class GapAssessmentOrchestrator:
             ).all()
         )
 
-        observed_datasets = list(dict.fromkeys([n.label for n in ds_nodes]))[:8]
-        observed_metrics = list(dict.fromkeys([n.label for n in met_nodes]))[:8]
-        observed_methods = list(dict.fromkeys([n.label for n in mth_nodes]))[:8]
+        from backend.app.services.graph.normalization_service import is_placeholder_entity
+        observed_datasets = [
+            lbl for lbl in dict.fromkeys([n.label for n in ds_nodes]) if not is_placeholder_entity(lbl)
+        ][:8]
+        observed_metrics = [
+            lbl for lbl in dict.fromkeys([n.label for n in met_nodes]) if not is_placeholder_entity(lbl)
+        ][:8]
+        observed_methods = [
+            lbl for lbl in dict.fromkeys([n.label for n in mth_nodes]) if not is_placeholder_entity(lbl)
+        ][:8]
 
+        gap_label = (gap.title or "candidate research gap").strip()
         accomplished = (
             "; ".join(residual.addressed_components[:3])
             if residual and residual.addressed_components
-            else "Retrieved studies address baseline architectures within isolated benchmark scopes."
+            else f"Retrieved studies related to '{gap_label}' examine baseline architectures within isolated evaluation scopes."
         )
         remaining_text = (
             "; ".join(residual.remaining_unexplored_components[:3])
@@ -238,14 +246,14 @@ class GapAssessmentOrchestrator:
             else ass.residual_gap_description
         )
         eval_strategy = (
-            f"Benchmark systematically using observed metrics ({', '.join(observed_metrics)}) across datasets ({', '.join(observed_datasets)}) with comparative ablations."
+            f"Benchmark systematically for '{gap_label}' using observed metrics ({', '.join(observed_metrics)}) across datasets ({', '.join(observed_datasets)}) with comparative ablations."
             if observed_datasets and observed_metrics
-            else "Establish standardized benchmark suite and verifiable baseline comparisons before claiming empirical gains."
+            else f"Establish a standardized benchmark suite and verifiable baseline comparisons addressing '{gap_label}' before claiming empirical gains."
         )
         proposed_method = (
-            f"Develop a targeted extension integrating {', '.join(observed_methods[:2])} to resolve remaining challenges while maintaining source-level traceability."
+            f"Develop a targeted methodological protocol targeting '{gap_label}' ({gap.category.replace('_', ' ')}) integrating {', '.join(observed_methods[:2])} while maintaining passage-level traceability."
             if observed_methods
-            else "Design a reproducible methodological protocol targeting the verified residual gap with clear ablation baselines."
+            else f"Design a reproducible methodological protocol targeting '{gap_label}' with explicit ablation baselines."
         )
 
         evidence_supported_points = list(residual.supporting_evidence_references[:5]) if residual else []
@@ -254,9 +262,9 @@ class GapAssessmentOrchestrator:
             f"Structure evaluation protocol around: {eval_strategy}",
         ]
         validation_needed = [
-            "Validate remaining unresolved claims once additional full-text PDFs are acquired."
+            f"Validate unresolved claims for '{gap_label}' once additional full-text PDFs are acquired."
             if ass.unverified_evidence_count > 0
-            else "Verify external generalizability beyond retrieved corpus timeframe.",
+            else f"Verify external generalizability of '{gap_label}' beyond retrieved corpus timeframe.",
             *(ass.missing_information[:2]),
         ]
         further_lit = list(gap.suggested_validation_queries or [])[:4]

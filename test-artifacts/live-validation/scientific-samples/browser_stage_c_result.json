@@ -1,0 +1,38 @@
+{
+  "status": "PASSED",
+  "projectId": "d2deeefa-417d-47c7-895f-ec5079683dbf",
+  "milestones": [
+    {
+      "name": "workflow_started",
+      "elapsed_s": 3.21,
+      "projectId": "d2deeefa-417d-47c7-895f-ec5079683dbf"
+    },
+    {
+      "name": "workflow_reached_terminal_or_approval_gate",
+      "elapsed_s": 76.8
+    },
+    {
+      "name": "literature_viewed",
+      "elapsed_s": 76.93
+    },
+    {
+      "name": "evidence_viewed",
+      "elapsed_s": 77.01
+    },
+    {
+      "name": "gaps_viewed",
+      "elapsed_s": 77.09
+    },
+    {
+      "name": "report_viewed",
+      "elapsed_s": 77.18
+    },
+    {
+      "name": "mcp_traces_verified_in_ui",
+      "elapsed_s": 77.36
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "serverErrors": []
+}

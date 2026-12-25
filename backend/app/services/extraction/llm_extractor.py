@@ -205,6 +205,20 @@ Scope: {source_scope}
             data["contributions"] = [str(x) for x in _coerce_list(data.get("contributions")) if x]
             data["uncertainties"] = [str(x) for x in _coerce_list(data.get("uncertainties")) if x]
 
+            if source_scope == "abstract_only":
+                abstract_text = " ".join((abstract or "").split())
+                items = [data["research_objective"], *norm_methods, *data["datasets"], *norm_metrics,
+                         *data["findings"], *norm_lims, *data["future_work"]]
+                for item in items:
+                    quote = item.get("supporting_passage")
+                    normalized_quote = " ".join(quote.split()) if isinstance(quote, str) else ""
+                    verified_quote = quote if normalized_quote and normalized_quote in abstract_text else None
+                    section_heading = "Abstract" if verified_quote else None
+                    if (item.get("page_number") is not None or quote != verified_quote
+                            or item.get("section_heading") != section_heading):
+                        normalized = True
+                    item.update(page_number=None, supporting_passage=verified_quote, section_heading=section_heading)
+
             validated = StructuredEvidenceExtraction.model_validate(data)
             is_cached = bool(gw_res.get("cached"))
             exec_source = "llm_cached" if is_cached else ("llm_live_normalized" if normalized else "llm_live")

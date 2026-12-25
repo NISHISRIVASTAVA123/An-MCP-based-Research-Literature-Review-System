@@ -1,0 +1,22 @@
+{
+  "attempted": true,
+  "candidate_title": "Federated Explainable AI-Based Alzheimer\u2019s Disease Prediction With Multimodal Data",
+  "success": true,
+  "source_type": "open_access_url",
+  "source_url": "https://ieeexplore.ieee.org/ielx8/6287639/10820123/10909101.pdf?arnumber=10909101",
+  "message": "Successfully retrieved from publisher open-access link",
+  "bytes": 2536339,
+  "is_pdf_header": true,
+  "extraction_status": "success",
+  "page_count": 20,
+  "sections_found": [
+    "DATASET",
+    "DATASETS",
+    "I. INTRODUCTION",
+    "II. BACKGROUND",
+    "Preamble",
+    "REFERENCES"
+  ],
+  "raw_text_chars": 81002,
+  "sample_excerpt": "Received 1 February 2025, accepted 25 February 2025, date of publication 4 March 2025, date of current version 14 March 2025.\nDigital Object Identifier 10.1109/ACCESS.2025.3547343\nFederated Explainable AI-Based Alzheimer\u2019s\nDisease Prediction With Multimodal Data\nSOBHANA JAHAN\n1, MD. RAWNAK SAIF ADIB\n2, SYED MAHMUDUL HUDA\n3,\nMD. SAZZADUR RAHMAN\n4, M. SHAMIM KAISER\n4, (Senior Member, IEEE),\nA. S. M. SANWAR HOSEN\n5, DEEPAK GHIMIRE\n6, AND MI JIN PARK7\n1Department of Computer Science and Engineering,"
+}

@@ -37,6 +37,9 @@ htmlcov/
 frontend/playwright-report/
 frontend/test-results/
 test-artifacts/phase11r/
+test-artifacts/live-validation/pdfs/
+test-artifacts/live-validation/staging/
+test-artifacts/live-validation/quota_state.json
 
 # Node / Frontend
 node_modules/

@@ -54,8 +54,19 @@ class BudgetManager:
         pol = self.get_policy(workflow_run_id)
         run = self.repo.get_run(workflow_run_id)
         if run and run.started_at is not None:
-            started = run.started_at if run.started_at.tzinfo else run.started_at.replace(tzinfo=timezone.utc)
-            elapsed = max(0.0, (utc_now() - started).total_seconds())
+            # Measure active worker execution runtime (completed/failed stage durations
+            # plus any currently running stage), excluding idle human pause/approval wait time.
+            stages = list(run.stages or [])
+            if stages:
+                active_s = sum(max(0.0, float(s.duration_ms or 0.0)) / 1000.0 for s in stages if s.status != "running")
+                for st in stages:
+                    if st.status == "running" and st.started_at is not None:
+                        st_start = st.started_at if st.started_at.tzinfo else st.started_at.replace(tzinfo=timezone.utc)
+                        active_s += max(0.0, (utc_now() - st_start).total_seconds())
+                elapsed = active_s
+            else:
+                started = run.started_at if run.started_at.tzinfo else run.started_at.replace(tzinfo=timezone.utc)
+                elapsed = max(0.0, (utc_now() - started).total_seconds())
             pol.elapsed_runtime_seconds = round(elapsed, 2)
             self.db.commit()
             if elapsed > pol.max_total_runtime_seconds:

@@ -11,6 +11,29 @@ from sqlalchemy.orm import Session
 from backend.app.services.persistence.graph_repository import GraphRepository
 from backend.app.core.logging import logger
 
+_PLACEHOLDER_EXACT = {
+    "",
+    "unknown",
+    "unspecified",
+    "unspecified method",
+    "not reported",
+    "none",
+    "none reported",
+    "n/a",
+    "na",
+}
+
+
+def is_placeholder_entity(label: Optional[str]) -> bool:
+    """Returns True for synthetic missing-metadata sentinel labels that must not become synthesis gaps."""
+    clean = re.sub(r"\s+", " ", (label or "")).strip().lower()
+    if clean in _PLACEHOLDER_EXACT:
+        return True
+    if clean.startswith("unspecified dataset") or clean.startswith("unspecified study design"):
+        return True
+    return False
+
+
 METHOD_DICTIONARY: Dict[str, str] = {
     "cnn": "Convolutional Neural Network",
     "convolutional neural network": "Convolutional Neural Network",

@@ -1,0 +1,324 @@
+2026-12-26 00:04:43 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:04:43 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     Started server process [10936]
+INFO:     Waiting for application startup.
+2026-12-26 00:04:43 [INFO] academic_lit_review: Starting MCP Academic Literature Review & Research Gap Assessment (v1.0.0-phase1) in development mode...
+2026-12-26 00:04:43 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:04:43 [INFO] academic_lit_review: Database tables initialized successfully.
+2026-12-26 00:04:44 [INFO] academic_lit_review: Application startup sequence complete.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:64702 (Press CTRL+C to quit)
+INFO:     127.0.0.1:64706 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /settings HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /assets/index-DnJzGvvE.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /assets/index-DBfunv9a.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/evaluation/llm-status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/research-requests HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /research/new HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /assets/index-DnJzGvvE.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /assets/index-DBfunv9a.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/research-requests HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "POST /api/research-requests HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64709 - "GET /api/research-requests HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "POST /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/workflows HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64709 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/workflows HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64712 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64711 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/phase7-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/summary-metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64711 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:04:50 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:04:50 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:64711 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64712 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/interventions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64711 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/mcp-traces?limit=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64715 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64716 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/phase7-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/summary-metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:04:53 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:04:53 [INFO] academic_lit_review: Database tables initialized successfully.
+2026-12-26 00:04:54 [INFO] academic_lit_review: Executing 4 queries across academic providers for request: d2deeefa-417d-47c7-895f-ec5079683dbf
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3A%22interpretable+machine+learning%22+AND+all%3A%22Artificial+Intelligence%22&start=0&max_results=8&sortBy=relevance&sortOrder=descending "HTTP/1.1 200 OK"
+HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=interpretable+machine+learning+Artificial+Intelligence&limit=4&fields=title%2Cauthors%2Cyear%2CpublicationDate%2Cvenue%2Cabstract%2CcitationCount%2Curl%2CexternalIds%2CopenAccessPdf%2CpublicationTypes&year=2020-2026 "HTTP/1.1 429 "
+2026-12-26 00:04:55 [WARNING] academic_lit_review: semantic_scholar rate limited (HTTP 429); retrying in 0.05s.
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://api.openalex.org/works?search=%22interpretable+machine+learning%22+%22Artificial+Intelligence%22+%22contradictory+evidence%22&per-page=4&mailto=academic.researcher%40example.edu&filter=publication_year%3A2020-2026 "HTTP/1.1 200 OK"
+HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=interpretable+machine+learning+Artificial+Intelligence&limit=4&fields=title%2Cauthors%2Cyear%2CpublicationDate%2Cvenue%2Cabstract%2CcitationCount%2Curl%2CexternalIds%2CopenAccessPdf%2CpublicationTypes&year=2020-2026 "HTTP/1.1 429 "
+2026-12-26 00:04:56 [WARNING] academic_lit_review: semantic_scholar rate limited (HTTP 429); retrying in 0.10s.
+HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=interpretable+machine+learning+Artificial+Intelligence&limit=4&fields=title%2Cauthors%2Cyear%2CpublicationDate%2Cvenue%2Cabstract%2CcitationCount%2Curl%2CexternalIds%2CopenAccessPdf%2CpublicationTypes&year=2020-2026 "HTTP/1.1 429 "
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://api.crossref.org/works?query=interpretable+machine+learning+Explainable+AI+for+federated+clinical+prediction&rows=4&mailto=academic.researcher%40example.edu&filter=from-pub-date%3A2020-01-01%2Cuntil-pub-date%3A2026-12-31 "HTTP/1.1 200 OK"
+2026-12-26 00:05:01 [INFO] academic_lit_review: Provider 'openalex' returned 4 records.
+2026-12-26 00:05:01 [ERROR] academic_lit_review: Provider 'semantic_scholar' query failed: [SEMANTIC_SCHOLAR] Rate limit exceeded (HTTP 429)
+2026-12-26 00:05:01 [INFO] academic_lit_review: Provider 'crossref' returned 4 records.
+2026-12-26 00:05:01 [INFO] academic_lit_review: Provider 'arxiv' returned 6 records.
+2026-12-26 00:05:01 [INFO] academic_lit_review: Retrieval summary: Raw=14, NonResearchFiltered=0, Unique=13, Duplicates=1
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/mcp-traces?limit=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64743 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/interventions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/phase7-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64745 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64744 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/summary-metrics HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:05:04 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:05:04 [INFO] academic_lit_review: Database tables initialized successfully.
+2026-12-26 00:05:04 [INFO] academic_lit_review: Screening Run 1 complete for Request d2deeefa-417d-47c7-895f-ec5079683dbf: 4 included, 3 excluded, 6 needs review.
+INFO:     127.0.0.1:64745 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=9 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64744 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64744 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64745 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/mcp-traces?limit=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/interventions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64744 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64743 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/phase7-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/summary-metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=12 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:05:07 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:05:07 [INFO] academic_lit_review: Database tables initialized successfully.
+2026-12-26 00:05:07 [INFO] academic_lit_review: Attempting Priority 2 arXiv PDF retrieval for paper_43c7129d92c16b01ad79452a: https://arxiv.org/pdf/2006.16789v2.pdf
+HTTP Request: GET https://arxiv.org/pdf/2006.16789v2.pdf "HTTP/1.1 301 Moved Permanently"
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=12 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://arxiv.org/pdf/2006.16789v2 "HTTP/1.1 200 OK"
+2026-12-26 00:05:09 [INFO] academic_lit_review: Attempting Priority 2 arXiv PDF retrieval for doi_a3ffb47af8e07598899841fa: https://arxiv.org/pdf/2112.14466v2.pdf
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=12 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://arxiv.org/pdf/2112.14466v2.pdf "HTTP/1.1 301 Moved Permanently"
+HTTP Request: GET https://arxiv.org/pdf/2112.14466v2 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=12 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=12 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/mcp-traces?limit=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/interventions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54554 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54555 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/phase7-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54553 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/summary-metrics HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:05:13 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:05:13 [INFO] academic_lit_review: Database tables initialized successfully.
+2026-12-26 00:05:14 [INFO] academic_lit_review: Starting evidence extraction for paper 'Causality Learning: A New Perspective for Interpretable Machine Learning' (scope: full_text, mode: rule_based)
+2026-12-26 00:05:14 [INFO] academic_lit_review: Evidence extraction complete for paper_43c7129d92c16b01ad79452a: 9 verifiable passages tracked.
+2026-12-26 00:05:14 [INFO] academic_lit_review: Starting evidence extraction for paper 'Explainability Is in the Mind of the Beholder: Establishing the Foundations of Explainable Artificial Intelligence' (scope: full_text, mode: rule_based)
+2026-12-26 00:05:14 [INFO] academic_lit_review: Evidence extraction complete for doi_a3ffb47af8e07598899841fa: 18 verifiable passages tracked.
+2026-12-26 00:05:14 [INFO] academic_lit_review: Starting evidence extraction for paper 'Levels of explainable artificial intelligence for human-aligned conversational explanations' (scope: abstract_only, mode: rule_based)
+INFO:     127.0.0.1:54555 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=15 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54553 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+2026-12-26 00:05:14 [INFO] academic_lit_review: Evidence extraction complete for doi_4f6c70df90d2efb838926ab3: 3 verifiable passages tracked.
+2026-12-26 00:05:14 [INFO] academic_lit_review: Starting evidence extraction for paper 'Cracking the Chronic Pain code: A scoping review of Artificial Intelligence in Chronic Pain research' (scope: abstract_only, mode: rule_based)
+2026-12-26 00:05:14 [INFO] academic_lit_review: Evidence extraction complete for doi_9f1a8fa5fde65fdcdb002a93: 6 verifiable passages tracked.
+2026-12-26 00:05:14 [INFO] academic_lit_review: Starting evidence extraction for paper 'Comprehensible Artificial Intelligence on Knowledge Graphs: A survey' (scope: abstract_only, mode: rule_based)
+2026-12-26 00:05:14 [INFO] academic_lit_review: Evidence extraction complete for doi_41d0a7364591f143e98bb56e: 4 verifiable passages tracked.
+2026-12-26 00:05:14 [INFO] academic_lit_review: Starting evidence extraction for paper 'Explainable AI in Healthcare: Enhancing Trust through Interpretable Machine Learning Models' (scope: abstract_only, mode: rule_based)
+2026-12-26 00:05:14 [INFO] academic_lit_review: Evidence extraction complete for doi_92bc0a47bb8908792adadeb4: 5 verifiable passages tracked.
+2026-12-26 00:05:14 [INFO] academic_lit_review: Starting evidence extraction for paper 'Explainable AI for Pancreatic Cancer Prediction and Survival Prognosis: An Interpretable Deep Learning and Machine Learning Approach' (scope: abstract_only, mode: rule_based)
+2026-12-26 00:05:14 [INFO] academic_lit_review: Evidence extraction complete for doi_180986504d4ccf4b088ea6d7: 5 verifiable passages tracked.
+2026-12-26 00:05:14 [INFO] academic_lit_review: Starting evidence extraction for paper 'Interpretable Machine Learning in Physics: A Review' (scope: abstract_only, mode: rule_based)
+2026-12-26 00:05:14 [INFO] academic_lit_review: Evidence extraction complete for paper_dbb70de3cfe47cc86a525a12: 3 verifiable passages tracked.
+2026-12-26 00:05:14 [INFO] academic_lit_review: Starting evidence extraction for paper 'Artificial Intelligence in Finance: A Systematic Review of Applications, Challenges, and Future Research Directions (2010–2025)' (scope: abstract_only, mode: rule_based)
+2026-12-26 00:05:14 [INFO] academic_lit_review: Evidence extraction complete for doi_5115eb566c4f982e3bc31dac: 6 verifiable passages tracked.
+2026-12-26 00:05:14 [INFO] academic_lit_review: Starting evidence extraction for paper 'Artificial intelligence and research integrity in reproductive medicine: reproducibility, transparency, accountability, and responsible translation' (scope: abstract_only, mode: rule_based)
+2026-12-26 00:05:14 [INFO] academic_lit_review: Evidence extraction complete for doi_b0d0977893a47c351af2b3b4: 4 verifiable passages tracked.
+INFO:     127.0.0.1:54555 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=15 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54553 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/interventions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54553 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54555 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/mcp-traces?limit=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/phase7-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54552 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54554 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/summary-metrics HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:05:17 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:05:17 [INFO] academic_lit_review: Database tables initialized successfully.
+2026-12-26 00:05:17 [INFO] academic_lit_review: Starting evidence graph build for Request 'd2deeefa-417d-47c7-895f-ec5079683dbf' (trigger: autonomous_workflow)
+2026-12-26 00:05:17 [INFO] academic_lit_review: Screening filter applied: 10 eligible papers selected out of 13 total retrieved papers.
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=18 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54554 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+2026-12-26 00:05:17 [INFO] academic_lit_review: Evidence Graph Build Run #1 finished for d2deeefa-417d-47c7-895f-ec5079683dbf: 170 nodes, 267 edges in 0.32s.
+2026-12-26 00:05:17 [INFO] academic_lit_review: Graph Validation completed for d2deeefa-417d-47c7-895f-ec5079683dbf: valid (170 nodes, 267 edges, 14/14 claims verified).
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=18 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54554 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/interventions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54554 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/mcp-traces?limit=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54553 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/phase7-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54555 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/summary-metrics HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:05:20 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:05:20 [INFO] academic_lit_review: Database tables initialized successfully.
+2026-12-26 00:05:20 [INFO] academic_lit_review: Starting SynthesisRun #1 (71c3964a-0651-4f94-94da-fc398bd29544) for request d2deeefa-417d-47c7-895f-ec5079683dbf with 4 papers.
+INFO:     127.0.0.1:54555 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=21 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+2026-12-26 00:05:20 [INFO] academic_lit_review: Generated 3 evidence-grounded candidate research gaps for run 71c3964a-0651-4f94-94da-fc398bd29544.
+2026-12-26 00:05:20 [INFO] academic_lit_review: SynthesisRun 71c3964a-0651-4f94-94da-fc398bd29544 successfully completed.
+INFO:     127.0.0.1:54555 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=21 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54553 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/interventions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64708 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54555 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/mcp-traces?limit=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54554 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/phase7-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54553 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54552 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/summary-metrics HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:05:23 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:05:23 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://api.openalex.org/works?search=Out-of-Distribution+Generalization+Domain+Transfer+implementation+evaluation&per-page=5&mailto=academic.researcher%40example.edu&filter=publication_year%3A2020-2026 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Out-of-Distribution+Generalization+Domain+Transfer+framework+benchmark&limit=5&fields=title%2Cauthors%2Cyear%2CpublicationDate%2Cvenue%2Cabstract%2CcitationCount%2Curl%2CexternalIds%2CopenAccessPdf%2CpublicationTypes&year=2020-2026 "HTTP/1.1 429 "
+2026-12-26 00:05:26 [WARNING] academic_lit_review: semantic_scholar rate limited (HTTP 429); retrying in 0.05s.
+HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Out-of-Distribution+Generalization+Domain+Transfer+framework+benchmark&limit=5&fields=title%2Cauthors%2Cyear%2CpublicationDate%2Cvenue%2Cabstract%2CcitationCount%2Curl%2CexternalIds%2CopenAccessPdf%2CpublicationTypes&year=2020-2026 "HTTP/1.1 429 "
+2026-12-26 00:05:27 [WARNING] academic_lit_review: semantic_scholar rate limited (HTTP 429); retrying in 0.10s.
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Out-of-Distribution+Generalization+Domain+Transfer+framework+benchmark&limit=5&fields=title%2Cauthors%2Cyear%2CpublicationDate%2Cvenue%2Cabstract%2CcitationCount%2Curl%2CexternalIds%2CopenAccessPdf%2CpublicationTypes&year=2020-2026 "HTTP/1.1 429 "
+2026-12-26 00:05:28 [WARNING] academic_lit_review: Counterevidence search on semantic_scholar failed: [SEMANTIC_SCHOLAR] Rate limit exceeded (HTTP 429)
+HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3A%22advances+in+Out-of-Distribution+Generalization+Domain+Transfer+recent+results%22&start=0&max_results=10&sortBy=relevance&sortOrder=descending "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://api.openalex.org/works?search=Across+retrieved+papers+empirical+implementation+evaluation&per-page=5&mailto=academic.researcher%40example.edu&filter=publication_year%3A2020-2026 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Across+retrieved+papers+empirical+framework+benchmark&limit=5&fields=title%2Cauthors%2Cyear%2CpublicationDate%2Cvenue%2Cabstract%2CcitationCount%2Curl%2CexternalIds%2CopenAccessPdf%2CpublicationTypes&year=2020-2026 "HTTP/1.1 429 "
+2026-12-26 00:05:32 [WARNING] academic_lit_review: semantic_scholar rate limited (HTTP 429); retrying in 0.05s.
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Across+retrieved+papers+empirical+framework+benchmark&limit=5&fields=title%2Cauthors%2Cyear%2CpublicationDate%2Cvenue%2Cabstract%2CcitationCount%2Curl%2CexternalIds%2CopenAccessPdf%2CpublicationTypes&year=2020-2026 "HTTP/1.1 429 "
+2026-12-26 00:05:33 [WARNING] academic_lit_review: semantic_scholar rate limited (HTTP 429); retrying in 0.10s.
+HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Across+retrieved+papers+empirical+framework+benchmark&limit=5&fields=title%2Cauthors%2Cyear%2CpublicationDate%2Cvenue%2Cabstract%2CcitationCount%2Curl%2CexternalIds%2CopenAccessPdf%2CpublicationTypes&year=2020-2026 "HTTP/1.1 429 "
+2026-12-26 00:05:34 [WARNING] academic_lit_review: Counterevidence search on semantic_scholar failed: [SEMANTIC_SCHOLAR] Rate limit exceeded (HTTP 429)
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3A%22advances+in+Across+retrieved+papers+empirical+recent+results%22&start=0&max_results=10&sortBy=relevance&sortOrder=descending "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://api.openalex.org/works?search=Out-of-Distribution+Generalization+Domain+Transfer+implementation+evaluation&per-page=5&mailto=academic.researcher%40example.edu&filter=publication_year%3A2020-2026 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Out-of-Distribution+Generalization+Domain+Transfer+framework+benchmark&limit=5&fields=title%2Cauthors%2Cyear%2CpublicationDate%2Cvenue%2Cabstract%2CcitationCount%2Curl%2CexternalIds%2CopenAccessPdf%2CpublicationTypes&year=2020-2026 "HTTP/1.1 429 "
+2026-12-26 00:05:38 [WARNING] academic_lit_review: semantic_scholar rate limited (HTTP 429); retrying in 0.05s.
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Out-of-Distribution+Generalization+Domain+Transfer+framework+benchmark&limit=5&fields=title%2Cauthors%2Cyear%2CpublicationDate%2Cvenue%2Cabstract%2CcitationCount%2Curl%2CexternalIds%2CopenAccessPdf%2CpublicationTypes&year=2020-2026 "HTTP/1.1 200 OK"
+HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3A%22advances+in+Out-of-Distribution+Generalization+Domain+Transfer+recent+results%22&start=0&max_results=10&sortBy=relevance&sortOrder=descending "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+HTTP Request: GET https://api.openalex.org/works?search=Authors+accurately+diagnosed+transfer+implementation+evaluation&per-page=5&mailto=academic.researcher%40example.edu&filter=publication_year%3A2020-2026 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=24 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57376 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/interventions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54552 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/mcp-traces?limit=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64746 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57379 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/phase7-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57378 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57377 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/summary-metrics HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+INFO:     127.0.0.1:57378 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=27 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57377 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+2026-12-26 00:05:49 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:05:49 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:57378 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=27 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57377 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57378 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=27 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57377 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57378 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=27 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57377 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57377 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57389 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/interventions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57378 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/mcp-traces?limit=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57391 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57377 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57390 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/summary-metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57392 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/phase7-results HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:05:54 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:05:55 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:57392 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=30 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57391 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57392 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=30 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57391 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57391 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57390 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/interventions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57392 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/mcp-traces?limit=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57391 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57378 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57377 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/summary-metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57389 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/phase7-results HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:05:58 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:05:58 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:57377 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=33 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57389 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57377 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=33 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57389 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57377 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=33 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57389 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57389 - "GET /api/research-requests HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57392 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/summary-metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57390 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60213 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/phase7-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60214 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57390 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/strategy HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57392 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/search-history HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57389 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/screening-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60213 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60214 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/papers?page=1&page_size=25 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60213 - "GET /assets/Table-CVIkPOT7.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60214 - "GET /assets/EvidenceWorkspacePage-BsoZmMSa.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60214 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/synthesis/runs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60213 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/phase7-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60213 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/synthesis/runs/71c3964a-0651-4f94-94da-fc398bd29544/themes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60214 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/synthesis/runs/71c3964a-0651-4f94-94da-fc398bd29544/candidate-gaps HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60214 - "GET /assets/ReportWorkspacePage-BjMb_6UT.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57392 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/events?limit=200&after_seq=36 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57389 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57390 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/interventions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57389 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57392 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/mcp-traces?limit=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60214 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/report-prerequisites HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60213 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK

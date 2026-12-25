@@ -1,0 +1,17 @@
+{
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "allow_paid_usage": false,
+  "has_api_key": true,
+  "local_pricing_policy_status": "free_tier_candidate_unverified_billing",
+  "models_endpoint_checked": true,
+  "models_http_status": 200,
+  "rate_limit_headers": {
+    "x-groq-region": "dls"
+  },
+  "billing_tier_confirmed_free": false,
+  "decision": "PAUSED_UNVERIFIED_BILLING",
+  "rationale": "Groq /models metadata endpoint returns model availability only and does not expose account billing plan or Free-vs-Developer tier confirmation; RequestQuotaManager classifies groq/openai/gpt-oss-120b as 'free_tier_candidate_unverified_billing'. Per Mandatory Instruction #2, pausing hosted completions cleanly (0/5 calls, $0.00 verified) until Free Plan billing is confirmed.",
+  "model_active": true,
+  "model_owned_by": "OpenAI"
+}

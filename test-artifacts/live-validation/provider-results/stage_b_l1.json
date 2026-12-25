@@ -1,0 +1,137 @@
+{
+  "topic": "Explainable AI federated clinical prediction",
+  "timeframe": "2020-2026",
+  "providers": {
+    "openalex": {
+      "provider": "openalex",
+      "query": "Explainable AI federated clinical prediction",
+      "limit": 4,
+      "status": "success",
+      "records_returned": 4,
+      "latency_ms": 2217.23,
+      "error": null,
+      "sample_records": [
+        {
+          "title": "A Federated Explainable AI Framework for Privacy-Preserving Brain Stroke Risk Prediction Using Clinical Data",
+          "year": 2026,
+          "doi": "10.1109/icicds70526.2026.11604744",
+          "external_id": "https://openalex.org/W7169505070",
+          "has_abstract": true,
+          "authors_count": 2,
+          "has_pdf_url": false,
+          "url": "https://doi.org/10.1109/icicds70526.2026.11604744"
+        },
+        {
+          "title": "Federated Explainable AI-Based Alzheimer\u2019s Disease Prediction With Multimodal Data",
+          "year": 2025,
+          "doi": "10.1109/access.2025.3547343",
+          "external_id": "https://openalex.org/W4408145133",
+          "has_abstract": true,
+          "authors_count": 8,
+          "has_pdf_url": true,
+          "url": "https://doi.org/10.1109/access.2025.3547343"
+        },
+        {
+          "title": "Federated learning with explainable AI for liver disease prediction: A privacy-preserving approach",
+          "year": 2025,
+          "doi": "10.1016/j.ibmed.2025.100285",
+          "external_id": "https://openalex.org/W4413353467",
+          "has_abstract": true,
+          "authors_count": 3,
+          "has_pdf_url": false,
+          "url": "https://doi.org/10.1016/j.ibmed.2025.100285"
+        },
+        {
+          "title": "Federated Explainable AI-Based Alzheimer's Disease Prediction With Multimodal Data",
+          "year": 2026,
+          "doi": "10.48175/ijarsct-40152",
+          "external_id": "https://openalex.org/W7223555108",
+          "has_abstract": true,
+          "authors_count": 1,
+          "has_pdf_url": true,
+          "url": "https://doi.org/10.48175/ijarsct-40152"
+        }
+      ]
+    },
+    "semantic_scholar": {
+      "provider": "semantic_scholar",
+      "query": "Explainable AI federated clinical prediction",
+      "limit": 4,
+      "status": "ProviderRateLimitError",
+      "records_returned": 0,
+      "latency_ms": 3385.74,
+      "error": "[SEMANTIC_SCHOLAR] Rate limit exceeded (HTTP 429)",
+      "sample_records": []
+    },
+    "crossref": {
+      "provider": "crossref",
+      "query": "Explainable AI federated clinical prediction",
+      "limit": 4,
+      "status": "success",
+      "records_returned": 4,
+      "latency_ms": 6425.71,
+      "error": null,
+      "sample_records": [
+        {
+          "title": "Explainable AI-based federated learning for uncovering and reducing bias in medical images",
+          "year": 2026,
+          "doi": "10.1016/b978-0-443-45374-8.00013-7",
+          "external_id": "10.1016/b978-0-443-45374-8.00013-7",
+          "has_abstract": false,
+          "authors_count": 3,
+          "has_pdf_url": false,
+          "url": "https://doi.org/10.1016/b978-0-443-45374-8.00013-7"
+        },
+        {
+          "title": "A Federated Explainable AI Framework for Privacy-Preserving Brain Stroke Risk Prediction Using Clinical Data",
+          "year": 2026,
+          "doi": "10.1109/icicds70526.2026.11604744",
+          "external_id": "10.1109/icicds70526.2026.11604744",
+          "has_abstract": false,
+          "authors_count": 2,
+          "has_pdf_url": false,
+          "url": "https://doi.org/10.1109/icicds70526.2026.11604744"
+        },
+        {
+          "title": "Explainable Federated Learning for Taxi Travel Time Prediction",
+          "year": 2021,
+          "doi": "10.5220/0010485606700677",
+          "external_id": "10.5220/0010485606700677",
+          "has_abstract": false,
+          "authors_count": 1,
+          "has_pdf_url": false,
+          "url": "https://doi.org/10.5220/0010485606700677"
+        },
+        {
+          "title": "Explainable AI Approaches in Federated Learning: Systematic Review (Preprint)",
+          "year": 2024,
+          "doi": "10.2196/preprints.69985",
+          "external_id": "10.2196/preprints.69985",
+          "has_abstract": true,
+          "authors_count": 2,
+          "has_pdf_url": false,
+          "url": "https://doi.org/10.2196/preprints.69985"
+        }
+      ]
+    },
+    "arxiv": {
+      "provider": "arxiv",
+      "query": "Explainable AI federated clinical prediction",
+      "limit": 4,
+      "status": "zero_results",
+      "records_returned": 0,
+      "latency_ms": 523.77,
+      "error": null,
+      "sample_records": []
+    }
+  },
+  "raw_total": 8,
+  "unique_canonical_total": 6,
+  "duplicate_clusters": 2,
+  "doi_lookup_check": {
+    "provider": "openalex",
+    "doi": "10.1109/icicds70526.2026.11604744",
+    "resolved": true,
+    "title": "A Federated Explainable AI Framework for Privacy-Preserving Brain Stroke Risk Prediction Using Clinical Data"
+  }
+}

@@ -8,8 +8,34 @@ Ensures rigorous denominator qualification ("X of N retrieved papers").
 from typing import List, Dict, Any, Optional
 from collections import defaultdict, Counter
 from sqlalchemy.orm import Session
+from backend.app.services.graph.normalization_service import is_placeholder_entity
 from backend.app.services.synthesis.evidence_retrieval_service import EvidenceRetrievalService
 from backend.app.core.logging import logger
+
+
+def summarize_pattern_frequencies(pattern_type: str, observed_data: Dict[str, Any]) -> str:
+    """Render method and benchmark counts without promoting missing metadata into findings."""
+    key, heading, empty_text = {
+        "methodology": (
+            "method_frequencies", "Most prevalent methodologies",
+            "Named methodologies were not extracted from the selected papers.",
+        ),
+        "dataset": (
+            "dataset_frequencies", "Prominent evaluation benchmarks",
+            "No named benchmark datasets were extracted from the selected papers.",
+        ),
+    }[pattern_type]
+    frequencies = observed_data[key]
+    total_papers = observed_data["total_papers"]
+    top = sorted(
+        ((name, data["count"]) for name, data in frequencies.items() if not is_placeholder_entity(name)),
+        key=lambda item: item[1],
+        reverse=True,
+    )[:3]
+    if not top:
+        return empty_text
+    counts = ", ".join(f"{name} ({count}/{total_papers})" for name, count in top)
+    return f"{heading}: {counts}"
 
 
 class PatternAnalysisService:
@@ -42,6 +68,8 @@ class PatternAnalysisService:
         methods_by_paper = self.retrieval_service.get_methods_with_associated_papers(request_id)
         method_freq = {}
         for m_name, p_ids in methods_by_paper.items():
+            if is_placeholder_entity(m_name):
+                continue
             relevant = [pid for pid in p_ids if pid in target_paper_ids]
             if relevant:
                 method_freq[m_name] = relevant
@@ -59,6 +87,8 @@ class PatternAnalysisService:
         datasets_by_paper = self.retrieval_service.get_datasets_with_associated_papers(request_id)
         dataset_freq = {}
         for d_name, p_ids in datasets_by_paper.items():
+            if is_placeholder_entity(d_name):
+                continue
             relevant = [pid for pid in p_ids if pid in target_paper_ids]
             if relevant:
                 dataset_freq[d_name] = relevant
@@ -115,44 +145,35 @@ class PatternAnalysisService:
 
         # Pattern 1: Methodology Distribution
         top_methods = sorted(method_dist.items(), key=lambda x: x[1]["count"], reverse=True)
-        top_m_text = (
-            f"Most prevalent methodologies: {', '.join([f'{m} ({data['count']}/{total_papers})' for m, data in top_methods[:3]])}"
-            if top_methods
-            else "Methodologies were not consistently reported across the selected papers."
-        )
+        method_data = {
+            "total_papers": total_papers,
+            "method_frequencies": method_dist,
+            "top_methods": [name for name, _ in top_methods[:5]],
+        }
         patterns.append({
             "pattern_type": "methodology",
             "description": f"Distribution of algorithmic methodologies across {total_papers} retrieved papers.",
-            "observed_data": {
-                "total_papers": total_papers,
-                "method_frequencies": method_dist,
-                "top_methods": [m[0] for m in top_methods[:5]],
-            },
+            "observed_data": method_data,
             "related_paper_ids": list(target_paper_ids),
             "related_evidence_ids": [],
-            "interpretation": top_m_text,
+            "interpretation": summarize_pattern_frequencies("methodology", method_data),
             "confidence": 0.88,
             "limitations": "Reflects explicitly extracted methodology terms; alternative aliases may exist.",
         })
 
         # Pattern 2: Dataset Benchmarking Landscape
-        top_datasets = sorted(dataset_dist.items(), key=lambda x: x[1]["count"], reverse=True)
-        top_d_text = (
-            f"Prominent evaluation benchmarks: {', '.join([f'{d} ({data['count']}/{total_papers})' for d, data in top_datasets[:3]])}"
-            if top_datasets
-            else "Standardized datasets were not consistently reported in abstracts."
-        )
+        dataset_data = {
+            "total_papers": total_papers,
+            "dataset_frequencies": dataset_dist,
+            "co_occurrence_with_methods": {k: dict(v) for k, v in method_dataset_cooccurrence.items()},
+        }
         patterns.append({
             "pattern_type": "dataset",
             "description": f"Benchmark dataset usage across {total_papers} retrieved studies.",
-            "observed_data": {
-                "total_papers": total_papers,
-                "dataset_frequencies": dataset_dist,
-                "co_occurrence_with_methods": {k: dict(v) for k, v in method_dataset_cooccurrence.items()},
-            },
+            "observed_data": dataset_data,
             "related_paper_ids": list(target_paper_ids),
             "related_evidence_ids": [],
-            "interpretation": top_d_text,
+            "interpretation": summarize_pattern_frequencies("dataset", dataset_data),
             "confidence": 0.85,
             "limitations": "Evaluations performed only on abstract-reported or open-access full-text benchmarks.",
         })

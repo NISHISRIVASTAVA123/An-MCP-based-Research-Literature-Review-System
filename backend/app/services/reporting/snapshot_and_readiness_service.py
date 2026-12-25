@@ -70,6 +70,7 @@ SIX_GAP_CATEGORIES = (
 MALFORMED_GAP_PATTERNS = (
     re.compile(r"\bthe study concludes with future research\b", re.I),
     re.compile(r"\bfuture research directions aimed at\b", re.I),
+    re.compile(r"\bthis (?:review|paper|study|survey|work) examines\b", re.I),
     re.compile(r"\bsection\s+\d+\s*\(", re.I),
     re.compile(r"^\s*investigating\s+(?:the study|this study|authors in)\b", re.I),
 )
@@ -97,7 +98,7 @@ def is_malformed_gap_title(title: Optional[str]) -> bool:
             return True
     # Detect obvious mid-word/incomplete ending prepositions or articles
     last_word = raw_clean.rstrip(".,;:").split()[-1].lower()
-    if last_word in {"at", "to", "in", "of", "for", "with", "aimed", "and", "or", "the"}:
+    if last_word in {"at", "to", "in", "of", "for", "with", "by", "as", "from", "into", "on", "via", "which", "that", "aimed", "and", "or", "the", "a", "an"}:
         return True
     return False
 

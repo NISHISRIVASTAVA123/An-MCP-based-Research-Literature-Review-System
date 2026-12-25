@@ -1,0 +1,27 @@
+{
+  "transport": "stdio",
+  "tool_count": 115,
+  "has_workflow_stage_tools": true,
+  "sample_tools": [
+    "analyze_dataset_trends",
+    "analyze_methodology_trends",
+    "analyze_research_trends",
+    "assess_candidate_research_gap",
+    "assess_counterevidence_relevance",
+    "assess_literature_coverage",
+    "assess_report_quality",
+    "benchmark_mcp_orchestration",
+    "build_evidence_graph",
+    "classify_claim_evidence",
+    "classify_research_gap",
+    "compare_cross_paper_findings",
+    "compare_experiments",
+    "create_benchmark_dataset",
+    "create_experiment",
+    "decompose_research_gap_into_claims",
+    "estimate_live_llm_experiment",
+    "evaluate_claim_coverage",
+    "evaluate_claim_verification",
+    "evaluate_counterevidence_retrieval"
+  ]
+}

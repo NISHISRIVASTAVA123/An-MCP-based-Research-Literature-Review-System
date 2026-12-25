@@ -1,0 +1,578 @@
+{
+  "campaign_id": "live-val-20261225-ea0a7b0",
+  "elapsed_seconds": 81.34,
+  "stage_b": {
+    "groq": {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "allow_paid_usage": false,
+      "has_api_key": true,
+      "local_pricing_policy_status": "free_tier_candidate_unverified_billing",
+      "models_endpoint_checked": true,
+      "models_http_status": 200,
+      "rate_limit_headers": {
+        "x-groq-region": "dls"
+      },
+      "billing_tier_confirmed_free": false,
+      "decision": "PAUSED_UNVERIFIED_BILLING",
+      "rationale": "Groq /models metadata endpoint returns model availability only and does not expose account billing plan or Free-vs-Developer tier confirmation; RequestQuotaManager classifies groq/openai/gpt-oss-120b as 'free_tier_candidate_unverified_billing'. Per Mandatory Instruction #2, pausing hosted completions cleanly (0/5 calls, $0.00 verified) until Free Plan billing is confirmed.",
+      "model_active": true,
+      "model_owned_by": "OpenAI"
+    },
+    "l4": {
+      "transport": "stdio",
+      "tool_count": 115,
+      "has_workflow_stage_tools": true,
+      "sample_tools": [
+        "analyze_dataset_trends",
+        "analyze_methodology_trends",
+        "analyze_research_trends",
+        "assess_candidate_research_gap",
+        "assess_counterevidence_relevance",
+        "assess_literature_coverage",
+        "assess_report_quality",
+        "benchmark_mcp_orchestration",
+        "build_evidence_graph",
+        "classify_claim_evidence",
+        "classify_research_gap",
+        "compare_cross_paper_findings",
+        "compare_experiments",
+        "create_benchmark_dataset",
+        "create_experiment",
+        "decompose_research_gap_into_claims",
+        "estimate_live_llm_experiment",
+        "evaluate_claim_coverage",
+        "evaluate_claim_verification",
+        "evaluate_counterevidence_retrieval"
+      ]
+    },
+    "l1": {
+      "topic": "Explainable AI federated clinical prediction",
+      "timeframe": "2020-2026",
+      "providers": {
+        "openalex": {
+          "provider": "openalex",
+          "query": "Explainable AI federated clinical prediction",
+          "limit": 4,
+          "status": "success",
+          "records_returned": 4,
+          "latency_ms": 2217.23,
+          "error": null,
+          "sample_records": [
+            {
+              "title": "A Federated Explainable AI Framework for Privacy-Preserving Brain Stroke Risk Prediction Using Clinical Data",
+              "year": 2026,
+              "doi": "10.1109/icicds70526.2026.11604744",
+              "external_id": "https://openalex.org/W7169505070",
+              "has_abstract": true,
+              "authors_count": 2,
+              "has_pdf_url": false,
+              "url": "https://doi.org/10.1109/icicds70526.2026.11604744"
+            },
+            {
+              "title": "Federated Explainable AI-Based Alzheimer\u2019s Disease Prediction With Multimodal Data",
+              "year": 2025,
+              "doi": "10.1109/access.2025.3547343",
+              "external_id": "https://openalex.org/W4408145133",
+              "has_abstract": true,
+              "authors_count": 8,
+              "has_pdf_url": true,
+              "url": "https://doi.org/10.1109/access.2025.3547343"
+            },
+            {
+              "title": "Federated learning with explainable AI for liver disease prediction: A privacy-preserving approach",
+              "year": 2025,
+              "doi": "10.1016/j.ibmed.2025.100285",
+              "external_id": "https://openalex.org/W4413353467",
+              "has_abstract": true,
+              "authors_count": 3,
+              "has_pdf_url": false,
+              "url": "https://doi.org/10.1016/j.ibmed.2025.100285"
+            },
+            {
+              "title": "Federated Explainable AI-Based Alzheimer's Disease Prediction With Multimodal Data",
+              "year": 2026,
+              "doi": "10.48175/ijarsct-40152",
+              "external_id": "https://openalex.org/W7223555108",
+              "has_abstract": true,
+              "authors_count": 1,
+              "has_pdf_url": true,
+              "url": "https://doi.org/10.48175/ijarsct-40152"
+            }
+          ]
+        },
+        "semantic_scholar": {
+          "provider": "semantic_scholar",
+          "query": "Explainable AI federated clinical prediction",
+          "limit": 4,
+          "status": "ProviderRateLimitError",
+          "records_returned": 0,
+          "latency_ms": 3385.74,
+          "error": "[SEMANTIC_SCHOLAR] Rate limit exceeded (HTTP 429)",
+          "sample_records": []
+        },
+        "crossref": {
+          "provider": "crossref",
+          "query": "Explainable AI federated clinical prediction",
+          "limit": 4,
+          "status": "success",
+          "records_returned": 4,
+          "latency_ms": 6425.71,
+          "error": null,
+          "sample_records": [
+            {
+              "title": "Explainable AI-based federated learning for uncovering and reducing bias in medical images",
+              "year": 2026,
+              "doi": "10.1016/b978-0-443-45374-8.00013-7",
+              "external_id": "10.1016/b978-0-443-45374-8.00013-7",
+              "has_abstract": false,
+              "authors_count": 3,
+              "has_pdf_url": false,
+              "url": "https://doi.org/10.1016/b978-0-443-45374-8.00013-7"
+            },
+            {
+              "title": "A Federated Explainable AI Framework for Privacy-Preserving Brain Stroke Risk Prediction Using Clinical Data",
+              "year": 2026,
+              "doi": "10.1109/icicds70526.2026.11604744",
+              "external_id": "10.1109/icicds70526.2026.11604744",
+              "has_abstract": false,
+              "authors_count": 2,
+              "has_pdf_url": false,
+              "url": "https://doi.org/10.1109/icicds70526.2026.11604744"
+            },
+            {
+              "title": "Explainable Federated Learning for Taxi Travel Time Prediction",
+              "year": 2021,
+              "doi": "10.5220/0010485606700677",
+              "external_id": "10.5220/0010485606700677",
+              "has_abstract": false,
+              "authors_count": 1,
+              "has_pdf_url": false,
+              "url": "https://doi.org/10.5220/0010485606700677"
+            },
+            {
+              "title": "Explainable AI Approaches in Federated Learning: Systematic Review (Preprint)",
+              "year": 2024,
+              "doi": "10.2196/preprints.69985",
+              "external_id": "10.2196/preprints.69985",
+              "has_abstract": true,
+              "authors_count": 2,
+              "has_pdf_url": false,
+              "url": "https://doi.org/10.2196/preprints.69985"
+            }
+          ]
+        },
+        "arxiv": {
+          "provider": "arxiv",
+          "query": "Explainable AI federated clinical prediction",
+          "limit": 4,
+          "status": "zero_results",
+          "records_returned": 0,
+          "latency_ms": 523.77,
+          "error": null,
+          "sample_records": []
+        }
+      },
+      "raw_total": 8,
+      "unique_canonical_total": 6,
+      "duplicate_clusters": 2,
+      "doi_lookup_check": {
+        "provider": "openalex",
+        "doi": "10.1109/icicds70526.2026.11604744",
+        "resolved": true,
+        "title": "A Federated Explainable AI Framework for Privacy-Preserving Brain Stroke Risk Prediction Using Clinical Data"
+      }
+    },
+    "l2": {
+      "attempted": true,
+      "candidate_title": "Federated Explainable AI-Based Alzheimer\u2019s Disease Prediction With Multimodal Data",
+      "success": true,
+      "source_type": "open_access_url",
+      "source_url": "https://ieeexplore.ieee.org/ielx8/6287639/10820123/10909101.pdf?arnumber=10909101",
+      "message": "Successfully retrieved from publisher open-access link",
+      "bytes": 2536339,
+      "is_pdf_header": true,
+      "extraction_status": "success",
+      "page_count": 20,
+      "sections_found": [
+        "DATASET",
+        "DATASETS",
+        "I. INTRODUCTION",
+        "II. BACKGROUND",
+        "Preamble",
+        "REFERENCES"
+      ],
+      "raw_text_chars": 81002,
+      "sample_excerpt": "Received 1 February 2025, accepted 25 February 2025, date of publication 4 March 2025, date of current version 14 March 2025.\nDigital Object Identifier 10.1109/ACCESS.2025.3547343\nFederated Explainable AI-Based Alzheimer\u2019s\nDisease Prediction With Multimodal Data\nSOBHANA JAHAN\n1, MD. RAWNAK SAIF ADIB\n2, SYED MAHMUDUL HUDA\n3,\nMD. SAZZADUR RAHMAN\n4, M. SHAMIM KAISER\n4, (Senior Member, IEEE),\nA. S. M. SANWAR HOSEN\n5, DEEPAK GHIMIRE\n6, AND MI JIN PARK7\n1Department of Computer Science and Engineering,"
+    }
+  },
+  "stage_c": {
+    "browser": {
+      "status": "PASSED",
+      "projectId": "d2deeefa-417d-47c7-895f-ec5079683dbf",
+      "milestones": [
+        {
+          "name": "workflow_started",
+          "elapsed_s": 3.21,
+          "projectId": "d2deeefa-417d-47c7-895f-ec5079683dbf"
+        },
+        {
+          "name": "workflow_reached_terminal_or_approval_gate",
+          "elapsed_s": 76.8
+        },
+        {
+          "name": "literature_viewed",
+          "elapsed_s": 76.93
+        },
+        {
+          "name": "evidence_viewed",
+          "elapsed_s": 77.01
+        },
+        {
+          "name": "gaps_viewed",
+          "elapsed_s": 77.09
+        },
+        {
+          "name": "report_viewed",
+          "elapsed_s": 77.18
+        },
+        {
+          "name": "mcp_traces_verified_in_ui",
+          "elapsed_s": 77.36
+        }
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "serverErrors": []
+    },
+    "workflow_id": "40b0ece3-1ed2-4164-9899-58ca33b3284d",
+    "workflow_status": "waiting_for_approval",
+    "stages": [
+      {
+        "stage_key": "plan_strategy",
+        "status": "completed",
+        "attempt_count": 1,
+        "warnings": [],
+        "output_summary": {
+          "strategy_id": "493b077d-1927-48c7-970f-5a9413b9e5a7",
+          "query_count": 4
+        }
+      },
+      {
+        "stage_key": "retrieve_literature",
+        "status": "completed_with_warnings",
+        "attempt_count": 1,
+        "warnings": [
+          "Provider failures during retrieval: semantic_scholar."
+        ],
+        "output_summary": {
+          "total_retrieved": 14,
+          "canonical_papers_count": 13,
+          "failed_providers": [
+            "semantic_scholar"
+          ],
+          "insufficient_evidence": false
+        }
+      },
+      {
+        "stage_key": "screen_literature",
+        "status": "completed",
+        "attempt_count": 1,
+        "warnings": [],
+        "output_summary": {
+          "screening_run_id": "0e49ae15-099d-4091-a80a-5426c3d0c68b",
+          "total_papers": 13,
+          "included_count": 4,
+          "excluded_count": 3,
+          "review_needed_count": 6,
+          "insufficient_evidence": false
+        }
+      },
+      {
+        "stage_key": "retrieve_documents",
+        "status": "completed_with_warnings",
+        "attempt_count": 1,
+        "warnings": [
+          "8 eligible paper(s) remain abstract-only (open-access PDF unavailable)."
+        ],
+        "output_summary": {
+          "eligible_papers": 10,
+          "fulltext_count": 2,
+          "abstract_only_count": 8
+        }
+      },
+      {
+        "stage_key": "extract_evidence",
+        "status": "completed",
+        "attempt_count": 1,
+        "warnings": [],
+        "output_summary": {
+          "extracted_count": 10,
+          "authorize_llm": false
+        }
+      },
+      {
+        "stage_key": "build_evidence_graph",
+        "status": "completed",
+        "attempt_count": 1,
+        "warnings": [],
+        "output_summary": {
+          "build_run_id": "9ee501aa-5a1d-4659-b716-a5bd20fd7a62",
+          "total_nodes": 170,
+          "total_edges": 267,
+          "integrity_status": "valid"
+        }
+      },
+      {
+        "stage_key": "synthesize_literature",
+        "status": "completed",
+        "attempt_count": 1,
+        "warnings": [],
+        "output_summary": {
+          "synthesis_run_id": "71c3964a-0651-4f94-94da-fc398bd29544",
+          "candidate_gaps_count": 3,
+          "insufficient_evidence": false
+        }
+      },
+      {
+        "stage_key": "retrieve_counterevidence",
+        "status": "completed",
+        "attempt_count": 1,
+        "warnings": [],
+        "output_summary": {
+          "gaps_checked": 3,
+          "counterevidence_runs": 3
+        }
+      },
+      {
+        "stage_key": "verify_claims",
+        "status": "completed",
+        "attempt_count": 1,
+        "warnings": [],
+        "output_summary": {
+          "verification_run_id": "376acf0a-49b3-4f21-b1bf-2889ef2e3ef3",
+          "total_gaps": 3,
+          "total_claims": 12,
+          "contradictions": 0
+        }
+      },
+      {
+        "stage_key": "assess_gaps",
+        "status": "completed",
+        "attempt_count": 1,
+        "warnings": [],
+        "output_summary": {
+          "assessed_gaps_count": 3
+        }
+      },
+      {
+        "stage_key": "generate_report",
+        "status": "completed",
+        "attempt_count": 1,
+        "warnings": [],
+        "output_summary": {
+          "report_id": "45fc2a50-1586-4bdd-ba6f-b63ac8999e99",
+          "report_status": "validated",
+          "readiness_status": "preliminary_assessment",
+          "evidence_adequacy_status": "limited_preliminary",
+          "insufficient_evidence": false
+        }
+      },
+      {
+        "stage_key": "final_approval_gate",
+        "status": "waiting_approval",
+        "attempt_count": 0,
+        "warnings": [],
+        "output_summary": {}
+      }
+    ],
+    "checkpoints": [
+      {
+        "stage_key": "plan_strategy",
+        "status": "saved",
+        "type": "stage_boundary"
+      },
+      {
+        "stage_key": "retrieve_literature",
+        "status": "saved",
+        "type": "stage_boundary"
+      },
+      {
+        "stage_key": "screen_literature",
+        "status": "saved",
+        "type": "stage_boundary"
+      },
+      {
+        "stage_key": "retrieve_documents",
+        "status": "saved",
+        "type": "stage_boundary"
+      },
+      {
+        "stage_key": "extract_evidence",
+        "status": "saved",
+        "type": "stage_boundary"
+      },
+      {
+        "stage_key": "build_evidence_graph",
+        "status": "saved",
+        "type": "stage_boundary"
+      },
+      {
+        "stage_key": "synthesize_literature",
+        "status": "saved",
+        "type": "stage_boundary"
+      },
+      {
+        "stage_key": "retrieve_counterevidence",
+        "status": "saved",
+        "type": "stage_boundary"
+      },
+      {
+        "stage_key": "verify_claims",
+        "status": "saved",
+        "type": "stage_boundary"
+      },
+      {
+        "stage_key": "assess_gaps",
+        "status": "saved",
+        "type": "stage_boundary"
+      },
+      {
+        "stage_key": "generate_report",
+        "status": "saved",
+        "type": "stage_boundary"
+      },
+      {
+        "stage_key": "final_approval_gate",
+        "status": "pending_approval",
+        "type": "approval_gate"
+      }
+    ],
+    "mcp_traces_count": 11,
+    "mcp_stdio_count": 11,
+    "initial_papers_count": 13,
+    "counterevidence_papers_count": 20,
+    "total_paper_rows": 33,
+    "fulltext_docs_count": 2,
+    "extraction_backends": [
+      "rule_based"
+    ],
+    "passages_count": 63,
+    "ce_queries_count": 27,
+    "ce_query_statuses": {
+      "rate_limited": 1,
+      "failed": 20,
+      "success": 4,
+      "empty_results": 2
+    },
+    "ce_assessments_count": 20,
+    "candidate_gaps_count": 3,
+    "claims_count": 12,
+    "claim_outcomes": {
+      "partially_supported": 12
+    },
+    "coverage": {
+      "overall_score": 79.8,
+      "status": "high_coverage",
+      "confidence_label": "moderate"
+    },
+    "gap_assessments": [
+      {
+        "id": "0a1a6253-2e34-47c7-b344-d6d6ca6ad409",
+        "classification": "promising_requires_further_investigation",
+        "confidence": 0.66,
+        "composite_indicator": 76.1,
+        "gate": "blocked_by_retrieval_failures_or_low_confidence"
+      },
+      {
+        "id": "7c8e3cd3-589c-474d-be35-0d8d984d09b3",
+        "classification": "promising_requires_further_investigation",
+        "confidence": 0.66,
+        "composite_indicator": 80.8,
+        "gate": "blocked_by_retrieval_failures_or_low_confidence"
+      },
+      {
+        "id": "25b0d97e-9395-4f08-8388-f217ab7fdd41",
+        "classification": "promising_requires_further_investigation",
+        "confidence": 0.66,
+        "composite_indicator": 68.5,
+        "gate": "blocked_by_retrieval_failures_or_low_confidence"
+      }
+    ],
+    "report": {
+      "id": "45fc2a50-1586-4bdd-ba6f-b63ac8999e99",
+      "version": 1,
+      "status": "validated",
+      "readiness": "preliminary_assessment",
+      "adequacy": "limited_preliminary",
+      "exports": [
+        {
+          "format": "markdown",
+          "status": "failed",
+          "error": "'str' object has no attribute 'citation_style'"
+        },
+        {
+          "format": "html",
+          "status": "failed",
+          "error": "'str' object has no attribute 'citation_style'"
+        },
+        {
+          "format": "pdf",
+          "status": "failed",
+          "error": "'str' object has no attribute 'citation_style'"
+        },
+        {
+          "format": "docx",
+          "status": "failed",
+          "error": "'str' object has no attribute 'citation_style'"
+        },
+        {
+          "format": "audit_json",
+          "status": "failed",
+          "error": "'str' object has no attribute 'citation_style'"
+        },
+        {
+          "format": "audit_markdown",
+          "status": "failed",
+          "error": "'str' object has no attribute 'citation_style'"
+        }
+      ]
+    }
+  },
+  "guard_budget_final": {
+    "started_at_epoch": 1798223366.754097,
+    "max_runtime_seconds": 600,
+    "max_academic_http": 80,
+    "used_academic_http": 39,
+    "max_llm_http": 5,
+    "used_llm_http": 0,
+    "max_llm_tokens": 25000,
+    "used_llm_tokens": 0,
+    "max_llm_rpm": 3,
+    "llm_call_timestamps": [],
+    "max_fulltext_downloads": 3,
+    "used_fulltext_downloads": 3,
+    "cached_pdfs": {
+      "07e4601715bc03a1": {
+        "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\pdfs\\reusable_cache\\07e4601715bc03a1.pdf",
+        "source_type": "open_access_url",
+        "source_url": "https://ieeexplore.ieee.org/ielx8/6287639/10820123/10909101.pdf?arnumber=10909101"
+      },
+      "8311991396fd2e72": {
+        "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\pdfs\\reusable_cache\\8311991396fd2e72.pdf",
+        "source_type": "arxiv_direct",
+        "source_url": "https://arxiv.org/pdf/2006.16789v2.pdf"
+      },
+      "d9d677686a8d3811": {
+        "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\pdfs\\reusable_cache\\d9d677686a8d3811.pdf",
+        "source_type": "arxiv_direct",
+        "source_url": "https://arxiv.org/pdf/2112.14466v2.pdf"
+      }
+    },
+    "max_ce_queries": 10,
+    "used_ce_queries": 10,
+    "max_initial_canonical_papers": 15,
+    "hosted_llm_paused": true,
+    "hosted_llm_pause_reason": "Groq /models metadata endpoint returns model availability only and does not expose account billing plan or Free-vs-Developer tier confirmation; RequestQuotaManager classifies groq/openai/gpt-oss-120b as 'free_tier_candidate_unverified_billing'. Per Mandatory Instruction #2, pausing hosted completions cleanly (0/5 calls, $0.00 verified) until Free Plan billing is confirmed."
+  }
+}

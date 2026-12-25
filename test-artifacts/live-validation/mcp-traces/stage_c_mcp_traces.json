@@ -1,0 +1,112 @@
+[
+  {
+    "id": "8275b684-2ef1-4430-a570-31c388676e09",
+    "stage_execution_id": "0480ba9d-715f-4df0-9e60-cd65e84cbed1",
+    "tool_name": "workflow_plan_strategy",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 2942.42,
+    "correlation_id": "mcp-5de141cdf0",
+    "error_message": null
+  },
+  {
+    "id": "c9e5ebd1-3393-466e-a7d6-ad3f9a49465a",
+    "stage_execution_id": "e1aabe17-9f8a-4c22-a8ad-4c8dee17524b",
+    "tool_name": "workflow_retrieve_literature",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 10870.82,
+    "correlation_id": "mcp-12ca913c36",
+    "error_message": null
+  },
+  {
+    "id": "10139643-3ab6-4a06-a34a-4bd583446928",
+    "stage_execution_id": "686433c5-9dc8-42e8-86f8-795fa26affe8",
+    "tool_name": "workflow_screen_literature",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 2828.82,
+    "correlation_id": "mcp-a76f5316e2",
+    "error_message": null
+  },
+  {
+    "id": "1fa20188-169c-438e-8547-ddae2617e663",
+    "stage_execution_id": "c1bcac9e-89a6-4412-8ff5-724269de72be",
+    "tool_name": "workflow_retrieve_documents",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 6569.7,
+    "correlation_id": "mcp-f4811d6791",
+    "error_message": null
+  },
+  {
+    "id": "4fb621ad-c9af-4a46-a9be-1ff1734790b2",
+    "stage_execution_id": "3e1d8fd6-468d-40a0-902e-386140033e81",
+    "tool_name": "workflow_extract_evidence",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 3282.11,
+    "correlation_id": "mcp-5b0858400c",
+    "error_message": null
+  },
+  {
+    "id": "63d78209-e821-4168-ba09-432f5b5a25e6",
+    "stage_execution_id": "d6b86885-5d4e-4e84-801c-18f55a5c369c",
+    "tool_name": "workflow_build_evidence_graph",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 3141.24,
+    "correlation_id": "mcp-2a3142664d",
+    "error_message": null
+  },
+  {
+    "id": "44fc0ad0-7979-412e-92d5-c18ab25dcc85",
+    "stage_execution_id": "2f7b8aa5-d156-416a-9b66-4ad0a9a21ac3",
+    "tool_name": "workflow_synthesize_literature",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 2926.94,
+    "correlation_id": "mcp-90655afc4f",
+    "error_message": null
+  },
+  {
+    "id": "1bd30728-0efa-40e4-9e53-0ae8f6230fe2",
+    "stage_execution_id": "e98c218d-7de1-41de-9beb-96899e9376cc",
+    "tool_name": "workflow_retrieve_counterevidence",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 26298.41,
+    "correlation_id": "mcp-1404a4e445",
+    "error_message": null
+  },
+  {
+    "id": "674b20c1-1b16-4afe-a83d-9ca3a917f61a",
+    "stage_execution_id": "c235c17e-12a5-4eb1-9d4a-3562b3eb6bdc",
+    "tool_name": "workflow_verify_claims",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 5328.61,
+    "correlation_id": "mcp-cd3ee582a7",
+    "error_message": null
+  },
+  {
+    "id": "86c1a40b-2ec5-4628-becf-477c7ea73196",
+    "stage_execution_id": "2d7e31a3-05a4-4e77-a7e7-adf6a8f42000",
+    "tool_name": "workflow_assess_gaps",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 3132.97,
+    "correlation_id": "mcp-10cd9ae15f",
+    "error_message": null
+  },
+  {
+    "id": "c868018e-1ce6-474e-b3b6-e405ef59607c",
+    "stage_execution_id": "c7f4b287-b238-4626-9d38-4918b67638e8",
+    "tool_name": "workflow_generate_report",
+    "transport": "mcp_stdio",
+    "status": "succeeded",
+    "latency_ms": 4066.44,
+    "correlation_id": "mcp-4419dab0cf",
+    "error_message": null
+  }
+]

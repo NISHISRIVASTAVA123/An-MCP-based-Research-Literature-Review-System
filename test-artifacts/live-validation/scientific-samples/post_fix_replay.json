@@ -1,0 +1,29 @@
+{
+  "phase2_cache_replay": {
+    "abstract_quotes": 6,
+    "unmatched_quotes": 0,
+    "page_numbers": 0,
+    "attribution": "llm_cached"
+  },
+  "report_replay": {
+    "request_id": "d2deeefa-417d-47c7-895f-ec5079683dbf",
+    "rq_statuses": [
+      "Insufficient Evidence",
+      "Potentially Relevant Evidence",
+      "Insufficient Evidence"
+    ],
+    "dataset_interpretation": "No named benchmark datasets were extracted from the selected papers.",
+    "placeholders_in_rendered_sections": false,
+    "replay_report_version": 3,
+    "generated_report_status": "validated",
+    "export_formats": [
+      "markdown",
+      "pdf"
+    ],
+    "pdf_pages": 14,
+    "pdf_bytes": 270150,
+    "repetition_control": 100.0,
+    "historical_export_hashes_unchanged": true
+  },
+  "additional_http_attempts": 0
+}

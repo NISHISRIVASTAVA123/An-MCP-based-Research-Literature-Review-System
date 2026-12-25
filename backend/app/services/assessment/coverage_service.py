@@ -105,10 +105,22 @@ class LiteratureCoverageService:
         else:
             overall_score = round(sum(d["dimension_score"] for d in assessable) / len(assessable), 1)
             overall_status = _score_to_status(overall_score)
-            # Gate: if evidence coverage or claim coverage is insufficient, overall cannot be 'high_coverage'
+            # Gate: cannot claim 'high_coverage' when evidence depth, included PDFs,
+            # included corpus size, or counterevidence query reliability is insufficient
             ev_dim = next((d for d in dimensions if d["dimension_name"] == "evidence_coverage"), None)
-            if ev_dim and ev_dim["dimension_status"] in ("insufficient_coverage", "low_coverage") and overall_status == "high_coverage":
+            inc_cnt = ctx.get("included_papers_count", len(ctx["eligible_papers"]))
+            ft_inc_cnt = ctx.get("included_fulltext_count", len(ctx["ft_docs"]))
+            ce_q_total = len(ctx.get("ce_queries", []))
+            ce_fail_ratio = (ctx["ce_query_failures"] / ce_q_total) if ce_q_total > 0 else 0.0
+            systemic_limitation = (
+                (ev_dim is not None and ev_dim["dimension_status"] in ("insufficient_coverage", "low_coverage"))
+                or (inc_cnt > 0 and inc_cnt <= 4)
+                or (inc_cnt > 0 and ft_inc_cnt == 0)
+                or (ce_q_total > 0 and ce_fail_ratio >= 0.50)
+            )
+            if systemic_limitation and overall_status == "high_coverage":
                 overall_status = "moderate_coverage"
+                overall_score = round(min(overall_score, 74.0), 1)
 
         # Separate Coverage Confidence computation based on telemetry completeness & failures
         conf_score = len(assessable) / len(dimensions)
@@ -304,6 +316,12 @@ class LiteratureCoverageService:
 
         ce_query_failures = sum(1 for q in ce_queries if q.execution_status in ("failed", "rate_limited"))
         failed_ft = sum(1 for d in ft_docs if d.extraction_status in ("failed", "corrupt_unreadable", "no_access"))
+        # Distinguish explicitly included studies when ScreeningRun exists
+        eff_included_ids = included_ids if latest_sr else {p.id for p in eligible_papers}
+        included_ft_count = len({
+            d.paper_id for d in ft_docs
+            if d.paper_id in eff_included_ids and d.extraction_status in ("success", "partial")
+        })
 
         latest_search_at = None
         if executions and executions[0].executed_at:
@@ -334,6 +352,8 @@ class LiteratureCoverageService:
             "provider_failures": provider_failures,
             "ce_query_failures": ce_query_failures,
             "failed_fulltext_count": failed_ft,
+            "included_papers_count": len(eff_included_ids),
+            "included_fulltext_count": included_ft_count,
             "latest_search_at": latest_search_at,
         }
 

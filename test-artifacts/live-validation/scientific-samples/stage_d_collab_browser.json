@@ -1,0 +1,16 @@
+{
+  "status": "PASSED",
+  "projectId": "1d1114c2-6389-4902-9b2b-b6b316f719e0",
+  "runId": "5f965bd1-4b0b-478c-bd79-6468a7cd5477",
+  "checkpointsApproved": [
+    "plan_strategy",
+    "screen_literature",
+    "assess_gaps",
+    "final_approval_gate"
+  ],
+  "finalWorkflowStatus": "completed_with_warnings",
+  "finalReportStatus": "validated",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "serverErrors": []
+}

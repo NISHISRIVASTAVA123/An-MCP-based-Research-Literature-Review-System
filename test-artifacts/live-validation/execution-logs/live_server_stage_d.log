@@ -1,0 +1,299 @@
+2026-12-26 00:32:31 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:32:31 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     Started server process [23132]
+INFO:     Waiting for application startup.
+2026-12-26 00:32:31 [INFO] academic_lit_review: Starting MCP Academic Literature Review & Research Gap Assessment (v1.0.0-phase1) in development mode...
+2026-12-26 00:32:31 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:32:31 [INFO] academic_lit_review: Database tables initialized successfully.
+2026-12-26 00:32:31 [INFO] academic_lit_review: Application startup sequence complete.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:54374 (Press CTRL+C to quit)
+INFO:     127.0.0.1:54378 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54379 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54380 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54381 - "GET /api/workflows/40b0ece3-1ed2-4164-9899-58ca33b3284d/interventions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54382 - "GET /api/research-requests/d2deeefa-417d-47c7-895f-ec5079683dbf/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54383 - "GET /api/reports/dbccd129-5cbd-42f2-a958-edf7ecd95a31 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54384 - "PUT /api/reports/dbccd129-5cbd-42f2-a958-edf7ecd95a31/sections/34a767ef-34d9-40fc-b246-6f7aeff1e8b7 HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:54386 - "GET /research/new HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54386 - "GET /assets/index-DnJzGvvE.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54387 - "GET /assets/index-DBfunv9a.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54386 - "GET /api/research-requests HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54386 - "POST /api/research-requests HTTP/1.1" 201 Created
+INFO:     127.0.0.1:54386 - "GET /api/research-requests HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54386 - "POST /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/workflows HTTP/1.1" 201 Created
+INFO:     127.0.0.1:54389 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/workflows HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54386 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54390 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54386 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/workflows HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54387 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477/events?limit=200&after_seq=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54386 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54393 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54387 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54392 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/phase7-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54391 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/summary-metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+2026-12-26 00:32:36 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:32:36 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:54392 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477/events?limit=200&after_seq=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54391 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54391 - "GET /projects/1d1114c2-6389-4902-9b2b-b6b316f719e0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54391 - "GET /assets/index-DnJzGvvE.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54392 - "GET /assets/index-DBfunv9a.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54391 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54392 - "GET /api/research-requests HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54392 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/workflows HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54391 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477/events?limit=200&after_seq=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54392 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54397 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54399 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54398 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/phase7-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54386 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/summary-metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "POST /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477/checkpoints/4cbea8b6-da0b-478e-8c80-1d9321b4189c/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54390 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:32:40 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:32:40 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+2026-12-26 00:32:40 [INFO] academic_lit_review: Executing 2 queries across academic providers for request: 1d1114c2-6389-4902-9b2b-b6b316f719e0
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3A%22Artificial+Intelligence%22+AND+all%3A%22confidential+computing%22&start=0&max_results=8&sortBy=relevance&sortOrder=descending "HTTP/1.1 200 OK"
+HTTP Request: GET https://api.openalex.org/works?search=%22Artificial+Intelligence%22+%22confidential+computing%22+%22differential+privacy%22&per-page=4&mailto=academic.researcher%40example.edu&filter=publication_year%3A2021-2026 "HTTP/1.1 200 OK"
+2026-12-26 00:32:42 [INFO] academic_lit_review: Provider 'openalex' returned 4 records.
+2026-12-26 00:32:42 [INFO] academic_lit_review: Provider 'arxiv' returned 8 records.
+2026-12-26 00:32:42 [INFO] academic_lit_review: Retrieval summary: Raw=12, NonResearchFiltered=0, Unique=12, Duplicates=0
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:32:44 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:32:44 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+2026-12-26 00:32:44 [INFO] academic_lit_review: Screening Run 1 complete for Request 1d1114c2-6389-4902-9b2b-b6b316f719e0: 1 included, 10 excluded, 1 needs review.
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54407 - "POST /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477/checkpoints/c32a7440-db1c-4068-bf9d-17554219d295/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:32:47 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:32:47 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:32:50 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:32:50 [INFO] academic_lit_review: Database tables initialized successfully.
+2026-12-26 00:32:50 [INFO] academic_lit_review: Starting evidence extraction for paper 'Federated Learning in Healthcare: From Research to Real-World Deployment' (scope: abstract_only, mode: rule_based)
+2026-12-26 00:32:50 [INFO] academic_lit_review: Evidence extraction complete for doi_6b0e561a452586477d654f70: 6 verifiable passages tracked.
+2026-12-26 00:32:50 [INFO] academic_lit_review: Starting evidence extraction for paper 'Privacy-Preserving Decentralized AI with Confidential Computing' (scope: abstract_only, mode: rule_based)
+2026-12-26 00:32:50 [INFO] academic_lit_review: Evidence extraction complete for paper_0e9e53d96248a684ad9caeb5: 6 verifiable passages tracked.
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:32:53 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:32:53 [INFO] academic_lit_review: Database tables initialized successfully.
+2026-12-26 00:32:53 [INFO] academic_lit_review: Starting evidence graph build for Request '1d1114c2-6389-4902-9b2b-b6b316f719e0' (trigger: autonomous_workflow)
+2026-12-26 00:32:53 [INFO] academic_lit_review: Screening filter applied: 2 eligible papers selected out of 12 total retrieved papers.
+2026-12-26 00:32:53 [INFO] academic_lit_review: Evidence Graph Build Run #1 finished for 1d1114c2-6389-4902-9b2b-b6b316f719e0: 36 nodes, 49 edges in 0.08s.
+2026-12-26 00:32:53 [INFO] academic_lit_review: Graph Validation completed for 1d1114c2-6389-4902-9b2b-b6b316f719e0: valid (36 nodes, 49 edges, 2/2 claims verified).
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:32:56 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:32:56 [INFO] academic_lit_review: Database tables initialized successfully.
+2026-12-26 00:32:56 [INFO] academic_lit_review: Starting SynthesisRun #1 (f1462874-89e5-41ec-ae1a-48bf383e05a2) for request 1d1114c2-6389-4902-9b2b-b6b316f719e0 with 1 papers.
+2026-12-26 00:32:56 [INFO] academic_lit_review: Generated 2 evidence-grounded candidate research gaps for run f1462874-89e5-41ec-ae1a-48bf383e05a2.
+2026-12-26 00:32:56 [INFO] academic_lit_review: SynthesisRun f1462874-89e5-41ec-ae1a-48bf383e05a2 successfully completed.
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:32:59 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:32:59 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+HTTP Request: GET https://api.openalex.org/works?search=Out-of-Distribution+Generalization+Domain+Transfer+implementation+evaluation&per-page=5&mailto=academic.researcher%40example.edu&filter=publication_year%3A2021-2026 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3A%22Out-of-Distribution+Generalization+Domain+Transfer+framework+benchmark%22&start=0&max_results=10&sortBy=relevance&sortOrder=descending "HTTP/1.1 200 OK"
+HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3A%22advances+in+Out-of-Distribution+Generalization+Domain+Transfer+recent+results%22&start=0&max_results=10&sortBy=relevance&sortOrder=descending "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:33:08 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:33:08 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:33:11 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:33:11 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52250 - "POST /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477/checkpoints/c88938c8-7d85-4820-b1c1-6f335f67112f/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:33:15 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:33:15 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52253 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/reports/51dcd7ba-1958-4d6b-8285-fad24c4efbc9 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52253 - "POST /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477/reports/51dcd7ba-1958-4d6b-8285-fad24c4efbc9/finalize HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52254 - "GET /projects/1d1114c2-6389-4902-9b2b-b6b316f719e0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52254 - "GET /assets/index-DnJzGvvE.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52255 - "GET /assets/index-DBfunv9a.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52254 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52255 - "GET /api/research-requests HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52254 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/workflows HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52255 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477/events?limit=200&after_seq=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52254 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52259 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/evidence-library HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52258 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/summary-metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52260 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/phase7-results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52262 - "GET /api/research-requests/1d1114c2-6389-4902-9b2b-b6b316f719e0/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54389 - "GET /api/workflows/5f965bd1-4b0b-478c-bd79-6468a7cd5477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52263 - "POST /api/research-requests HTTP/1.1" 201 Created
+INFO:     127.0.0.1:52264 - "POST /api/research-requests/850e2c36-bf09-475e-a74e-c9a10f16ad07/workflows HTTP/1.1" 201 Created
+INFO:     127.0.0.1:52265 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52266 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:33:20 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:33:20 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:52269 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52270 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52271 - "PUT /api/research-requests/850e2c36-bf09-475e-a74e-c9a10f16ad07 HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:52272 - "POST /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e/interventions/discard HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52273 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52274 - "POST /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e/checkpoints/3386f964-8fc4-491c-a91b-e21f50fab63b/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52275 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52276 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:33:23 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:33:23 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:52281 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+2026-12-26 00:33:23 [INFO] academic_lit_review: Executing 2 queries across academic providers for request: 850e2c36-bf09-475e-a74e-c9a10f16ad07
+INFO:     127.0.0.1:52286 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3A%22explainable+artificial+intelligence%22+AND+all%3A%22interpretable+machine+learning%22&start=0&max_results=8&sortBy=relevance&sortOrder=descending "HTTP/1.1 200 OK"
+HTTP Request: GET https://api.openalex.org/works?search=%22explainable+artificial+intelligence%22+%22interpretable+machine+learning%22+%22Artificial+Intelligence%22&per-page=4&mailto=academic.researcher%40example.edu&filter=publication_year%3A2022-2026 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:52288 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+2026-12-26 00:33:25 [INFO] academic_lit_review: Provider 'openalex' returned 4 records.
+2026-12-26 00:33:25 [INFO] academic_lit_review: Provider 'arxiv' returned 5 records.
+2026-12-26 00:33:25 [INFO] academic_lit_review: Retrieval summary: Raw=9, NonResearchFiltered=0, Unique=9, Duplicates=0
+INFO:     127.0.0.1:52294 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52295 - "POST /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e/checkpoints/b813aa6b-d2e8-412f-bb7e-cc10c0135982/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52296 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52299 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+INFO:     127.0.0.1:52300 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+2026-12-26 00:33:28 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:33:28 [INFO] academic_lit_review: Database tables initialized successfully.
+2026-12-26 00:33:28 [INFO] academic_lit_review: Screening Run 1 complete for Request 850e2c36-bf09-475e-a74e-c9a10f16ad07: 1 included, 4 excluded, 4 needs review.
+INFO:     127.0.0.1:52308 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52309 - "POST /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e/checkpoints/16d178cb-3282-41d7-aa5e-887c87eb6d54/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52310 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52311 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:33:31 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:33:31 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:52314 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52315 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52316 - "POST /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e/checkpoints/44e60000-cf41-4842-8feb-2fb7ebd1c6ba/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52317 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59731 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:33:34 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:33:34 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:59734 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+2026-12-26 00:33:35 [INFO] academic_lit_review: Starting evidence extraction for paper 'From Correlation to Causation: Formalizing Interpretable Machine Learning as a Statistical Process' (scope: abstract_only, mode: rule_based)
+2026-12-26 00:33:35 [INFO] academic_lit_review: Evidence extraction complete for paper_bb9051f1b3df935b4a37e0d0: 4 verifiable passages tracked.
+2026-12-26 00:33:35 [INFO] academic_lit_review: Starting evidence extraction for paper 'Explainability in Practice: Estimating Electrification Rates from Mobile Phone Data in Senegal' (scope: abstract_only, mode: rule_based)
+2026-12-26 00:33:35 [INFO] academic_lit_review: Evidence extraction complete for paper_97f54e3d57bd6f213dc88b67: 3 verifiable passages tracked.
+2026-12-26 00:33:35 [INFO] academic_lit_review: Starting evidence extraction for paper 'Measuring Perceived Trust in XAI-Assisted Decision-Making by Eliciting a Mental Model' (scope: abstract_only, mode: rule_based)
+2026-12-26 00:33:35 [INFO] academic_lit_review: Evidence extraction complete for paper_57ec3afc0ebd2f519f333018: 3 verifiable passages tracked.
+2026-12-26 00:33:35 [INFO] academic_lit_review: Starting evidence extraction for paper 'Interpretable Machine Learning for Survival Analysis' (scope: abstract_only, mode: rule_based)
+2026-12-26 00:33:35 [INFO] academic_lit_review: Evidence extraction complete for doi_153612953d2dec9f4c2f8e52: 4 verifiable passages tracked.
+2026-12-26 00:33:35 [INFO] academic_lit_review: Starting evidence extraction for paper 'Imputation Uncertainty in Interpretable Machine Learning Methods' (scope: abstract_only, mode: rule_based)
+2026-12-26 00:33:35 [INFO] academic_lit_review: Evidence extraction complete for paper_5b8a19f79410101526fbad79_850e2c36: 3 verifiable passages tracked.
+INFO:     127.0.0.1:55226 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55227 - "POST /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e/checkpoints/fde2c914-cd87-4b93-b6a1-64c1fd2aa8ba/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55228 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53526 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:33:37 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:33:37 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:53530 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+2026-12-26 00:33:38 [INFO] academic_lit_review: Starting evidence graph build for Request '850e2c36-bf09-475e-a74e-c9a10f16ad07' (trigger: autonomous_workflow)
+2026-12-26 00:33:38 [INFO] academic_lit_review: Screening filter applied: 5 eligible papers selected out of 9 total retrieved papers.
+2026-12-26 00:33:38 [INFO] academic_lit_review: Evidence Graph Build Run #1 finished for 850e2c36-bf09-475e-a74e-c9a10f16ad07: 57 nodes, 71 edges in 0.10s.
+2026-12-26 00:33:38 [INFO] academic_lit_review: Graph Validation completed for 850e2c36-bf09-475e-a74e-c9a10f16ad07: valid (57 nodes, 71 edges, 5/5 claims verified).
+INFO:     127.0.0.1:53531 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53532 - "POST /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e/checkpoints/7769bb3d-a425-4272-8bfb-2c6114562fdd/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53533 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53534 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:33:40 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:33:40 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:53537 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+2026-12-26 00:33:41 [INFO] academic_lit_review: Starting SynthesisRun #1 (166abd8b-17bc-464e-ae49-fe348216cb0e) for request 850e2c36-bf09-475e-a74e-c9a10f16ad07 with 1 papers.
+2026-12-26 00:33:41 [INFO] academic_lit_review: Generated 2 evidence-grounded candidate research gaps for run 166abd8b-17bc-464e-ae49-fe348216cb0e.
+2026-12-26 00:33:41 [INFO] academic_lit_review: SynthesisRun 166abd8b-17bc-464e-ae49-fe348216cb0e successfully completed.
+INFO:     127.0.0.1:53538 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53539 - "POST /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e/checkpoints/c0af2165-4d04-41cd-a7a2-f038fbf69d5d/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53540 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53542 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:33:43 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:33:43 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:53545 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53547 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+HTTP Request: GET https://api.openalex.org/works?search=Out-of-Distribution+Generalization+Domain+Transfer+implementation+evaluation&per-page=5&mailto=academic.researcher%40example.edu&filter=publication_year%3A2022-2026 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:53548 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53550 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3A%22Out-of-Distribution+Generalization+Domain+Transfer+framework+benchmark%22&start=0&max_results=10&sortBy=relevance&sortOrder=descending "HTTP/1.1 200 OK"
+HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3A%22advances+in+Out-of-Distribution+Generalization+Domain+Transfer+recent+results%22&start=0&max_results=10&sortBy=relevance&sortOrder=descending "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:53552 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53553 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53554 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53555 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53556 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53557 - "POST /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e/checkpoints/c5ef7351-91bb-430f-9f47-c06027d2b5ee/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53558 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53561 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+INFO:     127.0.0.1:53562 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+2026-12-26 00:33:54 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:33:54 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:53567 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53573 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53574 - "POST /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e/checkpoints/39298f7a-0e9c-495d-b2e9-c1c9d0cc377f/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53575 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53577 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+INFO:     127.0.0.1:53580 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+2026-12-26 00:33:58 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:33:58 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:53588 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53589 - "POST /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e/checkpoints/6c77931f-2884-4210-9669-39cbabd16d78/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53590 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53591 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+<frozen runpy>:130: RuntimeWarning: 'backend.app.services.mcp.server' found in sys.modules after import of package 'backend.app.services.mcp', but prior to execution of 'backend.app.services.mcp.server'; this may result in unpredictable behaviour
+2026-12-26 00:34:01 [INFO] academic_lit_review: Initializing database tables...
+2026-12-26 00:34:01 [INFO] academic_lit_review: Database tables initialized successfully.
+INFO:     127.0.0.1:53307 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54781 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58780 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58781 - "GET /api/research-requests/850e2c36-bf09-475e-a74e-c9a10f16ad07/reports HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58782 - "GET /api/reports/dfda5377-2e15-4b86-99cf-83621172800d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58783 - "POST /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e/reports/dfda5377-2e15-4b86-99cf-83621172800d/finalize HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58784 - "GET /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e HTTP/1.1" 200 OK

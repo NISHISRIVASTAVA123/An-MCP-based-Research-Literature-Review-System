@@ -1,0 +1,126 @@
+{
+  "started_at_epoch": 1798223366.754097,
+  "max_runtime_seconds": 600,
+  "max_academic_http": 80,
+  "used_academic_http": 39,
+  "max_llm_http": 5,
+  "used_llm_http": 4,
+  "max_llm_tokens": 25000,
+  "used_llm_tokens": 5214,
+  "max_llm_rpm": 3,
+  "llm_call_timestamps": [
+    1798226691.4796367,
+    1798226694.4255092,
+    1798226695.489327,
+    1798226752.48338
+  ],
+  "max_fulltext_downloads": 3,
+  "used_fulltext_downloads": 3,
+  "cached_pdfs": {
+    "07e4601715bc03a1": {
+      "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\pdfs\\reusable_cache\\07e4601715bc03a1.pdf",
+      "source_type": "open_access_url",
+      "source_url": "https://ieeexplore.ieee.org/ielx8/6287639/10820123/10909101.pdf?arnumber=10909101"
+    },
+    "8311991396fd2e72": {
+      "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\pdfs\\reusable_cache\\8311991396fd2e72.pdf",
+      "source_type": "arxiv_direct",
+      "source_url": "https://arxiv.org/pdf/2006.16789v2.pdf"
+    },
+    "d9d677686a8d3811": {
+      "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\pdfs\\reusable_cache\\d9d677686a8d3811.pdf",
+      "source_type": "arxiv_direct",
+      "source_url": "https://arxiv.org/pdf/2112.14466v2.pdf"
+    },
+    "f298e53021dd632c": {
+      "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\pdfs\\reusable_cache\\f298e53021dd632c.pdf",
+      "source_type": "arxiv_direct",
+      "source_url": "https://arxiv.org/pdf/2107.03178v1.pdf"
+    }
+  },
+  "max_ce_queries": 10,
+  "used_ce_queries": 10,
+  "max_initial_canonical_papers": 15,
+  "hosted_llm_paused": true,
+  "hosted_llm_pause_reason": "Groq /models metadata endpoint returns model availability only and does not expose account billing plan or Free-vs-Developer tier confirmation; RequestQuotaManager classifies groq/openai/gpt-oss-120b as 'free_tier_candidate_unverified_billing'. Per Mandatory Instruction #2, pausing hosted completions cleanly (0/5 calls, $0.00 verified) until Free Plan billing is confirmed.",
+  "stage_d_started_at_epoch": 1798225153.8512843,
+  "stage_d_max_runtime_seconds": 600,
+  "stage_d_max_academic_http": 40,
+  "stage_d_used_academic_http": 18,
+  "stage_d_max_fulltext_downloads": 2,
+  "stage_d_used_fulltext_downloads": 2,
+  "stage_d_max_ce_queries": 10,
+  "stage_d_used_ce_queries": 10,
+  "stage_d_ce_active_ceiling": 10,
+  "l3_started_at_epoch": 1798226691.4663363,
+  "l3_deadline_epoch": 1798226991.4663363,
+  "l3_prior_stage_d_seconds_charged": 300,
+  "l3_billing_attestation": "User confirmed Groq Free Plan with paid usage disabled in latest_prompt.",
+  "l3_attempts": [
+    {
+      "attempt": 1,
+      "phase": "phase2",
+      "sent_at_epoch": 1798226691.4796367,
+      "model": "openai/gpt-oss-120b",
+      "reserved_tokens": 7542,
+      "status": "received",
+      "http_status": 200,
+      "input_tokens": 1060,
+      "output_tokens": 1794,
+      "total_tokens": 2854,
+      "finish_reason": "stop",
+      "returned_model": "openai/gpt-oss-120b",
+      "latency_ms": 2852.58,
+      "charged_tokens": 2854
+    },
+    {
+      "attempt": 2,
+      "phase": "phase6",
+      "sent_at_epoch": 1798226694.4255092,
+      "model": "openai/gpt-oss-120b",
+      "reserved_tokens": 2766,
+      "status": "received",
+      "http_status": 200,
+      "input_tokens": 426,
+      "output_tokens": 305,
+      "total_tokens": 731,
+      "finish_reason": "stop",
+      "returned_model": "openai/gpt-oss-120b",
+      "latency_ms": 1036.5,
+      "charged_tokens": 731
+    },
+    {
+      "attempt": 3,
+      "phase": "phase7",
+      "sent_at_epoch": 1798226695.489327,
+      "model": "openai/gpt-oss-120b",
+      "reserved_tokens": 2499,
+      "status": "received",
+      "http_status": 200,
+      "input_tokens": 359,
+      "output_tokens": 330,
+      "total_tokens": 689,
+      "finish_reason": "stop",
+      "returned_model": "openai/gpt-oss-120b",
+      "latency_ms": 1165.32,
+      "charged_tokens": 689
+    },
+    {
+      "attempt": 4,
+      "phase": "phase8",
+      "sent_at_epoch": 1798226752.48338,
+      "model": "openai/gpt-oss-120b",
+      "reserved_tokens": 3456,
+      "status": "received",
+      "http_status": 200,
+      "input_tokens": 317,
+      "output_tokens": 623,
+      "total_tokens": 940,
+      "finish_reason": "stop",
+      "returned_model": "openai/gpt-oss-120b",
+      "latency_ms": 1452.96,
+      "charged_tokens": 940
+    }
+  ],
+  "l3_elapsed_seconds": 62.51
+}

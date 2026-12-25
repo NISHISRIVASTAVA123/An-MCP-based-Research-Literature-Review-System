@@ -9,7 +9,7 @@ from typing import List, Dict, Any, Optional, Set
 from collections import defaultdict
 from sqlalchemy.orm import Session
 from backend.app.services.synthesis.evidence_retrieval_service import EvidenceRetrievalService
-from backend.app.services.graph.normalization_service import EntityNormalizationService
+from backend.app.services.graph.normalization_service import EntityNormalizationService, is_placeholder_entity
 from backend.app.core.logging import logger
 
 
@@ -52,8 +52,10 @@ class ResearchThemeService:
         # Cluster A: Methodological themes
         candidate_themes = []
 
-        # Map methods to papers
+        # Map methods to papers (skip missing-metadata sentinel labels)
         for method_name, p_ids in methods_by_paper.items():
+            if is_placeholder_entity(method_name):
+                continue
             relevant_p_ids = [pid for pid in p_ids if pid in target_paper_ids]
             if len(relevant_p_ids) >= min_paper_threshold:
                 # Find claims and evidence supporting this method
@@ -88,8 +90,10 @@ class ResearchThemeService:
                     ),
                 })
 
-        # Cluster B: Empirical Benchmark & Dataset Themes
+        # Cluster B: Empirical Benchmark & Dataset Themes (skip missing-metadata sentinel labels)
         for dataset_name, p_ids in datasets_by_paper.items():
+            if is_placeholder_entity(dataset_name):
+                continue
             relevant_p_ids = [pid for pid in p_ids if pid in target_paper_ids]
             if len(relevant_p_ids) >= min_paper_threshold:
                 supp_ev = []

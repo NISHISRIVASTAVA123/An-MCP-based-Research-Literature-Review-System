@@ -1,0 +1,68 @@
+{
+  "campaign_id": "live-val-20261225-ea0a7b0",
+  "validation_date": "2026-12-25T23:52:00+05:30",
+  "repository_url": "https://github.com/NISHISRIVASTAVA123/An-MCP-based-Research-Literature-Review-System.git",
+  "branch": "main",
+  "head_commit": "ea0a7b0652001d695fea88b0e540175f2c223a53",
+  "verified_application_source_commit": "20d3973eec3805172c118f06a98e218d6a7008bd",
+  "verified_github_actions_run": "51808465187",
+  "working_tree_status": "clean_at_start_StageA_docs_and_dirs_added_locally",
+  "runtime": {
+    "os": "windows",
+    "python_version": "3.14.5",
+    "node_version": "v22.12.0",
+    "database_engine": "SQLite 3.50.4 (WAL mode)",
+    "fastapi": "0.163.1",
+    "sqlalchemy": "2.1.8",
+    "pydantic": "2.14.3",
+    "pymupdf": "PyMuPDF 2.1 (MuPDF 1.28.6)",
+    "frontend_react": "19.0.0",
+    "frontend_vite": "6.2.0",
+    "frontend_playwright": "1.66.1"
+  },
+  "providers_and_llm": {
+    "academic_providers": ["openalex", "semantic_scholar", "crossref", "arxiv"],
+    "has_semantic_scholar_api_key": false,
+    "has_custom_polite_email": false,
+    "provider_timeout_seconds": 15.0,
+    "provider_max_retries": 2,
+    "llm_enabled": true,
+    "llm_provider": "groq",
+    "llm_model": "openai/gpt-oss-120b",
+    "has_llm_api_key": true,
+    "llm_allow_paid_usage": false,
+    "llm_enable_cache": true,
+    "llm_max_requests_per_minute": 3,
+    "llm_max_requests_per_experiment": 50,
+    "llm_max_requests_per_day": 50,
+    "llm_max_input_tokens_per_request": 8000,
+    "llm_max_output_tokens": 2048,
+    "llm_max_total_tokens_per_experiment": 250000
+  },
+  "mcp_transports_supported": ["stdio", "memory"],
+  "evaluation_benchmarks": [
+    "ds-cs-ai-graphs (v1.0-frozen)",
+    "ds-health-clinical-nlp",
+    "ds-climate-remote-sensing",
+    "ds-se-program-repair"
+  ],
+  "isolation_paths": {
+    "database_url": "sqlite:///test-artifacts/live-validation/live_validation.db",
+    "pdf_dir": "test-artifacts/live-validation/pdfs",
+    "staging_dir": "test-artifacts/live-validation/staging",
+    "export_dir": "test-artifacts/live-validation/report-exports",
+    "quota_state_path": "test-artifacts/live-validation/quota_state.json",
+    "artifacts_root": "test-artifacts/live-validation"
+  },
+  "proposed_budget": {
+    "status": "AWAITING_AUTHORIZATION",
+    "initial_corpus_max_unique": 15,
+    "full_text_retrieval_max": 3,
+    "counterevidence_queries_max": 10,
+    "hosted_llm_calls_max": 5,
+    "hosted_llm_total_tokens_max": 25000,
+    "paid_cost_usd_max": 0.0,
+    "runtime_ceiling_seconds": 300,
+    "proposed_workflow_mode": "autonomous"
+  }
+}

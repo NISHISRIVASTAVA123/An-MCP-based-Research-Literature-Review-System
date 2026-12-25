@@ -1,0 +1,118 @@
+{
+  "samples": {
+    "phase2": {
+      "attribution": "llm_live",
+      "paper_id": "doi_180986504d4ccf4b088ea6d7",
+      "source_scope": "abstract_only",
+      "quotes_checked": 6,
+      "unmatched_quotes": 0,
+      "unexpected_page_numbers": 6
+    },
+    "phase6": {
+      "attribution": "llm_live",
+      "paper_id": "doi_92bc0a47bb8908792adadeb4",
+      "claim_id": "af095804-28ab-418d-a355-a82ee02731de",
+      "classification": "insufficient",
+      "strength": "insufficient"
+    },
+    "phase7": {
+      "attribution": "llm_live",
+      "gap_id": "6202eb8b-d92d-4676-983a-f7577079cbb9",
+      "suggestions": [
+        "Develop a multi\u2011method replication framework that applies SHAP, LIME, and Attention\u2011based explainability techniques to a common set of AI models (e.g., Random Forest and DenseNet) across at least three distinct public benchmark datasets, reporting standardized fidelity and stability metrics for each method",
+        "Implement a domain\u2011adaptation pipeline that couples Reinforcement Learning\u2011driven policy transfer with Explainable AI visualizations, then evaluate the pipeline on a suite of synthetic and real\u2011world tasks to quantify cross\u2011methodological consistency using agreed\u2011upon statistical benchmarks"
+      ]
+    },
+    "phase8": {
+      "attribution": "llm_live",
+      "section": "introduction",
+      "citations_preserved": true,
+      "numbers_preserved": true
+    },
+    "cache_replay": {
+      "attribution": "llm_cached",
+      "paper_id": "doi_180986504d4ccf4b088ea6d7",
+      "source_scope": "abstract_only",
+      "quotes_checked": 6,
+      "unmatched_quotes": 0,
+      "unexpected_page_numbers": 6
+    },
+    "unauthorized_control": {
+      "attribution": "rule_based_unauthorized",
+      "paper_id": "doi_180986504d4ccf4b088ea6d7",
+      "source_scope": "abstract_only",
+      "quotes_checked": 5,
+      "unmatched_quotes": 0,
+      "unexpected_page_numbers": 0
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "phase": "phase2",
+      "sent_at_epoch": 1798226691.4796367,
+      "model": "openai/gpt-oss-120b",
+      "reserved_tokens": 7542,
+      "status": "received",
+      "http_status": 200,
+      "input_tokens": 1060,
+      "output_tokens": 1794,
+      "total_tokens": 2854,
+      "finish_reason": "stop",
+      "returned_model": "openai/gpt-oss-120b",
+      "latency_ms": 2852.58,
+      "charged_tokens": 2854
+    },
+    {
+      "attempt": 2,
+      "phase": "phase6",
+      "sent_at_epoch": 1798226694.4255092,
+      "model": "openai/gpt-oss-120b",
+      "reserved_tokens": 2766,
+      "status": "received",
+      "http_status": 200,
+      "input_tokens": 426,
+      "output_tokens": 305,
+      "total_tokens": 731,
+      "finish_reason": "stop",
+      "returned_model": "openai/gpt-oss-120b",
+      "latency_ms": 1036.5,
+      "charged_tokens": 731
+    },
+    {
+      "attempt": 3,
+      "phase": "phase7",
+      "sent_at_epoch": 1798226695.489327,
+      "model": "openai/gpt-oss-120b",
+      "reserved_tokens": 2499,
+      "status": "received",
+      "http_status": 200,
+      "input_tokens": 359,
+      "output_tokens": 330,
+      "total_tokens": 689,
+      "finish_reason": "stop",
+      "returned_model": "openai/gpt-oss-120b",
+      "latency_ms": 1165.32,
+      "charged_tokens": 689
+    },
+    {
+      "attempt": 4,
+      "phase": "phase8",
+      "sent_at_epoch": 1798226752.48338,
+      "model": "openai/gpt-oss-120b",
+      "reserved_tokens": 3456,
+      "status": "received",
+      "http_status": 200,
+      "input_tokens": 317,
+      "output_tokens": 623,
+      "total_tokens": 940,
+      "finish_reason": "stop",
+      "returned_model": "openai/gpt-oss-120b",
+      "latency_ms": 1452.96,
+      "charged_tokens": 940
+    }
+  ],
+  "combined_tokens_charged": 5214,
+  "l3_elapsed_seconds": 62.51,
+  "prior_stage_d_seconds_charged": 300
+}

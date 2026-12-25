@@ -1,0 +1,328 @@
+{
+  "campaign_id": "live-val-20261225-ea0a7b0",
+  "stage_d_elapsed_seconds": 95.17,
+  "production_db_requests_count": 23,
+  "d0_screener_recheck": {
+    "total_checked": 13,
+    "finance_paper": {
+      "paper_id": "doi_5115eb566c4f982e3bc31dac",
+      "title": "Artificial Intelligence in Finance: A Systematic Review of Applications, Challenges, ",
+      "new_decision": "excluded",
+      "confidence": 0.85,
+      "unsatisfied": [
+        "topic_domain_alignment",
+        "topic_relevance"
+      ],
+      "reason": "Insufficient domain alignment: paper lacks core topic qualifiers (clinical, federat) and matches only generic methodology terms."
+    },
+    "all": [
+      {
+        "paper_id": "paper_43c7129d92c16b01ad79452a",
+        "title": "Causality Learning: A New Perspective for Interpretable Machine Learning",
+        "new_decision": "excluded",
+        "confidence": 0.85,
+        "unsatisfied": [
+          "topic_domain_alignment",
+          "topic_relevance"
+        ],
+        "reason": "Insufficient domain alignment: paper lacks core topic qualifiers (clinical, federat) and matches only generic methodology terms."
+      },
+      {
+        "paper_id": "doi_a3ffb47af8e07598899841fa",
+        "title": "Explainability Is in the Mind of the Beholder: Establishing the Foundations of Explai",
+        "new_decision": "excluded",
+        "confidence": 0.85,
+        "unsatisfied": [
+          "topic_domain_alignment",
+          "topic_relevance"
+        ],
+        "reason": "Insufficient domain alignment: paper lacks core topic qualifiers (clinical, federat) and matches only generic methodology terms."
+      },
+      {
+        "paper_id": "doi_4f6c70df90d2efb838926ab3",
+        "title": "Levels of explainable artificial intelligence for human-aligned conversational explan",
+        "new_decision": "excluded",
+        "confidence": 0.85,
+        "unsatisfied": [
+          "topic_domain_alignment",
+          "topic_relevance"
+        ],
+        "reason": "Insufficient domain alignment: paper lacks core topic qualifiers (clinical, federat) and matches only generic methodology terms."
+      },
+      {
+        "paper_id": "doi_f29096261d997c32e5018d4f",
+        "title": "Interpretable Machine Learning in Athletics for Injury Risk Prediction",
+        "new_decision": "excluded",
+        "confidence": 0.9,
+        "unsatisfied": [
+          "publication_type"
+        ],
+        "reason": "Publication type 'book-chapter' does not match requested publication types: journal, conference, review, preprint."
+      },
+      {
+        "paper_id": "doi_b821b57250ae23191b8f93b2",
+        "title": "Federated Learning and Explainable AI in Healthcare",
+        "new_decision": "excluded",
+        "confidence": 0.9,
+        "unsatisfied": [
+          "publication_type"
+        ],
+        "reason": "Publication type 'book-chapter' does not match requested publication types: journal, conference, review, preprint."
+      },
+      {
+        "paper_id": "doi_9f1a8fa5fde65fdcdb002a93",
+        "title": "Cracking the Chronic Pain code: A scoping review of Artificial Intelligence in Chroni",
+        "new_decision": "needs_human_review",
+        "confidence": 0.5,
+        "unsatisfied": [],
+        "reason": "Partial concept overlap detected. Abstract requires human review to confirm thematic alignment."
+      },
+      {
+        "paper_id": "doi_41d0a7364591f143e98bb56e",
+        "title": "Comprehensible Artificial Intelligence on Knowledge Graphs: A survey",
+        "new_decision": "excluded",
+        "confidence": 0.85,
+        "unsatisfied": [
+          "topic_domain_alignment",
+          "topic_relevance"
+        ],
+        "reason": "Insufficient domain alignment: paper lacks core topic qualifiers (clinical, federat) and matches only generic methodology terms."
+      },
+      {
+        "paper_id": "doi_92bc0a47bb8908792adadeb4",
+        "title": "Explainable AI in Healthcare: Enhancing Trust through Interpretable Machine Learning ",
+        "new_decision": "excluded",
+        "confidence": 0.85,
+        "unsatisfied": [
+          "topic_domain_alignment",
+          "topic_relevance"
+        ],
+        "reason": "Insufficient domain alignment: paper lacks core topic qualifiers (clinical, federat) and matches only generic methodology terms."
+      },
+      {
+        "paper_id": "doi_180986504d4ccf4b088ea6d7",
+        "title": "Explainable AI for Pancreatic Cancer Prediction and Survival Prognosis: An Interpreta",
+        "new_decision": "included",
+        "confidence": 0.887,
+        "unsatisfied": [],
+        "reason": "Satisfies topic relevance (75% concept overlap), aligns with research objective and timeframe."
+      },
+      {
+        "paper_id": "paper_5b8a19f79410101526fbad79",
+        "title": "Imputation Uncertainty in Interpretable Machine Learning Methods",
+        "new_decision": "excluded",
+        "confidence": 0.85,
+        "unsatisfied": [
+          "topic_domain_alignment",
+          "topic_relevance"
+        ],
+        "reason": "Insufficient domain alignment: paper lacks core topic qualifiers (clinical, federat) and matches only generic methodology terms."
+      },
+      {
+        "paper_id": "paper_dbb70de3cfe47cc86a525a12",
+        "title": "Interpretable Machine Learning in Physics: A Review",
+        "new_decision": "excluded",
+        "confidence": 0.85,
+        "unsatisfied": [
+          "topic_domain_alignment",
+          "topic_relevance"
+        ],
+        "reason": "Insufficient domain alignment: paper lacks core topic qualifiers (clinical, federat) and matches only generic methodology terms."
+      },
+      {
+        "paper_id": "doi_5115eb566c4f982e3bc31dac",
+        "title": "Artificial Intelligence in Finance: A Systematic Review of Applications, Challenges, ",
+        "new_decision": "excluded",
+        "confidence": 0.85,
+        "unsatisfied": [
+          "topic_domain_alignment",
+          "topic_relevance"
+        ],
+        "reason": "Insufficient domain alignment: paper lacks core topic qualifiers (clinical, federat) and matches only generic methodology terms."
+      },
+      {
+        "paper_id": "doi_b0d0977893a47c351af2b3b4",
+        "title": "Artificial intelligence and research integrity in reproductive medicine: reproducibil",
+        "new_decision": "included",
+        "confidence": 0.825,
+        "unsatisfied": [],
+        "reason": "Satisfies topic relevance (50% concept overlap), aligns with research objective and timeframe."
+      }
+    ]
+  },
+  "d1_hitl_recompute_and_approval": {
+    "preview_affected_stages": [
+      "retrieve_documents",
+      "extract_evidence",
+      "build_evidence_graph",
+      "synthesize_literature",
+      "retrieve_counterevidence",
+      "verify_claims",
+      "assess_gaps",
+      "generate_report",
+      "final_approval_gate"
+    ],
+    "preview_preserved_stages": [
+      "plan_strategy",
+      "retrieve_literature",
+      "screen_literature"
+    ],
+    "stale_token_rejection_http": 409,
+    "stale_token_detail": "Stale intervention conflict: preview token 'bogus-stale-token' does not match current state 'e31de78192fa34c59348b7c9'. Refresh impact preview before applying.",
+    "applied_intervention_status": "applied",
+    "reports_total_versions": 2,
+    "v2_report_id": "dbccd129-5cbd-42f2-a958-edf7ecd95a31",
+    "v2_version": 2,
+    "v2_repetition_score": 100.0,
+    "v2_pdf_bytes": 270716,
+    "v2_md_bytes": 31175,
+    "post_override_gap_titles": [
+      "Out-of-Distribution Generalization & Domain Transfer Gap",
+      "Cross-Methodological Replication and Standardized Evaluation Gap"
+    ],
+    "post_override_coverage": {
+      "status": "high_coverage",
+      "score": 82.1
+    },
+    "finalization_http": 200,
+    "workflow_final_status": "completed_with_warnings",
+    "immutability_reject_http": 404,
+    "mcp_traces_total_after_recompute": 19,
+    "lineage_records_after_recompute": 65
+  },
+  "d2_collaborative_browser": {
+    "status": "PASSED",
+    "projectId": "1d1114c2-6389-4902-9b2b-b6b316f719e0",
+    "runId": "5f965bd1-4b0b-478c-bd79-6468a7cd5477",
+    "checkpointsApproved": [
+      "plan_strategy",
+      "screen_literature",
+      "assess_gaps",
+      "final_approval_gate"
+    ],
+    "finalWorkflowStatus": "completed_with_warnings",
+    "finalReportStatus": "validated",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "serverErrors": []
+  },
+  "d3_guided_and_guards": {
+    "request_id": "850e2c36-bf09-475e-a74e-c9a10f16ad07",
+    "run_id": "ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e",
+    "first_checkpoint": "plan_strategy",
+    "ownership_lock_http": 409,
+    "ownership_lock_detail": "Autonomous workflow 'ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e' (status=waiting_for_approval) owns this research request. Use /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e/interventions or /api/workflows/ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e/resume instead.",
+    "discard_http": 200,
+    "discard_status": "discarded",
+    "guided_checkpoints_traversed": [
+      {
+        "stage_key": "plan_strategy",
+        "checkpoint_type": "approval_gate"
+      },
+      {
+        "stage_key": "retrieve_literature",
+        "checkpoint_type": "approval_gate"
+      },
+      {
+        "stage_key": "screen_literature",
+        "checkpoint_type": "approval_gate"
+      },
+      {
+        "stage_key": "retrieve_documents",
+        "checkpoint_type": "approval_gate"
+      },
+      {
+        "stage_key": "extract_evidence",
+        "checkpoint_type": "approval_gate"
+      },
+      {
+        "stage_key": "build_evidence_graph",
+        "checkpoint_type": "approval_gate"
+      },
+      {
+        "stage_key": "synthesize_literature",
+        "checkpoint_type": "approval_gate"
+      },
+      {
+        "stage_key": "retrieve_counterevidence",
+        "checkpoint_type": "approval_gate"
+      },
+      {
+        "stage_key": "verify_claims",
+        "checkpoint_type": "approval_gate"
+      },
+      {
+        "stage_key": "assess_gaps",
+        "checkpoint_type": "approval_gate"
+      },
+      {
+        "stage_key": "final_approval_gate",
+        "checkpoint_type": "approval_gate"
+      }
+    ],
+    "finalization": {
+      "http_status": 200,
+      "report_id": "dfda5377-2e15-4b86-99cf-83621172800d",
+      "report_version": 1,
+      "result": {
+        "report_id": "dfda5377-2e15-4b86-99cf-83621172800d",
+        "report_version": 1,
+        "status": "finalized",
+        "finalized_at": "2026-12-25T19:04:03.690552",
+        "workflow_run_id": "ba89b610-d9ad-4ce7-b0ec-b7a5fdcdff6e",
+        "workflow_status": "completed_with_warnings"
+      }
+    },
+    "final_status": "completed_with_warnings"
+  },
+  "guard_state": {
+    "started_at_epoch": 1798223366.754097,
+    "max_runtime_seconds": 600,
+    "max_academic_http": 80,
+    "used_academic_http": 39,
+    "max_llm_http": 5,
+    "used_llm_http": 0,
+    "max_llm_tokens": 25000,
+    "used_llm_tokens": 0,
+    "max_llm_rpm": 3,
+    "llm_call_timestamps": [],
+    "max_fulltext_downloads": 3,
+    "used_fulltext_downloads": 3,
+    "cached_pdfs": {
+      "07e4601715bc03a1": {
+        "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\pdfs\\reusable_cache\\07e4601715bc03a1.pdf",
+        "source_type": "open_access_url",
+        "source_url": "https://ieeexplore.ieee.org/ielx8/6287639/10820123/10909101.pdf?arnumber=10909101"
+      },
+      "8311991396fd2e72": {
+        "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\pdfs\\reusable_cache\\8311991396fd2e72.pdf",
+        "source_type": "arxiv_direct",
+        "source_url": "https://arxiv.org/pdf/2006.16789v2.pdf"
+      },
+      "d9d677686a8d3811": {
+        "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\pdfs\\reusable_cache\\d9d677686a8d3811.pdf",
+        "source_type": "arxiv_direct",
+        "source_url": "https://arxiv.org/pdf/2112.14466v2.pdf"
+      },
+      "f298e53021dd632c": {
+        "file_path": "D:\\projects\\An-MCP-based-Research-Literature-Review-System\\test-artifacts\\live-validation\\pdfs\\reusable_cache\\f298e53021dd632c.pdf",
+        "source_type": "arxiv_direct",
+        "source_url": "https://arxiv.org/pdf/2107.03178v1.pdf"
+      }
+    },
+    "max_ce_queries": 10,
+    "used_ce_queries": 10,
+    "max_initial_canonical_papers": 15,
+    "hosted_llm_paused": true,
+    "hosted_llm_pause_reason": "Groq /models metadata endpoint returns model availability only and does not expose account billing plan or Free-vs-Developer tier confirmation; RequestQuotaManager classifies groq/openai/gpt-oss-120b as 'free_tier_candidate_unverified_billing'. Per Mandatory Instruction #2, pausing hosted completions cleanly (0/5 calls, $0.00 verified) until Free Plan billing is confirmed.",
+    "stage_d_started_at_epoch": 1798225153.8512843,
+    "stage_d_max_runtime_seconds": 600,
+    "stage_d_max_academic_http": 40,
+    "stage_d_used_academic_http": 18,
+    "stage_d_max_fulltext_downloads": 2,
+    "stage_d_used_fulltext_downloads": 2,
+    "stage_d_max_ce_queries": 10,
+    "stage_d_used_ce_queries": 10,
+    "stage_d_ce_active_ceiling": 10
+  }
+}

@@ -1,0 +1,254 @@
+[
+  {
+    "seq": 1,
+    "event_type": "run_created",
+    "severity": "info",
+    "message": "Created workflow run #1 (mode=autonomous, policy=auto_draft).",
+    "created_at": "2026-12-25 18:34:48.517272"
+  },
+  {
+    "seq": 2,
+    "event_type": "run_started",
+    "severity": "info",
+    "message": "Workflow worker started execution (mode=autonomous, policy=auto_draft).",
+    "created_at": "2026-12-25 18:34:48.542189"
+  },
+  {
+    "seq": 3,
+    "event_type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Plan Research Search Strategy' (plan_strategy).",
+    "created_at": "2026-12-25 18:34:48.547438"
+  },
+  {
+    "seq": 4,
+    "event_type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_plan_strategy' succeeded via stdio in 2942.4ms.",
+    "created_at": "2026-12-25 18:34:51.501867"
+  },
+  {
+    "seq": 5,
+    "event_type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'plan_strategy' (completed) in 2954.5ms.",
+    "created_at": "2026-12-25 18:34:51.509696"
+  },
+  {
+    "seq": 6,
+    "event_type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Multi-Provider Literature Retrieval' (retrieve_literature).",
+    "created_at": "2026-12-25 18:34:51.513525"
+  },
+  {
+    "seq": 7,
+    "event_type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_retrieve_literature' succeeded via stdio in 10870.8ms.",
+    "created_at": "2026-12-25 18:35:02.390799"
+  },
+  {
+    "seq": 8,
+    "event_type": "stage_completed",
+    "severity": "warning",
+    "message": "Completed stage 'retrieve_literature' (completed_with_warnings) in 10877.2ms.",
+    "created_at": "2026-12-25 18:35:02.399095"
+  },
+  {
+    "seq": 9,
+    "event_type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'PRISMA Literature Screening' (screen_literature).",
+    "created_at": "2026-12-25 18:35:02.404276"
+  },
+  {
+    "seq": 10,
+    "event_type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_screen_literature' succeeded via stdio in 2828.8ms.",
+    "created_at": "2026-12-25 18:35:05.240028"
+  },
+  {
+    "seq": 11,
+    "event_type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'screen_literature' (completed) in 2835.8ms.",
+    "created_at": "2026-12-25 18:35:05.245654"
+  },
+  {
+    "seq": 12,
+    "event_type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Permitted Open-Access PDF Retrieval' (retrieve_documents).",
+    "created_at": "2026-12-25 18:35:05.249938"
+  },
+  {
+    "seq": 13,
+    "event_type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_retrieve_documents' succeeded via stdio in 6569.7ms.",
+    "created_at": "2026-12-25 18:35:11.827583"
+  },
+  {
+    "seq": 14,
+    "event_type": "stage_completed",
+    "severity": "warning",
+    "message": "Completed stage 'retrieve_documents' (completed_with_warnings) in 6577.0ms.",
+    "created_at": "2026-12-25 18:35:11.833137"
+  },
+  {
+    "seq": 15,
+    "event_type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Structured Scientific Evidence Extraction' (extract_evidence).",
+    "created_at": "2026-12-25 18:35:11.837676"
+  },
+  {
+    "seq": 16,
+    "event_type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_extract_evidence' succeeded via stdio in 3282.1ms.",
+    "created_at": "2026-12-25 18:35:15.126792"
+  },
+  {
+    "seq": 17,
+    "event_type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'extract_evidence' (completed) in 3289.1ms.",
+    "created_at": "2026-12-25 18:35:15.133594"
+  },
+  {
+    "seq": 18,
+    "event_type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Evidence Knowledge Graph Construction & Validation' (build_evidence_graph).",
+    "created_at": "2026-12-25 18:35:15.138051"
+  },
+  {
+    "seq": 19,
+    "event_type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_build_evidence_graph' succeeded via stdio in 3141.2ms.",
+    "created_at": "2026-12-25 18:35:18.286615"
+  },
+  {
+    "seq": 20,
+    "event_type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'build_evidence_graph' (completed) in 3148.6ms.",
+    "created_at": "2026-12-25 18:35:18.291998"
+  },
+  {
+    "seq": 21,
+    "event_type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Literature Synthesis & Candidate Gap Generation' (synthesize_literature).",
+    "created_at": "2026-12-25 18:35:18.295673"
+  },
+  {
+    "seq": 22,
+    "event_type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_synthesize_literature' succeeded via stdio in 2926.9ms.",
+    "created_at": "2026-12-25 18:35:21.229641"
+  },
+  {
+    "seq": 23,
+    "event_type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'synthesize_literature' (completed) in 2934.0ms.",
+    "created_at": "2026-12-25 18:35:21.235790"
+  },
+  {
+    "seq": 24,
+    "event_type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Adversarial Counterevidence Retrieval' (retrieve_counterevidence).",
+    "created_at": "2026-12-25 18:35:21.239876"
+  },
+  {
+    "seq": 25,
+    "event_type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_retrieve_counterevidence' succeeded via stdio in 26298.4ms.",
+    "created_at": "2026-12-25 18:35:47.544732"
+  },
+  {
+    "seq": 26,
+    "event_type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'retrieve_counterevidence' (completed) in 26305.1ms.",
+    "created_at": "2026-12-25 18:35:47.551119"
+  },
+  {
+    "seq": 27,
+    "event_type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Atomic Claim Decomposition & Graph Verification' (verify_claims).",
+    "created_at": "2026-12-25 18:35:47.557146"
+  },
+  {
+    "seq": 28,
+    "event_type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_verify_claims' succeeded via stdio in 5328.6ms.",
+    "created_at": "2026-12-25 18:35:52.894876"
+  },
+  {
+    "seq": 29,
+    "event_type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'verify_claims' (completed) in 5337.8ms.",
+    "created_at": "2026-12-25 18:35:52.900625"
+  },
+  {
+    "seq": 30,
+    "event_type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Coverage Audit & Gap Classification' (assess_gaps).",
+    "created_at": "2026-12-25 18:35:52.906728"
+  },
+  {
+    "seq": 31,
+    "event_type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_assess_gaps' succeeded via stdio in 3133.0ms.",
+    "created_at": "2026-12-25 18:35:56.048446"
+  },
+  {
+    "seq": 32,
+    "event_type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'assess_gaps' (completed) in 3141.4ms.",
+    "created_at": "2026-12-25 18:35:56.054229"
+  },
+  {
+    "seq": 33,
+    "event_type": "stage_started",
+    "severity": "info",
+    "message": "Started stage 'Validated Draft Manuscript & Snapshot Generation' (generate_report).",
+    "created_at": "2026-12-25 18:35:56.058630"
+  },
+  {
+    "seq": 34,
+    "event_type": "mcp_tool_invoked",
+    "severity": "info",
+    "message": "MCP tool 'workflow_generate_report' succeeded via stdio in 4066.4ms.",
+    "created_at": "2026-12-25 18:36:00.131515"
+  },
+  {
+    "seq": 35,
+    "event_type": "stage_completed",
+    "severity": "info",
+    "message": "Completed stage 'generate_report' (completed) in 4072.9ms.",
+    "created_at": "2026-12-25 18:36:00.137090"
+  },
+  {
+    "seq": 36,
+    "event_type": "approval_requested",
+    "severity": "info",
+    "message": "Human final approval required before report finalization.",
+    "created_at": "2026-12-25 18:36:00.143347"
+  }
+]

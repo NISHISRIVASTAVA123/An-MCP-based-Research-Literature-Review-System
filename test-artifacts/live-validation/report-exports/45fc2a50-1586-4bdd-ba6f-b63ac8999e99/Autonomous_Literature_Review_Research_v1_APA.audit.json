@@ -1,0 +1,572 @@
+{
+  "manifest": {
+    "report_id": "45fc2a50-1586-4bdd-ba6f-b63ac8999e99",
+    "report_version": 1,
+    "research_request_id": "d2deeefa-417d-47c7-895f-ec5079683dbf",
+    "snapshot_hash": "5e440a034c491d31d398b0441b16447e1ab7d1f7d847109aa167c2aaae945960",
+    "generated_at_utc": "2026-12-25T18:38:55.847936+00:00",
+    "upstream_versions": {
+      "search_execution_ids": [
+        "afd4e85c-8c95-43cb-a255-c04711f3c082"
+      ],
+      "latest_screening_run_id": "0e49ae15-099d-4091-a80a-5426c3d0c68b",
+      "latest_graph_build_run_id": "9ee501aa-5a1d-4659-b716-a5bd20fd7a62",
+      "latest_synthesis_run_id": "71c3964a-0651-4f94-94da-fc398bd29544",
+      "synthesis_run_ids": [
+        "71c3964a-0651-4f94-94da-fc398bd29544"
+      ],
+      "counterevidence_run_ids": [
+        "477f2b9f-1bc3-40a0-822f-f531f0b5db16",
+        "b8486819-b5c6-4598-bab7-2e93c89de2f2",
+        "9f969854-27bf-4d59-a1d4-2c4e09f98fe6"
+      ],
+      "latest_coverage_assessment_id": "c08874c1-272f-46be-96b3-ae00362a832c",
+      "canonical_gap_ids": [
+        "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+        "7b5a5d1c-5133-435d-8704-c5b4b26ce0ed",
+        "303d70c2-7997-4650-bac3-17f0d859599a"
+      ]
+    }
+  },
+  "population_counts": {
+    "initial_raw_retrieved": 14,
+    "initial_duplicates_removed": 1,
+    "initial_unique_papers": 13,
+    "counterevidence_only_papers": 20,
+    "total_db_paper_rows": 33,
+    "screened_initial_papers": 13,
+    "included_papers": 4,
+    "excluded_papers": 3,
+    "needs_review_papers": 6,
+    "unscreened_initial_papers": 0,
+    "in_timeframe_initial_papers": 13,
+    "out_of_timeframe_initial_papers": 0,
+    "in_timeframe_included_papers": 4,
+    "initial_evidence": {
+      "total": 13,
+      "fulltext_parsed": 2,
+      "fulltext_failed": 0,
+      "abstract_only": 9,
+      "metadata_only": 2,
+      "structured_extracted": 10
+    },
+    "included_evidence": {
+      "total": 4,
+      "fulltext_parsed": 0,
+      "fulltext_failed": 0,
+      "abstract_only": 4,
+      "metadata_only": 0,
+      "structured_extracted": 4
+    },
+    "unique_evidence_passages": 63,
+    "graph_nodes": 202,
+    "graph_edges": 627,
+    "total_gap_rows_in_db": 3,
+    "canonical_gaps_count": 3,
+    "duplicate_gaps_superseded": 0,
+    "malformed_canonical_gaps_count": 0,
+    "assessed_canonical_gaps": 3,
+    "gap_classification_distribution": {
+      "strong_research_opportunity": 0,
+      "promising_requires_further_investigation": 3,
+      "partially_addressed_research_gap": 0,
+      "already_addressed_or_substantially_resolved": 0,
+      "insufficiently_supported_research_gap": 0,
+      "inconclusive_due_to_insufficient_coverage": 0
+    },
+    "claims_assessed_total": 12,
+    "claims_total": 12,
+    "claim_outcomes": {
+      "supported": 0,
+      "partially_supported": 12,
+      "qualified": 0,
+      "contradicted": 0,
+      "conflicting_evidence": 0,
+      "insufficient_evidence": 0
+    },
+    "ce_queries_total": 27,
+    "ce_queries_success": 4,
+    "ce_queries_failed": 20,
+    "ce_queries_pending": 0,
+    "ce_relevance_counts": {
+      "direct_counterevidence": 0,
+      "partial_counterevidence": 0,
+      "related_evidence": 1,
+      "not_relevant": 19,
+      "insufficient_information": 0
+    }
+  },
+  "provider_execution_log": {
+    "planned_providers": [
+      "arxiv",
+      "crossref",
+      "openalex",
+      "semantic_scholar"
+    ],
+    "attempted_providers": [
+      "arxiv",
+      "crossref",
+      "openalex",
+      "semantic_scholar"
+    ],
+    "succeeded_providers": [
+      "arxiv",
+      "crossref",
+      "openalex"
+    ],
+    "partial_providers": [],
+    "failed_providers": [
+      "semantic_scholar"
+    ],
+    "unselected_providers": [],
+    "not_attempted_providers": [],
+    "details": {
+      "openalex": {
+        "provider": "openalex",
+        "raw_status": "success",
+        "retrieved_count": 4,
+        "errors": [],
+        "has_success": true,
+        "has_zero_success": false,
+        "has_error": false,
+        "normalized_status": "success"
+      },
+      "semantic_scholar": {
+        "provider": "semantic_scholar",
+        "raw_status": "failed",
+        "retrieved_count": 0,
+        "errors": [
+          "[SEMANTIC_SCHOLAR] Rate limit exceeded (HTTP 429)"
+        ],
+        "has_success": false,
+        "has_zero_success": false,
+        "has_error": true,
+        "normalized_status": "failed"
+      },
+      "crossref": {
+        "provider": "crossref",
+        "raw_status": "success",
+        "retrieved_count": 4,
+        "errors": [],
+        "has_success": true,
+        "has_zero_success": false,
+        "has_error": false,
+        "normalized_status": "success"
+      },
+      "arxiv": {
+        "provider": "arxiv",
+        "raw_status": "success",
+        "retrieved_count": 6,
+        "errors": [],
+        "has_success": true,
+        "has_zero_success": false,
+        "has_error": false,
+        "normalized_status": "success"
+      }
+    }
+  },
+  "gap_lineage_aliases": {
+    "7b5a5d1c-5133-435d-8704-c5b4b26ce0ed": [],
+    "4f630501-e1fa-4a44-8b52-8c46e27ae9e9": [],
+    "303d70c2-7997-4650-bac3-17f0d859599a": []
+  },
+  "screening_log": [
+    {
+      "paper_id": "doi_b0d0977893a47c351af2b3b4",
+      "title": "Artificial intelligence and research integrity in reproductive medicine: reproducibility, transparency, accountability, and responsible translation",
+      "year": 2026,
+      "doi": "10.1186/s12958-026-01628-8",
+      "decision": "included",
+      "reason": "Satisfies topic relevance (50% concept overlap), aligns with research objective and timeframe.",
+      "is_human_override": false
+    },
+    {
+      "paper_id": "doi_5115eb566c4f982e3bc31dac",
+      "title": "Artificial Intelligence in Finance: A Systematic Review of Applications, Challenges, and Future Research Directions (2010\u20132025)",
+      "year": 2026,
+      "doi": "10.12688/f1000research.184681.1",
+      "decision": "included",
+      "reason": "Satisfies topic relevance (50% concept overlap), aligns with research objective and timeframe.",
+      "is_human_override": false
+    },
+    {
+      "paper_id": "paper_dbb70de3cfe47cc86a525a12",
+      "title": "Interpretable Machine Learning in Physics: A Review",
+      "year": 2025,
+      "doi": null,
+      "decision": "needs_human_review",
+      "reason": "Partial concept overlap detected. Abstract requires human review to confirm thematic alignment.",
+      "is_human_override": false
+    },
+    {
+      "paper_id": "paper_5b8a19f79410101526fbad79",
+      "title": "Imputation Uncertainty in Interpretable Machine Learning Methods",
+      "year": 2025,
+      "doi": null,
+      "decision": "excluded",
+      "reason": "Insufficient thematic relevance: paper content exhibits less than 20% vocabulary overlap with research topic.",
+      "is_human_override": false
+    },
+    {
+      "paper_id": "doi_180986504d4ccf4b088ea6d7",
+      "title": "Explainable AI for Pancreatic Cancer Prediction and Survival Prognosis: An Interpretable Deep Learning and Machine Learning Approach",
+      "year": 2025,
+      "doi": "10.31449/inf.v48i4.5151",
+      "decision": "included",
+      "reason": "Satisfies topic relevance (75% concept overlap), aligns with research objective and timeframe.",
+      "is_human_override": false
+    },
+    {
+      "paper_id": "doi_92bc0a47bb8908792adadeb4",
+      "title": "Explainable AI in Healthcare: Enhancing Trust through Interpretable Machine Learning Models",
+      "year": 2025,
+      "doi": "10.63665/ijmlaidse.v1i1.03",
+      "decision": "included",
+      "reason": "Satisfies topic relevance (50% concept overlap), aligns with research objective and timeframe.",
+      "is_human_override": false
+    },
+    {
+      "paper_id": "doi_41d0a7364591f143e98bb56e",
+      "title": "Comprehensible Artificial Intelligence on Knowledge Graphs: A survey",
+      "year": 2024,
+      "doi": "10.1016/j.websem.2023.100806",
+      "decision": "needs_human_review",
+      "reason": "Partial concept overlap detected. Abstract requires human review to confirm thematic alignment.",
+      "is_human_override": false
+    },
+    {
+      "paper_id": "doi_9f1a8fa5fde65fdcdb002a93",
+      "title": "Cracking the Chronic Pain code: A scoping review of Artificial Intelligence in Chronic Pain research",
+      "year": 2024,
+      "doi": "10.1016/j.artmed.2024.102849",
+      "decision": "needs_human_review",
+      "reason": "Partial concept overlap detected. Abstract requires human review to confirm thematic alignment.",
+      "is_human_override": false
+    },
+    {
+      "paper_id": "doi_b821b57250ae23191b8f93b2",
+      "title": "Federated Learning and Explainable AI in Healthcare",
+      "year": 2023,
+      "doi": "10.1201/9781003333425-14",
+      "decision": "excluded",
+      "reason": "Publication type 'book-chapter' does not match requested publication types: journal, conference, review, preprint.",
+      "is_human_override": false
+    },
+    {
+      "paper_id": "doi_f29096261d997c32e5018d4f",
+      "title": "Interpretable Machine Learning in Athletics for Injury Risk Prediction",
+      "year": 2023,
+      "doi": "10.1201/9781003333425-13",
+      "decision": "excluded",
+      "reason": "Publication type 'book-chapter' does not match requested publication types: journal, conference, review, preprint.",
+      "is_human_override": false
+    },
+    {
+      "paper_id": "doi_4f6c70df90d2efb838926ab3",
+      "title": "Levels of explainable artificial intelligence for human-aligned conversational explanations",
+      "year": 2021,
+      "doi": "10.1016/j.artint.2021.103525",
+      "decision": "needs_human_review",
+      "reason": "Partial concept overlap detected. Abstract requires human review to confirm thematic alignment.",
+      "is_human_override": false
+    },
+    {
+      "paper_id": "doi_a3ffb47af8e07598899841fa",
+      "title": "Explainability Is in the Mind of the Beholder: Establishing the Foundations of Explainable Artificial Intelligence",
+      "year": 2021,
+      "doi": "10.48550/arxiv.2112.14466",
+      "decision": "needs_human_review",
+      "reason": "Partial concept overlap detected. Abstract requires human review to confirm thematic alignment.",
+      "is_human_override": false
+    },
+    {
+      "paper_id": "paper_43c7129d92c16b01ad79452a",
+      "title": "Causality Learning: A New Perspective for Interpretable Machine Learning",
+      "year": 2020,
+      "doi": null,
+      "decision": "needs_human_review",
+      "reason": "Partial concept overlap detected. Abstract requires human review to confirm thematic alignment.",
+      "is_human_override": false
+    }
+  ],
+  "claim_verification_ledger": [
+    {
+      "claim_id": "fc08b1ec-26c6-4ccb-827e-9467a779f058",
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "claim_text": "Within Artificial Intelligence, published evaluations have not resolved 'Out-of-Distribution Generalization & Domain Transfer Gap' under the constraints identified in Subset of 4 analyzed studies.",
+      "outcome": "partially_supported",
+      "strength": "weak",
+      "explanation": "Claim is only partially supported (0 full support, 22 partial support, 0 partial contradiction); remaining claim assertions lack full-text verification."
+    },
+    {
+      "claim_id": "12b98a4d-9695-4352-bf2d-cfa38daf9829",
+      "candidate_gap_id": "7b5a5d1c-5133-435d-8704-c5b4b26ce0ed",
+      "claim_text": "Within Artificial Intelligence, published evaluations have not resolved 'Underexplored Evaluation of DenseNet on Unspecified Dataset Benchmark' under the constraints identified in Subset of 4 analyzed studies.",
+      "outcome": "partially_supported",
+      "strength": "weak",
+      "explanation": "Claim is only partially supported (0 full support, 3 partial support, 0 partial contradiction); remaining claim assertions lack full-text verification."
+    },
+    {
+      "claim_id": "49d28e18-c166-4b3e-8acb-683941c37698",
+      "candidate_gap_id": "303d70c2-7997-4650-bac3-17f0d859599a",
+      "claim_text": "Within Artificial Intelligence, published evaluations have not resolved 'Future Research Gap: This review examines the evolving role of AI in finance by' under the constraints identified in Subset of 4 analyzed studies.",
+      "outcome": "partially_supported",
+      "strength": "weak",
+      "explanation": "Claim is only partially supported (1 full support, 4 partial support, 0 partial contradiction); remaining claim assertions lack full-text verification."
+    },
+    {
+      "claim_id": "e077559b-5f4e-49ed-acf9-1dd0f98aab76",
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "claim_text": "Targeted empirical protocols addressing 'Out-of-Distribution Generalization & Domain Transfer Gap' in Artificial Intelligence remain insufficiently benchmarked.",
+      "outcome": "partially_supported",
+      "strength": "weak",
+      "explanation": "Claim is only partially supported (0 full support, 22 partial support, 0 partial contradiction); remaining claim assertions lack full-text verification."
+    },
+    {
+      "claim_id": "b3c95967-aadc-4b00-93da-748e80061976",
+      "candidate_gap_id": "7b5a5d1c-5133-435d-8704-c5b4b26ce0ed",
+      "claim_text": "Targeted empirical protocols addressing 'Underexplored Evaluation of DenseNet on Unspecified Dataset Benchmark' in Artificial Intelligence remain insufficiently benchmarked.",
+      "outcome": "partially_supported",
+      "strength": "weak",
+      "explanation": "Claim is only partially supported (0 full support, 3 partial support, 0 partial contradiction); remaining claim assertions lack full-text verification."
+    },
+    {
+      "claim_id": "4682c5a3-f467-4d38-8bbc-ce50229d0080",
+      "candidate_gap_id": "303d70c2-7997-4650-bac3-17f0d859599a",
+      "claim_text": "Targeted empirical protocols addressing 'Future Research Gap: This review examines the evolving role of AI in finance by' in Artificial Intelligence remain insufficiently benchmarked.",
+      "outcome": "partially_supported",
+      "strength": "moderate",
+      "explanation": "Claim is only partially supported (1 full support, 3 partial support, 0 partial contradiction); remaining claim assertions lack full-text verification."
+    },
+    {
+      "claim_id": "b8e4d751-31b4-461e-a218-bfe708e07673",
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "claim_text": "Practical implementations and real-world evaluations of Out-of-Distribution Generalization & Domain Transfer Gap remain limited.",
+      "outcome": "partially_supported",
+      "strength": "moderate",
+      "explanation": "Claim is only partially supported (0 full support, 22 partial support, 0 partial contradiction); remaining claim assertions lack full-text verification."
+    },
+    {
+      "claim_id": "63bc51f8-7836-4d5d-96f9-ae012418350f",
+      "candidate_gap_id": "7b5a5d1c-5133-435d-8704-c5b4b26ce0ed",
+      "claim_text": "Standardized public benchmark datasets and open evaluations for Underexplored Evaluation of DenseNet on Unspecified Dataset Benchmark are missing or inadequate.",
+      "outcome": "partially_supported",
+      "strength": "weak",
+      "explanation": "Claim is only partially supported (0 full support, 3 partial support, 0 partial contradiction); remaining claim assertions lack full-text verification."
+    },
+    {
+      "claim_id": "cfbb5882-dc9c-452c-87f4-76c387cda86c",
+      "candidate_gap_id": "303d70c2-7997-4650-bac3-17f0d859599a",
+      "claim_text": "Practical implementations and real-world evaluations of Future Research Gap: This review examines the evolving role of AI in finance by remain limited.",
+      "outcome": "partially_supported",
+      "strength": "moderate",
+      "explanation": "Claim is only partially supported (1 full support, 5 partial support, 0 partial contradiction); remaining claim assertions lack full-text verification."
+    },
+    {
+      "claim_id": "aa204dff-4d6f-433f-b9e3-6c3cd3b22e6c",
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "claim_text": "The assumption that 'Authors accurately diagnosed transfer limitations in their experimental evaluations.' holds true across broader scientific literature.",
+      "outcome": "partially_supported",
+      "strength": "weak",
+      "explanation": "Claim is only partially supported (0 full support, 2 partial support, 0 partial contradiction); remaining claim assertions lack full-text verification."
+    },
+    {
+      "claim_id": "7b906e83-2a2e-47ae-8d1b-f7324f07adb9",
+      "candidate_gap_id": "7b5a5d1c-5133-435d-8704-c5b4b26ce0ed",
+      "claim_text": "The assumption that 'Unspecified Dataset is compatible with the input modalities expected by DenseNet.' holds true across broader scientific literature.",
+      "outcome": "partially_supported",
+      "strength": "weak",
+      "explanation": "Claim is only partially supported (0 full support, 3 partial support, 0 partial contradiction); remaining claim assertions lack full-text verification."
+    },
+    {
+      "claim_id": "d476ac6b-df3b-4031-a5a4-2965887faf44",
+      "candidate_gap_id": "303d70c2-7997-4650-bac3-17f0d859599a",
+      "claim_text": "The assumption that 'The proposed future direction has not yet been fully resolved in recent external literature.' holds true across broader scientific literature.",
+      "outcome": "partially_supported",
+      "strength": "weak",
+      "explanation": "Claim is only partially supported (0 full support, 1 partial support, 0 partial contradiction); remaining claim assertions lack full-text verification."
+    }
+  ],
+  "complete_counterevidence_audit": [
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_14c37c4206eedcbaf79dff50",
+      "paper_title": "Assaying Out-Of-Distribution Generalization in Transfer Learning",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Assaying Out-Of-Distribution Generalization in Transfer Learning' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_080cea13f2166d2c0804c79b",
+      "paper_title": "Towards Out-Of-Distribution Generalization: A Survey",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Towards Out-Of-Distribution Generalization: A Survey' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_3e62180f52f5834a6c29554f",
+      "paper_title": "Domain Generalization: A Survey",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Domain Generalization: A Survey' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_6ffa869b9e142712d14b6015",
+      "paper_title": "Uncertainty Modeling for Out-of-Distribution Generalization",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Uncertainty Modeling for Out-of-Distribution Generalization' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_8cb70e3dc81602ac1293be0b",
+      "paper_title": "Generalizing to Unseen Domains: A Survey on Domain Generalization",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Generalizing to Unseen Domains: A Survey on Domain Generalization' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_9e08441681fdf36a655edcd8",
+      "paper_title": "Quantitative measures used in empirical evaluations of mental health policy implementation: A systematic review",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Quantitative measures used in empirical evaluations of mental health policy implementation: A systematic review' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_5b3385e0f5cd5d82c8bb00e9",
+      "paper_title": "Implementation of Machine Learning Applications in Health Care Organizations: Systematic Review of Empirical Studies",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Implementation of Machine Learning Applications in Health Care Organizations: Systematic Review of Empirical Studies' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_69b77dd026a022829ff9da35",
+      "paper_title": "Empirical Study of Robotic Process Automation: Implementation and Evaluation",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Empirical Study of Robotic Process Automation: Implementation and Evaluation' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_d82756cdb33c62dc9be5489d",
+      "paper_title": "Can Large Language Models Provide Useful Feedback on Research Papers? A Large-Scale Empirical Analysis",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Can Large Language Models Provide Useful Feedback on Research Papers? A Large-Scale Empirical Analysis' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_cf6ff1de6dc18d8acb98e5e9",
+      "paper_title": "Four Papers in Empirical Economics",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Four Papers in Empirical Economics' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_a574105b4fd72534657b66d7",
+      "paper_title": "Adaptive Meta-Domain Transfer Learning (AMDTL): A Novel Approach for Knowledge Transfer in AI",
+      "relevance": "related_evidence",
+      "impact": "weakly_challenged",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Adaptive Meta-Domain Transfer Learning (AMDTL): A Novel Approach for Knowledge Transfer in AI' shares domain vocabulary with 'Out-of-Distribution Generalization & Domain Transfer Gap', but does not directly resolve the claimed gap within the target scope."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_a871205d7f78596ded9d3f30",
+      "paper_title": "On the Importance of Attention and Augmentations for Hypothesis Transfer in Domain Adaptation and Generalization",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'On the Importance of Attention and Augmentations for Hypothesis Transfer in Domain Adaptation and Generalization' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_07ab6e1d766b2ec4577aaab8",
+      "paper_title": "Reinforced Multi-Source Transformer-LSTM Domain Alignment Framework for Cross-Session EEG Emotion Generalization",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Reinforced Multi-Source Transformer-LSTM Domain Alignment Framework for Cross-Session EEG Emotion Generalization' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "paper_eb570c531ee9c8d7c7b3923d",
+      "paper_title": "Learning to Select Source Domains: Proxy-Rewarded Policy Optimization for Molecular OOD Generalization",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Learning to Select Source Domains: Proxy-Rewarded Policy Optimization for Molecular OOD Generalization' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_bd05fdc9d377f3785848f7c7",
+      "paper_title": "On the Mechanisms of Adversarial Data Augmentation for Robust and Adaptive Transfer Learning",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'On the Mechanisms of Adversarial Data Augmentation for Robust and Adaptive Transfer Learning' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_82dfda0ad6e8ed873a6efe5a",
+      "paper_title": "Deep Transfer Learning in Diagnosing Leukemia in Blood Cells",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Deep Transfer Learning in Diagnosing Leukemia in Blood Cells' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_026f54fd51061910201f9531",
+      "paper_title": "Transfer Learning in Breast Cancer Diagnoses via Ultrasound Imaging",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Transfer Learning in Breast Cancer Diagnoses via Ultrasound Imaging' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_a27fea7c95608d7a5d43f7e3",
+      "paper_title": "An accurate and transferable machine learning potential for carbon",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'An accurate and transferable machine learning potential for carbon' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_cbb5619a6da8eecbfa708c87",
+      "paper_title": "An Intelligent Attention-Based Transfer Learning Model for Accurate Differentiation of Bone Marrow Stains to Diagnose Hematological Disorder",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'An Intelligent Attention-Based Transfer Learning Model for Accurate Differentiation of Bone Marrow Stains to Diagnose Hematological Disorder' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    },
+    {
+      "candidate_gap_id": "4f630501-e1fa-4a44-8b52-8c46e27ae9e9",
+      "paper_id": "doi_e2c62e6b1db3fd7ab6a2f975",
+      "paper_title": "Employing deep learning and transfer learning for accurate brain tumor detection",
+      "relevance": "not_relevant",
+      "impact": "no_counterevidence_retrieved",
+      "evidence_level": "level_2_abstract_supported",
+      "explanation": "Publication 'Employing deep learning and transfer learning for accurate brain tumor detection' does not meaningfully intersect with the scientific domain or problem in 'Out-of-Distribution Generalization & Domain Transfer Gap'."
+    }
+  ]
+}

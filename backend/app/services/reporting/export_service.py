@@ -413,8 +413,12 @@ class ReportExportService:
             if toc_entries:
                 doc.set_toc(toc_entries)
 
+        try:
+            doc.subset_fonts()
+        except Exception:
+            pass
         final_buf = BytesIO()
-        doc.save(final_buf)
+        doc.save(final_buf, garbage=4, deflate=True, clean=True)
         doc.close()
         return final_buf.getvalue()
 

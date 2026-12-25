@@ -13,6 +13,7 @@ from backend.app.models.paper import Paper
 from backend.app.models.research_request import ResearchRequest
 from backend.app.models.synthesis import CandidateResearchGap, GapEvidenceLink
 from backend.app.services.synthesis.evidence_retrieval_service import EvidenceRetrievalService
+from backend.app.services.graph.normalization_service import is_placeholder_entity
 from backend.app.services.persistence.synthesis_repository import SynthesisRepository
 from backend.app.core.logging import logger
 
@@ -319,11 +320,15 @@ class CandidateResearchGapGenerator:
         results = []
         # Find prominent method and prominent dataset that haven't been co-evaluated
         for m_name, m_pids in methods_by_paper.items():
+            if is_placeholder_entity(m_name):
+                continue
             rel_m_pids = [p for p in m_pids if p in target_paper_ids]
             if not rel_m_pids:
                 continue
 
             for d_name, d_pids in datasets_by_paper.items():
+                if is_placeholder_entity(d_name):
+                    continue
                 rel_d_pids = [p for p in d_pids if p in target_paper_ids]
                 if not rel_d_pids:
                     continue
@@ -411,16 +416,19 @@ class CandidateResearchGapGenerator:
         txt = re.sub(r"\s+", " ", (raw_label or "")).strip()
         # Strip boilerplate lead-in phrases that corrupt gap titles
         strip_patterns = [
-            r"^(?:the study concludes with future research directions aimed at|the authors suggest|furthermore, we highlight the current challenges and future research directions in|identifying key challenges and future research directions to|in future work,?\s*we\s*(?:plan to|will|aim to)?)\s+",
+            r"^(?:the study concludes with future research directions aimed at|the authors suggest|furthermore, we highlight the current challenges and future research directions in|identifying key challenges and future research directions to|in future work,?\s*we\s*(?:plan to|will|aim to)?|this (?:review|paper|study|survey|work) examines (?:the evolving role of)?)\s+",
         ]
         for sp in strip_patterns:
             txt = re.sub(sp, "", txt, flags=re.IGNORECASE).strip()
         txt = re.sub(r"^[•\-\*]\s*", "", txt).strip()
         words = txt.rstrip(".,;:").split()
-        # Trim to word boundary up to 11 words and drop dangling prepositions
+        # Trim to word boundary up to 11 words and drop dangling prepositions/conjunctions
         if len(words) > 11:
             words = words[:11]
-        while words and words[-1].lower() in {"at", "to", "in", "of", "for", "with", "and", "or", "the", "a", "an", "aimed"}:
+        while words and words[-1].lower() in {
+            "at", "to", "in", "of", "for", "with", "by", "as", "from", "into",
+            "on", "via", "which", "that", "and", "or", "the", "a", "an", "aimed",
+        }:
             words.pop()
         cleaned = " ".join(words).strip()
         if len(words) < 3:
