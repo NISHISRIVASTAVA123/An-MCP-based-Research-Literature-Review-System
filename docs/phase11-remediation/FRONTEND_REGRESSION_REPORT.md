@@ -1,6 +1,10 @@
 # Phase 11R - Frontend Regression & Build Verification Report
 
-**Final closure replay:** `npm.cmd run test` passed **31 tests across 8 files**, **0 failures**, **0 skipped**, **0 warnings**, **9.81 s** (exit 0). `npm.cmd run build` passed TypeScript and Vite; Vite reported **3.84 s** and the entire command took **18.38 s** (exit 0). The main entry was **483.86 kB / 137.42 kB gzip**.
+**Latest verified CI & local state (`20d3973eec3805172c118f06a98e218d6a7008bd`):**
+- **Remote GitHub Actions ([Run 51808465187](https://github.com/NISHISRIVASTAVA123/An-MCP-based-Research-Literature-Review-System/actions/runs/51808465187)):** `vitest run` passed **41 tests across 9 files** (including [reportFinalApproval.test.tsx](../../frontend/src/tests/reportFinalApproval.test.tsx) — 10 tests); TypeScript (`tsc`) and Vite production build passed (Vite **2.24 s**, main entry **485.33 kB / 137.89 kB gzip**).
+- **Local Windows confirmation (`20d3973`):** `npm.cmd run test` passed **41 tests across 9 files** in **19.67 s** (`tests: 11.46 s`, `0` warnings); Vite build finished in **4.17 s** (**485.33 kB / 137.89 kB gzip**).
+
+**Historical earlier closure replay (pre-`reportFinalApproval.test.tsx`):** `npm.cmd run test` passed **31 tests across 8 files**, **0 failures**, **0 skipped**, **0 warnings**, **9.81 s** (exit 0). `npm.cmd run build` passed TypeScript and Vite; Vite reported **3.84 s** and the entire command took **18.38 s** (exit 0). The main entry was **483.86 kB / 137.42 kB gzip**.
 
 The baseline `act(...)` warning was traced to a closed intervention modal updating its internal workflow state during a parent refresh. The modal synchronizes while open; its open-boundary polling remains exercised. R-09 is verified without warning suppression.
 
