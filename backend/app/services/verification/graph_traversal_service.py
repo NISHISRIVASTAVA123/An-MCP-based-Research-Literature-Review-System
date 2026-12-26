@@ -121,7 +121,7 @@ class EvidenceGraphTraversalService:
                     "evidence_record_id": ev_record.id if ev_record else None,
                     "source_document_id": ft_doc.id if ft_doc else None,
                     "graph_node_id": paper_node.id if paper_node else None,
-                    "source_quotation": (passage.verbatim_passage or passage.statement) if passage else None,
+                    "source_quotation": passage.verbatim_passage if passage else None,
                     "evidence_summary": gl.contribution_explanation or (passage.statement if passage else paper.abstract or paper.title),
                     "page_number": passage.page_number if passage else None,
                     "section_heading": passage.section_heading if passage else None,
@@ -358,7 +358,7 @@ class EvidenceGraphTraversalService:
                                 "evidence_record_id": p_obj.evidence_record_id,
                                 "source_document_id": p_ft_doc.id if p_ft_doc else None,
                                 "graph_node_id": matched_node_id,
-                                "source_quotation": p_obj.verbatim_passage or p_obj.statement,
+                                "source_quotation": p_obj.verbatim_passage,
                                 "evidence_summary": p_obj.statement,
                                 "page_number": p_obj.page_number,
                                 "section_heading": p_obj.section_heading,
@@ -673,7 +673,10 @@ class EvidenceGraphTraversalService:
             elif ev_run is not None and ev_run.source_scope == "full_text" and ev_run.document_id:
                 bound_doc = self.db.get(FulltextDocument, ev_run.document_id)
                 has_ft = bool(bound_doc and bound_doc.extraction_status in ("success", "partial"))
-            if has_ft and (passage.verification_status == "user_verified" or passage.page_number is not None):
+            if has_ft and (
+                passage.verification_status == "user_verified"
+                or (passage.page_number is not None and bool(passage.verbatim_passage))
+            ):
                 return "level_1_fulltext_verified", "fulltext_verified"
             if has_ft:
                 return "level_2_fulltext_unverified", "machine_extracted"

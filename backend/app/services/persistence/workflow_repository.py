@@ -284,25 +284,34 @@ class WorkflowRepository:
     # Stage Execution Helpers
     # ==========================================
 
-    def recover_running_stages_runtime(self, run: ResearchWorkflowRun, now: Optional[datetime] = None) -> None:
-        """Captures bounded pre-recovery active runtime for interrupted running stages without charging downtime."""
-        cur = now or utc_now()
+    def recover_running_stages_runtime(
+        self,
+        run: ResearchWorkflowRun,
+        now: Optional[datetime] = None,
+        *,
+        lease_bound: Optional[datetime] = None,
+    ) -> None:
+        """Captures bounded pre-recovery active runtime once per attempt without charging downtime."""
+        cur = now or self._now_fn()
         now_utc = cur if cur.tzinfo else cur.replace(tzinfo=timezone.utc)
+        raw_lease = lease_bound if lease_bound is not None else run.worker_lease_expires_at
         for st in run.stages:
             if st.status != "running":
                 continue
-            if st.started_at is not None:
+            attempt_marker = max(1, int(st.attempt_count or 0))
+            if st.started_at is not None and int(st.last_recorded_runtime_attempt or 0) < attempt_marker:
                 st_start = st.started_at if st.started_at.tzinfo else st.started_at.replace(tzinfo=timezone.utc)
-                if run.worker_lease_expires_at is not None:
+                if raw_lease is not None:
                     lease_exp = (
-                        run.worker_lease_expires_at
-                        if run.worker_lease_expires_at.tzinfo
-                        else run.worker_lease_expires_at.replace(tzinfo=timezone.utc)
+                        raw_lease
+                        if raw_lease.tzinfo
+                        else raw_lease.replace(tzinfo=timezone.utc)
                     )
                     bound = min(now_utc, lease_exp)
                 else:
                     bound = now_utc
                 active_ms = round(max(0.0, (bound - st_start).total_seconds() * 1000.0), 2)
+                st.last_recorded_runtime_attempt = attempt_marker
                 if active_ms > 0.0:
                     st.duration_ms = active_ms
                     st.cumulative_duration_ms = round(float(st.cumulative_duration_ms or 0.0) + active_ms, 2)
@@ -383,10 +392,13 @@ class WorkflowRepository:
             st.error_message = error_message
         if duration_ms is not None:
             dur_val = max(0.0, round(float(duration_ms), 2))
-            if dur_val > 0.0 or st.duration_ms is None:
+            attempt_marker = max(1, int(st.attempt_count or 0))
+            can_accumulate = int(st.last_recorded_runtime_attempt or 0) < attempt_marker
+            if (dur_val > 0.0 or st.duration_ms is None) and can_accumulate:
                 st.duration_ms = dur_val
-            if dur_val > 0.0:
+            if dur_val > 0.0 and can_accumulate:
                 st.cumulative_duration_ms = round(float(st.cumulative_duration_ms or 0.0) + dur_val, 2)
+                st.last_recorded_runtime_attempt = attempt_marker
         if input_snapshot_hash is not None:
             st.input_snapshot_hash = input_snapshot_hash
         st.updated_at = now

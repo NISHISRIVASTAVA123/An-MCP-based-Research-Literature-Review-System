@@ -2,8 +2,8 @@
 
 **Repository:** `An-MCP-based-Research-Literature-Review-System`  
 **Branch:** `main`  
-**Base HEAD Commit:** `9c5690549c32abbe408f114ce1c49328b8ff3aa6`  
-**Target State:** Frozen Engineering Baseline Ready for Formal Comparative Research Experiments
+**Base HEAD Commit:** `9c5690549c32abbe408f114ce1c49328b8ff3aa6` -> **Committed Phase 12 HEAD:** `5ec6dcc018e037acc48310f8f53f3c89ce78d915` (CI Run `51960397564`)  
+**Target State:** Committed Phase 12 Baseline (Reconciled; Extended by Phase 12R Pre-Freeze Closure)
 
 ## 1. Frozen Component & Methodology Versions
 - **Execution Engine & MCP Protocol:** Phase 10 Persistent Autonomous Worker + `mcp` `stdio`/memory JSON-RPC protocol (`115` registered MCP tools; additive DB migrations in [`database.py`](../../backend/app/services/persistence/database.py)).
@@ -18,7 +18,7 @@
   - **Experiment Runner Reproducibility:** `reproducibility_manifest` snapshot (`random_seed`, `methodology_versions`, `dataset_versions`, `python_version`) + deterministic RNG seeding.
 - **Evidence Provenance Rules:** Strict verbatim quote verification & page/section validation in both `abstract_only` (`page_number=None`) and `full_text` (PDF page reconciliation / invalid-page stripping) scopes ([`llm_extractor.py`](../../backend/app/services/extraction/llm_extractor.py)).
 
-## 2. Modified & Added Files Inventory (Pending User Git Approval)
+## 2. Modified & Added Files Inventory (Committed in `5ec6dcc018e037acc48310f8f53f3c89ce78d915`)
 - **Modified Backend Source (`24` files):**
   - `backend/app/api/routes/search.py`
   - `backend/app/models/workflow.py`, `workflow_budget.py`

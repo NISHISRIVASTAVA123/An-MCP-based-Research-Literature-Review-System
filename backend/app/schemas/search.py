@@ -57,6 +57,7 @@ class SearchExecutionSummary(BaseModel):
     total_raw_retrieved: int
     total_unique_papers: int
     total_duplicates_removed: int
+    enforce_global_canonical_cap: bool = True
     provider_statuses: Dict[str, Any]
     queries_executed: List[str]
 

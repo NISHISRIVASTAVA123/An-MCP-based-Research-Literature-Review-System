@@ -204,7 +204,14 @@ class WorkflowWorker:
                         self._pause_for_budget(run_id, stage_id, stage_key, str(last_err), elapsed_ms)
                         break
                     if last_err is not None:
-                        self._handle_stage_failure(run_id, stage_id, stage_key, str(last_err), elapsed_ms)
+                        self._handle_stage_failure(
+                            run_id,
+                            stage_id,
+                            stage_key,
+                            str(last_err),
+                            elapsed_ms,
+                            expected_attempt=next_stage_info["stage_attempt"],
+                        )
                         break
 
                     should_continue = self._complete_stage_and_maybe_gate(
@@ -214,6 +221,7 @@ class WorkflowWorker:
                         result=result or {},
                         duration_ms=elapsed_ms,
                         gate_after_stages=gate_after_stages,
+                        expected_attempt=next_stage_info["stage_attempt"],
                     )
                     if not should_continue:
                         break
@@ -245,10 +253,11 @@ class WorkflowWorker:
             if run.status not in ("queued", "running"):
                 return False
             interrupted = run.status == "running" and not self._owns_lease(run)
+            prior_lease_exp = run.worker_lease_expires_at
             if not repo.acquire_worker_lease(run_id, self.worker_id):
                 return False
             if interrupted:
-                repo.recover_running_stages_runtime(run, self._now_fn())
+                repo.recover_running_stages_runtime(run, self._now_fn(), lease_bound=prior_lease_exp)
                 repo.append_event(
                     run_id, "run_recovered", "Recovered an interrupted stage after the previous worker lease expired."
                 )
@@ -396,6 +405,8 @@ class WorkflowWorker:
         result: Dict[str, Any],
         duration_ms: float,
         gate_after_stages: set[str],
+        *,
+        expected_attempt: Optional[int] = None,
     ) -> bool:
         with (
             create_isolated_session(bind_engine=self.bind_engine) as db,
@@ -406,10 +417,24 @@ class WorkflowWorker:
             if not run:
                 return False
 
-            # Worker lease fencing: stale worker must never overwrite outputs after losing ownership
+            # Worker lease fencing: stale worker must never overwrite outputs or runtime after losing ownership
             if not self._owns_lease(run):
                 logger.warning(
                     f"Fenced stale worker '{self.worker_id}' on run '{run_id}' (owner is '{run.worker_owner}')."
+                )
+                return False
+
+            stage_obj = sess.get(WorkflowStageExecution, stage_id)
+            if stage_obj is None:
+                return False
+            if expected_attempt is not None and int(stage_obj.attempt_count or 0) < int(expected_attempt):
+                return False
+
+            attempt_marker = max(1, int(stage_obj.attempt_count or 0))
+            already_recorded_attempt = int(stage_obj.last_recorded_runtime_attempt or 0) >= attempt_marker
+            if already_recorded_attempt and stage_obj.status in ("completed", "completed_with_warnings", "skipped"):
+                logger.info(
+                    f"Ignoring duplicate completion for stage '{stage_key}' attempt {attempt_marker}."
                 )
                 return False
 
@@ -429,7 +454,7 @@ class WorkflowWorker:
                 input_snapshot_hash=input_hash,
             )
             bmgr = BudgetManager(sess, now_fn=self._now_fn)
-            if repo.get_budget_policy(run_id):
+            if repo.get_budget_policy(run_id) and not already_recorded_attempt:
                 bmgr.record_stage_runtime(run_id, duration_ms / 1000.0, commit=False)
                 sess.commit()
 
@@ -465,7 +490,7 @@ class WorkflowWorker:
                 )
                 return False
 
-            # Save boundary checkpoint (generate_report hands off directly to final_approval_gate)
+            # Save boundary checkpoint cleanly (enforce post-stage runtime cap BEFORE issuing pending approval)
             needs_approval = stage_key in gate_after_stages and stage_key not in (
                 "generate_report",
                 "final_approval_gate",
@@ -483,6 +508,40 @@ class WorkflowWorker:
                 else []
             )
             art_versions = {r.artifact_id: r.version for r in lineage_recs}
+
+            runtime_exceeded_exc: Optional[BudgetExceededError] = None
+            if repo.get_budget_policy(run_id):
+                try:
+                    bmgr.check_runtime_within_budget(run_id)
+                except BudgetExceededError as bex:
+                    runtime_exceeded_exc = bex
+
+            if runtime_exceeded_exc is not None:
+                CheckpointManager(sess).save_stage_checkpoint(
+                    workflow_run_id=run_id,
+                    stage_execution_id=stage_id,
+                    stage_key=stage_key,
+                    stage_status=stage_status,
+                    summary={**summary, "reason": "budget_limit", "budget_message": str(runtime_exceeded_exc)},
+                    artifact_versions=art_versions,
+                    needs_approval=False,
+                )
+                repo.transition_run_status(
+                    run_id,
+                    "paused_budget_limit",
+                    current_stage_key=stage_key,
+                    error_message=str(runtime_exceeded_exc),
+                )
+                repo.append_event(
+                    run_id,
+                    "budget_exceeded",
+                    f"Workflow paused after '{stage_key}': {runtime_exceeded_exc}",
+                    severity="warning",
+                    stage_execution_id=stage_id,
+                    payload={"stage_key": stage_key, "budget_message": str(runtime_exceeded_exc)},
+                )
+                return False
+
             cp = CheckpointManager(sess).save_stage_checkpoint(
                 workflow_run_id=run_id,
                 stage_execution_id=stage_id,
@@ -525,34 +584,6 @@ class WorkflowWorker:
                     payload={"checkpoint_id": cp.id, "stage_key": stage_key},
                 )
                 return False
-
-            if repo.get_budget_policy(run_id):
-                try:
-                    bmgr.check_runtime_within_budget(run_id)
-                except BudgetExceededError as bex:
-                    repo.create_checkpoint(
-                        workflow_run_id=run_id,
-                        stage_execution_id=stage_id,
-                        stage_key=stage_key,
-                        checkpoint_type="crash_safe_checkpoint",
-                        status="saved",
-                        state_snapshot={"reason": "budget_limit", "message": str(bex)},
-                    )
-                    repo.transition_run_status(
-                        run_id,
-                        "paused_budget_limit",
-                        current_stage_key=stage_key,
-                        error_message=str(bex),
-                    )
-                    repo.append_event(
-                        run_id,
-                        "budget_exceeded",
-                        f"Workflow paused after '{stage_key}': {bex}",
-                        severity="warning",
-                        stage_execution_id=stage_id,
-                        payload={"stage_key": stage_key, "budget_message": str(bex)},
-                    )
-                    return False
 
             return True
 
@@ -600,6 +631,8 @@ class WorkflowWorker:
             repo = WorkflowRepository(sess, now_fn=self._now_fn)
             if not self._owns_lease(repo.get_run(run_id)):
                 return
+            st_b = sess.get(WorkflowStageExecution, stage_id)
+            can_rec_b = st_b is not None and int(st_b.last_recorded_runtime_attempt or 0) < max(1, int(st_b.attempt_count or 0))
             repo.update_stage_status(
                 stage_id,
                 "pending",
@@ -608,7 +641,7 @@ class WorkflowWorker:
             )
             if repo.get_budget_policy(run_id):
                 bmgr = BudgetManager(sess, now_fn=self._now_fn)
-                if duration_ms > 0.0:
+                if duration_ms > 0.0 and can_rec_b:
                     bmgr.record_stage_runtime(run_id, duration_ms / 1000.0, commit=False)
                 else:
                     try:
@@ -646,6 +679,8 @@ class WorkflowWorker:
         stage_key: str,
         error_message: str,
         duration_ms: float,
+        *,
+        expected_attempt: Optional[int] = None,
     ) -> None:
         with (
             create_isolated_session(bind_engine=self.bind_engine) as db,
@@ -655,13 +690,17 @@ class WorkflowWorker:
             run = repo.get_run(run_id)
             if not self._owns_lease(run):
                 return
+            st_f = sess.get(WorkflowStageExecution, stage_id)
+            if st_f is None or (expected_attempt is not None and int(st_f.attempt_count or 0) < int(expected_attempt)):
+                return
+            can_rec_f = int(st_f.last_recorded_runtime_attempt or 0) < max(1, int(st_f.attempt_count or 0))
             repo.update_stage_status(
                 stage_id,
                 "failed",
                 error_message=error_message,
                 duration_ms=duration_ms,
             )
-            if repo.get_budget_policy(run_id) and duration_ms > 0.0:
+            if repo.get_budget_policy(run_id) and duration_ms > 0.0 and can_rec_f:
                 BudgetManager(sess, now_fn=self._now_fn).record_stage_runtime(
                     run_id, duration_ms / 1000.0, commit=False
                 )

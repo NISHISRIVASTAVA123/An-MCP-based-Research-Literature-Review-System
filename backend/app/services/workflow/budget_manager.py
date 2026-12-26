@@ -3,13 +3,19 @@
 import asyncio
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Optional, Tuple
-from sqlalchemy import select
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
 from backend.app.models.base import utc_now
-from backend.app.models.workflow_budget import WorkflowBudgetPolicy, WorkflowBudgetReservation
+from backend.app.models.workflow import ResearchWorkflowRun, WorkflowStageExecution
+from backend.app.models.workflow_budget import (
+    WorkflowBudgetPolicy,
+    WorkflowBudgetReservation,
+    WorkflowHttpAttemptReceipt,
+)
 from backend.app.services.persistence.database import create_isolated_session
 from backend.app.services.persistence.workflow_repository import WorkflowRepository
+from backend.app.services.workflow.stage_fence import WorkflowLeaseLost
 
 
 _HTTP_ACCOUNTING_LOCKS: Dict[Tuple[int, str], asyncio.Lock] = {}
@@ -214,39 +220,148 @@ class BudgetManager:
             self.db.refresh(res)
         return res
 
+    def _acquire_policy_write_lock(self, workflow_run_id: str) -> bool:
+        """Acquires DB-level writer lock BEFORE reading budget state across sessions/processes."""
+        now = utc_now()
+        dialect = self.db.get_bind().dialect.name if self.db.get_bind() is not None else "sqlite"
+        if dialect == "sqlite":
+            # Write-first UPDATE acquires SQLite RESERVED writer lock immediately before any snapshot SELECT
+            res = self.db.execute(
+                update(WorkflowBudgetPolicy)
+                .where(WorkflowBudgetPolicy.workflow_run_id == workflow_run_id)
+                .values(updated_at=now)
+            )
+            return (res.rowcount or 0) > 0
+        # Row lock on PostgreSQL / other RDBMS
+        row = self.db.scalars(
+            select(WorkflowBudgetPolicy)
+            .where(WorkflowBudgetPolicy.workflow_run_id == workflow_run_id)
+            .with_for_update()
+        ).first()
+        return row is not None
+
+    def _verify_worker_fence(self, workflow_run_id: str, worker_fence: Optional[Dict[str, Any]]) -> None:
+        """Ensures a stale/superseded worker cannot reserve external HTTP work after lease transfer."""
+        if not worker_fence:
+            return
+        owner = worker_fence.get("worker_owner")
+        attempt = worker_fence.get("stage_attempt")
+        if not owner:
+            raise WorkflowLeaseLost(f"Missing worker owner for workflow '{workflow_run_id}'.")
+        stmt = select(ResearchWorkflowRun.id).where(
+            ResearchWorkflowRun.id == workflow_run_id,
+            ResearchWorkflowRun.worker_owner == owner,
+            ResearchWorkflowRun.worker_lease_expires_at > utc_now(),
+            ResearchWorkflowRun.status.in_(["running", "pausing", "cancelling"]),
+        )
+        if attempt is not None:
+            active_stage = select(WorkflowStageExecution.id).where(
+                WorkflowStageExecution.workflow_run_id == workflow_run_id,
+                WorkflowStageExecution.status == "running",
+                WorkflowStageExecution.attempt_count == int(attempt),
+            )
+            stmt = stmt.where(active_stage.exists())
+        matched = self.db.scalars(stmt).first()
+        if matched is None:
+            raise WorkflowLeaseLost(f"Workflow '{workflow_run_id}' lease lost for worker '{owner}'.")
+
     def consume_provider_http_attempt(
         self,
         workflow_run_id: str,
         provider_name: str,
         kind: str = "provider_search",
+        attempt_key: Optional[str] = None,
+        worker_fence: Optional[Dict[str, Any]] = None,
     ) -> int:
-        """Atomically checks and consumes one outbound HTTP attempt slot before dialing."""
-        pol = self.get_policy(workflow_run_id)
-        safe_provider = str(provider_name or "unknown").strip().lower()[:60]
-        tel = dict(pol.provider_http_telemetry or {})
-        entry = dict(tel.get(safe_provider) or {})
+        """Atomically verifies worker fence, checks capacity, increments wire counter, and updates telemetry."""
+        try:
+            exists = self._acquire_policy_write_lock(workflow_run_id)
+            if not exists:
+                raise ValueError(f"Budget policy not found for workflow run '{workflow_run_id}'.")
 
-        if kind == "pdf_download":
-            cap = pol.max_pdf_http_attempts
-            used = int(pol.used_pdf_http_attempts or 0)
-            if cap is not None and used + 1 > int(cap):
-                raise BudgetExceededError("pdf_http_attempts", int(cap), used + 1)
-            pol.used_pdf_http_attempts = used + 1
-            entry["pdf_attempts"] = int(entry.get("pdf_attempts", 0)) + 1
-            new_used = pol.used_pdf_http_attempts
-        else:
-            cap = pol.max_provider_http_attempts
-            used = int(pol.used_provider_http_attempts or 0)
-            if cap is not None and used + 1 > int(cap):
-                raise BudgetExceededError("provider_http_attempts", int(cap), used + 1)
-            pol.used_provider_http_attempts = used + 1
-            entry["attempts"] = int(entry.get("attempts", 0)) + 1
-            new_used = pol.used_provider_http_attempts
+            self._verify_worker_fence(workflow_run_id, worker_fence)
 
-        tel[safe_provider] = entry
-        pol.provider_http_telemetry = tel
-        self.db.commit()
-        return new_used
+            clean_key = str(attempt_key).strip()[:160] if attempt_key else None
+            if clean_key:
+                existing_receipt = self.db.scalars(
+                    select(WorkflowHttpAttemptReceipt).where(
+                        WorkflowHttpAttemptReceipt.workflow_run_id == workflow_run_id,
+                        WorkflowHttpAttemptReceipt.attempt_key == clean_key,
+                    )
+                ).first()
+                if existing_receipt is not None:
+                    self.db.rollback()
+                    return int(existing_receipt.result_used_count)
+
+            now = utc_now()
+            safe_provider = str(provider_name or "unknown").strip().lower()[:60]
+            if kind == "pdf_download":
+                cond_res = self.db.execute(
+                    update(WorkflowBudgetPolicy)
+                    .where(
+                        WorkflowBudgetPolicy.workflow_run_id == workflow_run_id,
+                        (
+                            WorkflowBudgetPolicy.max_pdf_http_attempts.is_(None)
+                            | (WorkflowBudgetPolicy.used_pdf_http_attempts < WorkflowBudgetPolicy.max_pdf_http_attempts)
+                        ),
+                    )
+                    .values(
+                        used_pdf_http_attempts=WorkflowBudgetPolicy.used_pdf_http_attempts + 1,
+                        updated_at=now,
+                    )
+                )
+                counter_key = "pdf_attempts"
+                resource_name = "pdf_http_attempts"
+                max_attr, used_attr = "max_pdf_http_attempts", "used_pdf_http_attempts"
+            else:
+                cond_res = self.db.execute(
+                    update(WorkflowBudgetPolicy)
+                    .where(
+                        WorkflowBudgetPolicy.workflow_run_id == workflow_run_id,
+                        (
+                            WorkflowBudgetPolicy.max_provider_http_attempts.is_(None)
+                            | (WorkflowBudgetPolicy.used_provider_http_attempts < WorkflowBudgetPolicy.max_provider_http_attempts)
+                        ),
+                    )
+                    .values(
+                        used_provider_http_attempts=WorkflowBudgetPolicy.used_provider_http_attempts + 1,
+                        updated_at=now,
+                    )
+                )
+                counter_key = "attempts"
+                resource_name = "provider_http_attempts"
+                max_attr, used_attr = "max_provider_http_attempts", "used_provider_http_attempts"
+
+            self.db.expire_all()
+            pol = self.get_policy(workflow_run_id)
+            if (cond_res.rowcount or 0) == 0:
+                cap_val = int(getattr(pol, max_attr) or 0)
+                used_val = int(getattr(pol, used_attr) or 0)
+                self.db.rollback()
+                raise BudgetExceededError(resource_name, cap_val, used_val + 1)
+
+            new_used = int(getattr(pol, used_attr) or 0)
+            tel = dict(pol.provider_http_telemetry or {})
+            entry = dict(tel.get(safe_provider) or {})
+            entry[counter_key] = int(entry.get(counter_key, 0)) + 1
+            tel[safe_provider] = entry
+            pol.provider_http_telemetry = tel
+
+            if clean_key:
+                self.db.add(
+                    WorkflowHttpAttemptReceipt(
+                        workflow_run_id=workflow_run_id,
+                        attempt_key=clean_key,
+                        kind=kind,
+                        result_used_count=new_used,
+                    )
+                )
+
+            self.db.commit()
+            return new_used
+        except Exception:
+            self.db.rollback()
+            raise
 
     def record_provider_http_outcome(
         self,
@@ -254,21 +369,28 @@ class BudgetManager:
         provider_name: str,
         metric_key: str,
     ) -> None:
-        """Updates sanitized per-provider HTTP outcome counters without secrets or URLs."""
+        """Atomically updates sanitized per-provider HTTP outcome counters without losing concurrent writes."""
         allowed = {
             "success", "retries", "rate_limited", "timeouts",
-            "server_errors", "cache_hits", "pdf_success", "pdf_blocked",
+            "server_errors", "cache_hits", "redirects", "pdf_success", "pdf_blocked",
         }
         if metric_key not in allowed:
             return
-        pol = self.get_policy(workflow_run_id)
-        safe_provider = str(provider_name or "unknown").strip().lower()[:60]
-        tel = dict(pol.provider_http_telemetry or {})
-        entry = dict(tel.get(safe_provider) or {})
-        entry[metric_key] = int(entry.get(metric_key, 0)) + 1
-        tel[safe_provider] = entry
-        pol.provider_http_telemetry = tel
-        self.db.commit()
+        try:
+            if not self._acquire_policy_write_lock(workflow_run_id):
+                return
+            self.db.expire_all()
+            pol = self.get_policy(workflow_run_id)
+            safe_provider = str(provider_name or "unknown").strip().lower()[:60]
+            tel = dict(pol.provider_http_telemetry or {})
+            entry = dict(tel.get(safe_provider) or {})
+            entry[metric_key] = int(entry.get(metric_key, 0)) + 1
+            tel[safe_provider] = entry
+            pol.provider_http_telemetry = tel
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
 
     def get_budget_status(self, workflow_run_id: str) -> Dict[str, Any]:
         pol = self.get_policy(workflow_run_id)
@@ -302,21 +424,30 @@ class BudgetManager:
         }
 
 
-async def acquire_provider_http_slot(provider_name: str, kind: str = "provider_search") -> Optional[int]:
-    """Acquires a durable wire-level HTTP attempt slot when executing inside a tracked workflow context."""
+async def acquire_provider_http_slot(
+    provider_name: str,
+    kind: str = "provider_search",
+    attempt_key: Optional[str] = None,
+) -> Optional[int]:
+    """Acquires a durable DB-atomic wire-level HTTP attempt slot when inside a tracked workflow context."""
     from backend.app.services.workflow.llm_gateway import active_workflow_db, active_workflow_run_id
 
     run_id = active_workflow_run_id.get()
     wf_db = active_workflow_db.get()
     if not run_id or wf_db is None:
         return None
+    worker_fence = wf_db.info.get("workflow_fence") if isinstance(getattr(wf_db, "info", None), dict) else None
     async with _get_http_lock(run_id):
         sess = create_isolated_session(bind_engine=wf_db.get_bind(), enforce_foreign_keys=False)
         try:
             bm = BudgetManager(sess)
-            if bm.repo.get_budget_policy(run_id) is None:
-                return None
-            return bm.consume_provider_http_attempt(run_id, provider_name, kind=kind)
+            return bm.consume_provider_http_attempt(
+                run_id,
+                provider_name,
+                kind=kind,
+                attempt_key=attempt_key,
+                worker_fence=worker_fence,
+            )
         finally:
             sess.close()
 

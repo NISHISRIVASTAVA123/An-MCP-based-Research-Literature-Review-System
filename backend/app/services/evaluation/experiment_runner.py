@@ -47,6 +47,10 @@ from backend.app.services.evaluation.metric_registry import (
 )
 from backend.app.services.evaluation.statistics_service import StatisticalAnalysisService
 from backend.app.services.evaluation.mcp_and_robustness_service import McpAndRobustnessEvaluator
+from backend.app.services.evaluation.reproducibility import (
+    build_reproducibility_manifest,
+    validate_resume_compatibility,
+)
 
 
 HUMAN_EVAL_DIMENSIONS = (
@@ -174,22 +178,19 @@ class ExperimentRunner:
                         base_list.append(lc)
 
         sys_cfg = dict(system_configuration or {"all_phases_enabled": True})
-        sys_cfg.update({
-            "dataset_ids": [d.id for d in resolved_datasets] if (dataset_ids or dataset_id) else None,
-            "evaluation_mode": evaluation_mode,
-            "execution_profile": execution_profile,
-            "include_live_llm": include_live_llm,
-            "selected_configurations": selected_configurations,
-            "reproducibility_manifest": {
-                "random_seed": random_seed,
-                "methodology_versions": {
-                    "coverage": COVERAGE_METHODOLOGY_VERSION,
-                    "gap_assessment": "p7-v1.0",
-                },
-                "dataset_versions": {d.id: d.version for d in resolved_datasets},
-                "python_version": sys.version.split()[0],
-            },
-        })
+        explicit_cap = sys_cfg.get("enforce_global_canonical_cap")
+        declared_corpus_limit = (
+            sys_cfg.get("max_papers")
+            if sys_cfg.get("max_papers") is not None
+            else sys_cfg.get("global_initial_corpus_cap")
+        )
+        if explicit_cap is False and (evaluation_mode == "fixed_corpus" or declared_corpus_limit is not None):
+            raise ValueError(
+                "Controlled experiments cannot silently disable 'enforce_global_canonical_cap' "
+                "when a corpus limit or fixed_corpus evaluation mode is declared."
+            )
+        enforce_cap = True if explicit_cap is None else bool(explicit_cap)
+        norm_seed = 42 if random_seed is None else int(random_seed)
 
         mod_cfg = dict(model_configuration or {})
         if include_live_llm and safe_llm_cfg:
@@ -205,6 +206,39 @@ class ExperimentRunner:
                 "llm_enabled": False,
                 "external_llm_cost_note": "No live paid LLM keys configured; deterministic local engine executed.",
             }
+
+        eff_ablation = ablation_configurations if ablation_configurations is not None else [
+            "ablation_no_counterevidence", "ablation_no_claim_verification",
+            "ablation_no_coverage_gates", "ablation_no_evidence_graph",
+        ]
+        anns_by_ds = {d.id: self.repo.list_annotations(d.id) for d in resolved_datasets}
+        manifest = build_reproducibility_manifest(
+            resolved_datasets=resolved_datasets,
+            annotations_by_dataset=anns_by_ds,
+            experiment_type=experiment_type,
+            evaluation_mode=evaluation_mode,
+            execution_profile=execution_profile,
+            selected_configurations=selected_configurations,
+            baseline_configurations=base_list,
+            ablation_configurations=eff_ablation,
+            model_configuration=mod_cfg,
+            safe_llm_cfg=safe_llm_cfg,
+            include_live_llm=include_live_llm,
+            repetitions=repetitions,
+            random_seed=norm_seed,
+            enforce_global_canonical_cap=enforce_cap,
+            declared_corpus_limit=declared_corpus_limit,
+        )
+
+        sys_cfg.update({
+            "dataset_ids": [d.id for d in resolved_datasets] if (dataset_ids or dataset_id) else None,
+            "evaluation_mode": evaluation_mode,
+            "execution_profile": execution_profile,
+            "include_live_llm": include_live_llm,
+            "selected_configurations": selected_configurations,
+            "enforce_global_canonical_cap": enforce_cap,
+            "reproducibility_manifest": manifest,
+        })
 
         lims = [
             "Multi-domain curated corpus used alongside project snapshots.",
@@ -222,13 +256,10 @@ class ExperimentRunner:
             "dataset_id": primary_ds_id,
             "system_configuration": sys_cfg,
             "baseline_configurations": base_list,
-            "ablation_configurations": ablation_configurations if ablation_configurations is not None else [
-                "ablation_no_counterevidence", "ablation_no_claim_verification",
-                "ablation_no_coverage_gates", "ablation_no_evidence_graph",
-            ],
+            "ablation_configurations": eff_ablation,
             "model_configuration": mod_cfg,
             "repetitions": repetitions,
-            "random_seed": random_seed,
+            "random_seed": norm_seed,
             "status": "created",
             "current_stage": "validated_config",
             "known_limitations": lims,
@@ -246,6 +277,26 @@ class ExperimentRunner:
         datasets = self._resolve_datasets(exp.dataset_id, ds_ids_cfg)
         if not datasets:
             raise ValueError("No valid benchmark datasets available for experiment.")
+
+        if sys_cfg.get("enforce_global_canonical_cap") is False and (
+            sys_cfg.get("evaluation_mode", "fixed_corpus") == "fixed_corpus"
+            or sys_cfg.get("max_papers") is not None
+            or sys_cfg.get("global_initial_corpus_cap") is not None
+        ):
+            raise ValueError(
+                "Controlled experiments cannot execute with 'enforce_global_canonical_cap=False' "
+                "when a corpus limit or fixed_corpus mode is declared."
+            )
+
+        anns_by_ds_check = {d.id: self.repo.list_annotations(d.id) for d in datasets}
+        if exp.runs or (sys_cfg.get("reproducibility_manifest") or {}).get("dataset_corpus_sha256"):
+            compat_note = validate_resume_compatibility(
+                exp=exp,
+                resolved_datasets=datasets,
+                annotations_by_dataset=anns_by_ds_check,
+            )
+            if compat_note and compat_note not in (exp.known_limitations or []):
+                exp.known_limitations = list(exp.known_limitations or []) + [compat_note]
 
         exec_profile = sys_cfg.get("execution_profile", "custom")
         if exec_profile == "connectivity_test":
@@ -283,7 +334,7 @@ class ExperimentRunner:
         self.db.commit()
 
         # Apply deterministic seed control for reproducible statistical sampling and tie-breaking
-        seed_val = int(exp.random_seed or 42)
+        seed_val = 42 if exp.random_seed is None else int(exp.random_seed)
         random.seed(seed_val)
         np.random.seed(seed_val)
 
@@ -510,7 +561,7 @@ class ExperimentRunner:
                 cons_val = self.stats.classification_consistency(rep_labels_by_cfg[cfg_name])
                 cfg_summary: Dict[str, Any] = {
                     "is_live_llm": is_live_cfg,
-                    "runtime_stats": self.stats.descriptive_stats(durations_by_cfg[cfg_name], seed=exp.random_seed),
+                    "runtime_stats": self.stats.descriptive_stats(durations_by_cfg[cfg_name], seed=seed_val),
                     "mean_memory_mb": round(float(np.mean(memories_by_cfg[cfg_name])), 3),
                     "mean_db_queries": round(float(np.mean(queries_by_cfg[cfg_name])), 1),
                     "mean_payload_tokens": round(float(np.mean(tokens_by_cfg[cfg_name])), 1),
@@ -522,7 +573,7 @@ class ExperimentRunner:
                     "cost_note": "Unknown / unverified" if is_live_cfg else "0 (offline deterministic)",
                 }
                 for mk, vals in raw_metrics_by_cfg[cfg_name].items():
-                    d_stat = self.stats.descriptive_stats(vals, seed=exp.random_seed)
+                    d_stat = self.stats.descriptive_stats(vals, seed=seed_val)
                     cfg_summary[mk] = d_stat
                     agg_rows.append({
                         "experiment_id": exp.id,
@@ -557,7 +608,7 @@ class ExperimentRunner:
                     continue
                 mcn = self.stats.exact_mcnemar_test(full_corr, paired_correct_by_cfg.get(cfg_name, []))
                 base_acc_vals = raw_metrics_by_cfg[cfg_name].get("gap_accuracy", [])
-                perm = self.stats.paired_permutation_test(full_acc_vals, base_acc_vals, seed=exp.random_seed)
+                perm = self.stats.paired_permutation_test(full_acc_vals, base_acc_vals, seed=seed_val)
                 cohd = self.stats.cohens_d_paired(full_acc_vals, base_acc_vals)
                 stat_comparisons[cfg_name] = {
                     "mcnemar": mcn,
@@ -597,12 +648,40 @@ class ExperimentRunner:
             mcp_eval = self.mcp_rob.benchmark_mcp_architecture() if exp.experiment_type in ("comparative_benchmark", "mcp_benchmark", "e2e_validation") else {}
             rob_eval = self.mcp_rob.run_robustness_stress_suite() if exp.experiment_type in ("comparative_benchmark", "robustness_stress", "e2e_validation") else {}
 
+            observed_usage_summary = {
+                "status": "paused_quota_limit" if quota_paused_hit else "completed",
+                "total_duration_ms": round(sum(sum(v) for v in durations_by_cfg.values()), 2),
+                "hosted_llm_tokens": (
+                    sum(sum(llm_tokens_by_cfg[c]) for c in configs if c in LIVE_LLM_CONFIGURATIONS)
+                    if has_live
+                    else "not_applicable_offline"
+                ),
+                "api_request_count": (
+                    sum(sum(api_reqs_by_cfg[c]) for c in configs if c in LIVE_LLM_CONFIGURATIONS)
+                    if has_live
+                    else 0
+                ),
+                "retry_count": (
+                    sum(sum(retries_by_cfg[c]) for c in configs if c in LIVE_LLM_CONFIGURATIONS)
+                    if has_live
+                    else 0
+                ),
+                "hosted_cost_usd": "unknown_unverified" if has_live else "0.00_offline",
+            }
+            updated_sys_cfg = json.loads(json.dumps(sys_cfg))
+            if isinstance(updated_sys_cfg.get("reproducibility_manifest"), dict):
+                updated_sys_cfg["reproducibility_manifest"]["observed_usage"] = observed_usage_summary
+            exp.system_configuration = updated_sys_cfg
+
             full_summary = {
                 "datasets_evaluated": [d.id for d in datasets],
                 "evaluation_mode": sys_cfg.get("evaluation_mode", "fixed_corpus"),
                 "execution_profile": exec_profile,
                 "total_gap_instances": total_samples_gaps,
                 "repetitions": exp.repetitions,
+                "random_seed": seed_val,
+                "enforce_global_canonical_cap": sys_cfg.get("enforce_global_canonical_cap", True),
+                "reproducibility_manifest": updated_sys_cfg.get("reproducibility_manifest"),
                 "configurations": summary_table,
                 "paired_comparisons_vs_full": stat_comparisons,
                 "calibration_bins_full": cal_bins_full,
@@ -823,7 +902,7 @@ class ExperimentRunner:
         lines = [
             f"# Phase 9 Experimental Evaluation: {exp.name}",
             f"- **Experiment ID:** `{exp.id}` | **Type:** `{exp.experiment_type}` | **RQ:** `{exp.research_question}`",
-            f"- **Datasets:** `{', '.join(summary['datasets_evaluated'])}` (`{summary['total_gap_instances']}` annotated gap instances across `{summary['repetitions']}` repetition(s))",
+            f"- **Datasets:** `{', '.join(summary['datasets_evaluated'])}` (`{summary['total_gap_instances']}` annotated gap instances across `{summary['repetitions']}` repetition(s), `random_seed={summary.get('random_seed')}`, `enforce_global_canonical_cap={summary.get('enforce_global_canonical_cap')}`)",
             "",
             "## Configuration Comparison Table",
             "| Configuration (`id`) | Research-Gap Classification Accuracy | Macro-Averaged F1 Score | False Research-Gap Rate (FGR) | Counterevidence Recall | Genuine Opportunity Recall | Citation Validity Rate | Evidence Grounding Rate | Execution Time (ms) | LLM Token Consumption |",

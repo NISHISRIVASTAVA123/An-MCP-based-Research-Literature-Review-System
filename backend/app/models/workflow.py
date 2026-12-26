@@ -101,6 +101,7 @@ class WorkflowStageExecution(Base):
     status: Mapped[str] = mapped_column(String(40), default="pending", nullable=False)
     execution_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     attempt_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_recorded_runtime_attempt: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     depends_on: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     input_snapshot_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)

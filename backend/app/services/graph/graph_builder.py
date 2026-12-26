@@ -254,7 +254,13 @@ class EvidenceGraphBuilder:
             passage_nodes_by_category: Dict[str, List[GraphNode]] = {}
             for passage in passages:
                 p_key = f"PASSAGE:{passage.id}"
-                p_label = f"[p.{passage.page_number or 1} {passage.section_heading or 'Body'}] {passage.statement[:55]}..."
+                loc_parts = []
+                if passage.page_number is not None:
+                    loc_parts.append(f"p.{passage.page_number}")
+                if passage.section_heading:
+                    loc_parts.append(str(passage.section_heading))
+                loc_tag = " ".join(loc_parts) if loc_parts else "unlocated"
+                p_label = f"[{loc_tag}] {passage.statement[:55]}..."
                 passage_node = _track_node(
                     self.graph_repo.upsert_node(
                         request_id=request_id,

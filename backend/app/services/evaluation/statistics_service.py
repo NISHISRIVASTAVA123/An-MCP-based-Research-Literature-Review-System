@@ -35,7 +35,8 @@ class StatisticalAnalysisService:
         vmax = float(np.max(arr))
 
         if n > 1 and std > 0:
-            rng = np.random.default_rng(seed)
+            norm_seed = 42 if seed is None else int(seed)
+            rng = np.random.default_rng(norm_seed)
             boot_means = [
                 float(np.mean(rng.choice(arr, size=n, replace=True)))
                 for _ in range(n_boot)
@@ -99,7 +100,8 @@ class StatisticalAnalysisService:
         n = len(diff)
         if np.all(diff == 0):
             return {"n": n, "mean_diff": 0.0, "p_value": 1.0, "low_power_warning": n < 15}
-        rng = np.random.default_rng(seed)
+        norm_seed = 42 if seed is None else int(seed)
+        rng = np.random.default_rng(norm_seed)
         exceed = 0
         for _ in range(n_perm):
             signs = rng.choice([-1.0, 1.0], size=n)

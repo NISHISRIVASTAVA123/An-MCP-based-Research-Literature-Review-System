@@ -163,6 +163,7 @@ async def _stage_retrieve_literature(db: Session, request_id: str, run_id: str) 
             "canonical_initial_papers_count": res.get("canonical_initial_papers_count", total_papers),
             "global_initial_corpus_cap": res.get("global_initial_corpus_cap", req.max_papers),
             "capped_by_corpus_limit": capped_cnt,
+            "enforce_global_canonical_cap": bool(res.get("enforce_global_canonical_cap", True)),
             "failed_providers": failed_providers,
             "insufficient_evidence": insufficient,
         },

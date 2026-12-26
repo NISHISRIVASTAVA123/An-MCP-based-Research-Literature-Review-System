@@ -407,6 +407,7 @@ class SearchExecutionRepository:
         total_duplicates: int,
         provider_statuses: dict,
         queries_executed: list,
+        enforce_global_canonical_cap: bool = True,
     ) -> SearchExecution:
         execution = SearchExecution(
             request_id=request_id,
@@ -414,6 +415,7 @@ class SearchExecutionRepository:
             total_raw_retrieved=total_raw,
             total_unique_papers=total_unique,
             total_duplicates_removed=total_duplicates,
+            enforce_global_canonical_cap=bool(enforce_global_canonical_cap),
             provider_statuses=provider_statuses,
             queries_executed=queries_executed,
         )

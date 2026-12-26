@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from typing import List, Optional
-from sqlalchemy import String, Integer, Float, DateTime, Boolean, ForeignKey, Index, JSON
+from sqlalchemy import String, Integer, Float, DateTime, Boolean, ForeignKey, Index, JSON, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from backend.app.models.base import Base, generate_uuid, utc_now
 
@@ -81,4 +81,24 @@ class WorkflowBudgetReservation(Base):
 
     __table_args__ = (
         Index("idx_wf_budget_res_run", "workflow_run_id", "status"),
+    )
+
+
+class WorkflowHttpAttemptReceipt(Base):
+    """Idempotent DB receipt preventing duplicate charging for the same unique HTTP attempt key."""
+
+    __tablename__ = "workflow_http_attempt_receipts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    workflow_run_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("research_workflow_runs.id", ondelete="CASCADE"), nullable=False
+    )
+    attempt_key: Mapped[str] = mapped_column(String(160), nullable=False)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    result_used_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+    __table_args__ = (
+        UniqueConstraint("workflow_run_id", "attempt_key", name="uq_wf_http_attempt_key"),
+        Index("idx_wf_http_receipt_run", "workflow_run_id"),
     )

@@ -219,48 +219,82 @@ Scope: {source_scope}
                         normalized = True
                     item.update(page_number=None, supporting_passage=verified_quote, section_heading=section_heading)
             elif source_scope == "full_text":
+                def _clean_heading(val: Any) -> Optional[str]:
+                    if not isinstance(val, str):
+                        return None
+                    cleaned = " ".join(val.split()).strip()
+                    if not cleaned or cleaned.lower() in ("none", "null", "n/a"):
+                        return None
+                    return cleaned
+
                 norm_sections = [
                     {
                         "page_number": s.get("page_number"),
-                        "heading": s.get("heading"),
+                        "heading": _clean_heading(s.get("heading")),
                         "text": " ".join((s.get("text") or "").split()),
                     }
                     for s in (fulltext_sections or [])
                     if isinstance(s, dict)
                 ]
-                valid_pages = {s["page_number"] for s in norm_sections if s["page_number"] is not None}
                 items = [data["research_objective"], *norm_methods, *data["datasets"], *norm_metrics,
                          *data["findings"], *norm_lims, *data["future_work"]]
                 for item in items:
                     quote = item.get("supporting_passage")
                     claimed_page = item.get("page_number")
-                    claimed_heading = item.get("section_heading")
+                    claimed_heading = _clean_heading(item.get("section_heading"))
                     norm_quote = " ".join(quote.split()) if isinstance(quote, str) else ""
 
-                    if norm_quote:
-                        matched_sec = next(
-                            (sec for sec in norm_sections if sec["page_number"] == claimed_page and norm_quote in sec["text"]),
-                            None,
-                        )
-                        if matched_sec is None:
-                            matched_sec = next(
-                                (sec for sec in norm_sections if norm_quote in sec["text"]),
-                                None,
-                            )
-                        if matched_sec is not None:
-                            v_page = matched_sec["page_number"]
-                            v_heading = matched_sec["heading"] or claimed_heading
-                            if v_page != claimed_page or v_heading != claimed_heading:
-                                normalized = True
-                            item.update(page_number=v_page, supporting_passage=quote, section_heading=v_heading)
-                        else:
-                            # Reject fabricated or ungrounded passages and avoid unverified page claims
+                    if not norm_quote:
+                        # Concern A: Missing/empty supporting quotation must never carry page or section attribution
+                        if claimed_page is not None or item.get("section_heading") is not None or quote is not None:
                             normalized = True
-                            item.update(page_number=None, supporting_passage=None, section_heading=None)
+                        item.update(page_number=None, supporting_passage=None, section_heading=None)
+                        continue
+
+                    matches = [sec for sec in norm_sections if norm_quote in sec["text"]]
+                    if not matches:
+                        # Reject fabricated or ungrounded passages completely
+                        normalized = True
+                        item.update(page_number=None, supporting_passage=None, section_heading=None)
+                        continue
+
+                    distinct_pages = {m["page_number"] for m in matches if m["page_number"] is not None}
+                    v_page: Optional[int] = None
+                    v_heading: Optional[str] = None
+
+                    if len(distinct_pages) == 1:
+                        v_page = next(iter(distinct_pages))
+                        page_matches = [m for m in matches if m["page_number"] == v_page]
+                        headings = {m["heading"] for m in page_matches if m["heading"]}
+                        if claimed_heading and any(h.lower() == claimed_heading.lower() for h in headings):
+                            v_heading = next(h for h in headings if h.lower() == claimed_heading.lower())
+                        elif len(headings) == 1:
+                            v_heading = next(iter(headings))
+                    elif len(distinct_pages) > 1:
+                        # Disambiguate repeated quotations only when a verified parsed section heading uniquely selects one page
+                        if claimed_heading:
+                            h_matches = [
+                                m for m in matches
+                                if m["heading"] and m["heading"].lower() == claimed_heading.lower()
+                            ]
+                            h_pages = {m["page_number"] for m in h_matches if m["page_number"] is not None}
+                            if len(h_pages) == 1:
+                                v_page = next(iter(h_pages))
+                                v_heading = h_matches[0]["heading"]
+                        if v_page is None:
+                            shared_headings = {m["heading"] for m in matches if m["heading"]}
+                            if len(shared_headings) == 1 and all(m["heading"] for m in matches):
+                                v_heading = next(iter(shared_headings))
                     else:
-                        if claimed_page is not None and (not valid_pages or claimed_page not in valid_pages):
-                            normalized = True
-                            item.update(page_number=None, section_heading=None)
+                        # Parsed sections had no page numbers; keep verified quote cleanly with optional unique parsed heading
+                        shared_headings = {m["heading"] for m in matches if m["heading"]}
+                        if len(shared_headings) == 1 and all(m["heading"] for m in matches):
+                            v_heading = next(iter(shared_headings))
+
+                    # Concern B: Never treat LLM-proposed section_heading as verified when parsed section lacks heading
+                    if v_page != claimed_page or v_heading != _clean_heading(item.get("section_heading")):
+                        normalized = True
+                    item.update(page_number=v_page, supporting_passage=quote, section_heading=v_heading)
 
             validated = StructuredEvidenceExtraction.model_validate(data)
             is_cached = bool(gw_res.get("cached"))

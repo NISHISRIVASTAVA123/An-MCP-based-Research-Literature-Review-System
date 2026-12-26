@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from typing import Optional
-from sqlalchemy import String, Integer, Text, JSON, DateTime, ForeignKey
+from sqlalchemy import Boolean, String, Integer, Text, JSON, DateTime, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from backend.app.models.base import Base, generate_uuid, utc_now
 
@@ -20,6 +20,7 @@ class SearchExecution(Base):
     total_raw_retrieved: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     total_unique_papers: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     total_duplicates_removed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    enforce_global_canonical_cap: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     provider_statuses: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     queries_executed: Mapped[list] = mapped_column(JSON, default=list, nullable=False)

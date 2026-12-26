@@ -8,20 +8,24 @@ Never bypasses paywalls or authentication boundaries.
 import os
 import re
 import hashlib
-import ipaddress
-import socket
 import tempfile
-from urllib.parse import urlparse
 from typing import Optional, Tuple
 import httpx
 from backend.app.models.paper import Paper
 from backend.app.core.config import settings
 from backend.app.core.logging import logger
+from backend.app.services.providers.base_provider import (
+    RedirectLimitError,
+    RedirectLoopError,
+    UnsafeRedirectError,
+    execute_accounted_http_get,
+    is_safe_remote_http_url,
+)
 from backend.app.services.workflow.budget_manager import (
     BudgetExceededError,
-    acquire_provider_http_slot,
     record_provider_http_outcome,
 )
+from backend.app.services.workflow.stage_fence import WorkflowLeaseLost
 
 STORAGE_DIR = os.environ.get(
     "RESEARCHMIND_PDF_DIR",
@@ -33,37 +37,7 @@ _SAFE_ID_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 def _validate_safe_remote_url(url: str) -> bool:
     """Blocks non-HTTP(S) schemes, localhost, and private/loopback/link-local SSRF targets."""
-    if not url or not isinstance(url, str):
-        return False
-    parsed = urlparse(url.strip())
-    if parsed.scheme.lower() not in ("http", "https"):
-        return False
-    hostname = (parsed.hostname or "").strip().lower()
-    if not hostname:
-        return False
-    if hostname in ("localhost", "localhost.localdomain") or hostname.endswith(".local") or hostname.endswith(".internal"):
-        return False
-    try:
-        ip = ipaddress.ip_address(hostname)
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
-            return False
-        return True
-    except ValueError:
-        pass
-    try:
-        infos = socket.getaddrinfo(hostname, None)
-        for info in infos:
-            addr = info[4][0]
-            try:
-                ip = ipaddress.ip_address(addr.split("%")[0])
-                if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
-                    return False
-            except ValueError:
-                continue
-    except OSError:
-        # Offline or mocked unit test DNS lookup: hostname itself was already checked above
-        pass
-    return True
+    return is_safe_remote_http_url(url)
 
 
 class DocumentDownloader:
@@ -122,31 +96,36 @@ class DocumentDownloader:
         if not _validate_safe_remote_url(url):
             logger.warning(f"Blocked unsafe remote PDF URL (SSRF/scheme policy): {url}")
             return False, None
-        await acquire_provider_http_slot("pdf_downloader", kind="pdf_download")
         try:
-            async with httpx.AsyncClient(timeout=20.0, follow_redirects=True, max_redirects=5) as client:
-                resp = await client.get(url, headers=headers)
-                if resp.status_code == 200:
-                    final_url = str(getattr(resp, "url", "") or url)
-                    if final_url and not _validate_safe_remote_url(final_url):
-                        logger.warning(f"Blocked unsafe redirect target PDF URL: {final_url}")
-                        return False, None
-                    content = resp.content
-                    if len(content) > MAX_PDF_BYTES:
-                        logger.warning(f"Remote PDF from {url} exceeds {MAX_PDF_BYTES} bytes limit.")
-                        return False, None
-                    # Validate PDF magic header
-                    if content.startswith(b"%PDF-"):
-                        await record_provider_http_outcome("pdf_downloader", "pdf_success")
-                        return True, content
-                    logger.warning(f"URL {url} returned HTTP 200 but content is not a PDF (got {len(content)} bytes).")
-                elif resp.status_code in (401, 403):
-                    await record_provider_http_outcome("pdf_downloader", "pdf_blocked")
-                    logger.info(f"URL {url} is restricted/paywalled (HTTP {resp.status_code}). Respecting access boundaries.")
-                else:
-                    logger.debug(f"URL {url} returned HTTP {resp.status_code}")
-        except BudgetExceededError:
+            resp = await execute_accounted_http_get(
+                "pdf_downloader",
+                "pdf_download",
+                url,
+                headers=headers,
+                timeout_seconds=20.0,
+                max_redirects=5,
+                async_client_cls=httpx.AsyncClient,
+                validate_fn=_validate_safe_remote_url,
+            )
+            if resp.status_code == 200:
+                content = resp.content
+                if len(content) > MAX_PDF_BYTES:
+                    logger.warning(f"Remote PDF from {url} exceeds {MAX_PDF_BYTES} bytes limit.")
+                    return False, None
+                # Validate PDF magic header
+                if content.startswith(b"%PDF-"):
+                    await record_provider_http_outcome("pdf_downloader", "pdf_success")
+                    return True, content
+                logger.warning(f"URL {url} returned HTTP 200 but content is not a PDF (got {len(content)} bytes).")
+            elif resp.status_code in (401, 403):
+                await record_provider_http_outcome("pdf_downloader", "pdf_blocked")
+                logger.info(f"URL {url} is restricted/paywalled (HTTP {resp.status_code}). Respecting access boundaries.")
+            else:
+                logger.debug(f"URL {url} returned HTTP {resp.status_code}")
+        except (BudgetExceededError, WorkflowLeaseLost):
             raise
+        except (UnsafeRedirectError, RedirectLoopError, RedirectLimitError) as sec_exc:
+            logger.warning(f"Blocked/aborted PDF redirect for {url}: {sec_exc}")
         except Exception as e:
             logger.warning(f"Failed to fetch PDF from {url}: {e}")
         return False, None

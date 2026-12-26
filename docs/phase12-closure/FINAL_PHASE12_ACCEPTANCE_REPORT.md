@@ -2,8 +2,8 @@
 
 **Project:** *An MCP-Based Multi-Agent Framework for Autonomous Scientific Literature Review and Research Gap Assessment*  
 **Milestone:** Phase 12 — Post-Live Validation Closure, Budget Integrity, Experimental Controls & Final Engineering Freeze  
-**Base Commit:** `9c5690549c32abbe408f114ce1c49328b8ff3aa6` (`main`)  
-**Verdict:** **PASS — PHASE 12 ENGINEERING CLOSURE COMPLETE; FROZEN FOR SCIENTIFIC EXPERIMENTATION (OFFLINE VERIFIED, PENDING EXPLICIT GIT APPROVAL)**
+**Base Commit:** `9c5690549c32abbe408f114ce1c49328b8ff3aa6` (`main`) -> **Committed Phase 12 Revision:** `5ec6dcc018e037acc48310f8f53f3c89ce78d915`  
+**Verdict:** **PASS — PHASE 12 ENGINEERING CLOSURE COMMITTED (`5ec6dcc`) AND CI VERIFIED (`51960397564`); SUPERSEDED ONLY BY SUBSEQUENT PHASE 12R PRE-FREEZE CLOSURE (`docs/phase12r-closure/`)**
 
 ## 1. Executive Summary
 Phase 12 investigated and closed all seven post-live-validation engineering, observability, reproducibility, and documentation items (`REV-L01` through `REV-L07` plus full-text provenance `LIVE-DEF-09` and Track `12H` experimental controls) cleanly without making any external network or paid/free-tier LLM requests and without weakening any scientific safeguard or historical data.
@@ -25,6 +25,7 @@ Phase 12 investigated and closed all seven post-live-validation engineering, obs
 14. [`FINAL_PHASE12_ACCEPTANCE_REPORT.md`](FINAL_PHASE12_ACCEPTANCE_REPORT.md)
 
 ## 3. Summary of Closure Verification
-- **Offline Regression Totals:** **`303 passed, 0 failed, 0 skipped`** (`257` backend pytest via `run_offline.py` in `371.94s`, `41` frontend Vitest across `9` files in `23.05s`, `5` Chromium Playwright E2E scenarios in `1.0m`), plus TypeScript & Vite production build (`6.37s`, main bundle `485.33 kB`, `137.89 kB` gzip).
+- **Offline Regression Totals (Historical Pre-Commit Local Run):** **`303 passed, 0 failed, 0 skipped`** (`257` backend pytest via `run_offline.py` in `371.94s`, `41` frontend Vitest across `9` files in `23.05s`, `5` Chromium Playwright E2E scenarios in `1.0m`), plus TypeScript & Vite production build (`6.37s`, main bundle `485.33 kB`, `137.89 kB` gzip).
+- **Remote CI Verification (`5ec6dcc018e037acc48310f8f53f3c89ce78d915`):** GitHub Actions Run [`51960397564`](https://github.com/NISHISRIVASTAVA123/An-MCP-based-Research-Literature-Review-System/actions/runs/51960397564) passed both jobs (`257` backend pytest in `311.33s`, `41` Vitest, `5` Playwright Chromium in `~1.2m`, Vite build `3.39s`, `485.33 kB` / `137.89 kB` gzip).
 - **Zero External Side Effects:** No external provider or LLM requests issued; `literature_review.db` unchanged; unused 5th historical Groq attempt untouched; Phase 10 working-tree files preserved.
-- **Git Discipline:** Changes remain cleanly unstaged/uncommitted awaiting explicit user authorization to stage, commit, and/or push.
+- **Git Discipline (Reconciled Post-Commit):** Originally halted pre-commit pending user authorization; subsequently committed and pushed on `main` as `5ec6dcc018e037acc48310f8f53f3c89ce78d915` (`chore(phase12): close post-live validation findings, budget integrity, and engineering freeze`), then followed by Phase 12R pre-freeze hardening under [`docs/phase12r-closure/`](../phase12r-closure/PHASE12R_PROGRESS.md).

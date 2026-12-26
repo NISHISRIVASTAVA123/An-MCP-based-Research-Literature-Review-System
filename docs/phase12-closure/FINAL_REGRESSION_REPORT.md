@@ -1,7 +1,7 @@
 # Phase 12 — Final Complete Offline Regression Report (Track 12I)
 
-**Baseline Commit:** `9c5690549c32abbe408f114ce1c49328b8ff3aa6` (`main`)  
-**Execution Isolation:** Temp SQLite database & artifact directories via `backend/tests/run_offline.py` and `frontend/e2e/run_e2e.py`; `LLM_ENABLED=false`, `LLM_ALLOW_PAID_USAGE=false`, empty API keys, and proxy blackhole (`127.0.0.1:9`) preventing any external network or LLM calls.  
+**Baseline Commit:** `9c5690549c32abbe408f114ce1c49328b8ff3aa6` (`main`) -> **Committed Revision:** `5ec6dcc018e037acc48310f8f53f3c89ce78d915` (GitHub Actions Run `51960397564`: `257` backend pytest in `311.33s`, `41` Vitest, `5` Playwright Chromium, Vite `3.39s` / `485.33 kB`)  
+**Execution Isolation (Historical Local Pre-Commit Run):** Temp SQLite database & artifact directories via `backend/tests/run_offline.py` and `frontend/e2e/run_e2e.py`; `LLM_ENABLED=false`, `LLM_ALLOW_PAID_USAGE=false`, empty API keys, and proxy blackhole (`127.0.0.1:9`) preventing any external network or LLM calls.  
 **Production Database Status:** `literature_review.db` (`16,568,320` bytes, `LastWriteTime 21-12-2026 11:55:50`) remained untouched.
 
 ## 1. Complete Offline Verification Matrix

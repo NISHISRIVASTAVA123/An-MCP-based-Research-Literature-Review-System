@@ -6,9 +6,12 @@ raw provider outputs and error classifications.
 
 from abc import ABC, abstractmethod
 import asyncio
+import ipaddress
 import random
+import socket
 import time
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Tuple
+from urllib.parse import urljoin, urlparse
 import httpx
 from pydantic import BaseModel, Field
 from backend.app.core.config import settings
@@ -18,6 +21,133 @@ from backend.app.services.workflow.budget_manager import (
     acquire_provider_http_slot,
     record_provider_http_outcome,
 )
+from backend.app.services.workflow.stage_fence import WorkflowLeaseLost
+
+
+_SENSITIVE_REDIRECT_HEADERS = {"authorization", "proxy-authorization", "cookie", "x-api-key"}
+
+
+class UnsafeRedirectError(ValueError):
+    """Raised when an initial or redirected URL violates SSRF/scheme safety rules."""
+
+
+class RedirectLoopError(ValueError):
+    """Raised when an HTTP redirect cycle is detected."""
+
+
+class RedirectLimitError(ValueError):
+    """Raised when HTTP redirects exceed max_redirects."""
+
+
+def is_safe_remote_http_url(url: str) -> bool:
+    """Blocks non-HTTP(S) schemes, localhost, private/loopback/link-local/mapped IPs (SSRF protection)."""
+    if not url or not isinstance(url, str):
+        return False
+    parsed = urlparse(url.strip())
+    if parsed.scheme.lower() not in ("http", "https"):
+        return False
+    hostname = (parsed.hostname or "").strip().lower()
+    if not hostname:
+        return False
+    if hostname in ("localhost", "localhost.localdomain") or hostname.endswith(".local") or hostname.endswith(".internal"):
+        return False
+
+    def _is_blocked_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+        if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+            return _is_blocked_ip(ip_obj.ipv4_mapped)
+        return (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_multicast
+            or ip_obj.is_reserved
+            or ip_obj.is_unspecified
+        )
+
+    try:
+        return not _is_blocked_ip(ipaddress.ip_address(hostname))
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(hostname, None)
+        for info in infos:
+            addr = info[4][0]
+            try:
+                ip = ipaddress.ip_address(addr.split("%")[0])
+                if _is_blocked_ip(ip):
+                    return False
+            except ValueError:
+                continue
+    except OSError:
+        # Offline or mocked unit test DNS lookup: hostname itself passed literal checks above
+        pass
+    return True
+
+
+def _origin_of(url: str) -> Tuple[str, str, int]:
+    p = urlparse(url.strip())
+    scheme = p.scheme.lower()
+    host = (p.hostname or "").lower()
+    port = p.port or (443 if scheme == "https" else 80)
+    return (scheme, host, port)
+
+
+def _headers_for_redirect(headers: Optional[Dict[str, str]], original_url: str, target_url: str) -> Optional[Dict[str, str]]:
+    if not headers:
+        return headers
+    if _origin_of(original_url) == _origin_of(target_url):
+        return headers
+    return {k: v for k, v in headers.items() if k.lower() not in _SENSITIVE_REDIRECT_HEADERS}
+
+
+async def execute_accounted_http_get(
+    provider_name: str,
+    kind: str,
+    url: str,
+    *,
+    params: Optional[Dict[str, Any]] = None,
+    headers: Optional[Dict[str, str]] = None,
+    timeout_seconds: float = 20.0,
+    max_redirects: int = 5,
+    async_client_cls: Any = httpx.AsyncClient,
+    validate_fn: Any = is_safe_remote_http_url,
+    attempt_key_prefix: Optional[str] = None,
+) -> httpx.Response:
+    """Executes HTTP GET with pre-dial budget accounting, manual SSRF-checked redirects, and header scrubbing."""
+    current_url = url
+    current_params = params
+    current_headers = headers
+    visited = {current_url}
+
+    for hop in range(max_redirects + 1):
+        if validate_fn is not None and not validate_fn(current_url):
+            raise UnsafeRedirectError(f"Blocked unsafe URL (SSRF/scheme policy): {current_url}")
+        hop_key = f"{attempt_key_prefix}:hop{hop}" if attempt_key_prefix else None
+        await acquire_provider_http_slot(provider_name, kind=kind, attempt_key=hop_key)
+        async with async_client_cls(timeout=timeout_seconds, follow_redirects=False) as client:
+            response = await client.get(current_url, params=current_params, headers=current_headers)
+
+        if response.status_code in (301, 302, 303, 307, 308):
+            hdrs = getattr(response, "headers", None)
+            loc = (hdrs.get("Location") or hdrs.get("location") or "").strip() if hdrs is not None and hasattr(hdrs, "get") else ""
+            if not loc:
+                return response
+            next_url = urljoin(current_url, loc)
+            if validate_fn is not None and not validate_fn(next_url):
+                raise UnsafeRedirectError(f"Blocked unsafe redirect destination: {next_url}")
+            if next_url in visited:
+                raise RedirectLoopError(f"Redirect loop detected at {next_url}")
+            if hop >= max_redirects:
+                raise RedirectLimitError(f"Exceeded max_redirects={max_redirects} for {url}")
+            await record_provider_http_outcome(provider_name, "redirects")
+            visited.add(next_url)
+            current_headers = _headers_for_redirect(headers, url, next_url)
+            current_url = next_url
+            current_params = None
+            continue
+        return response
+
+    raise RedirectLimitError(f"Exceeded max_redirects={max_redirects} for {url}")
 
 
 class RawPaperRecord(BaseModel):
@@ -135,12 +265,22 @@ class BaseAcademicProvider(ABC):
 
         for attempt in range(attempts):
             await self._respect_rate_limit()
-            await acquire_provider_http_slot(self.provider_name, kind="provider_search")
             try:
-                async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-                    response = await client.get(url, params=params, headers=headers)
-            except BudgetExceededError:
+                response = await execute_accounted_http_get(
+                    self.provider_name,
+                    "provider_search",
+                    url,
+                    params=params,
+                    headers=headers,
+                    timeout_seconds=self.timeout_seconds,
+                    max_redirects=3,
+                    async_client_cls=httpx.AsyncClient,
+                )
+            except (BudgetExceededError, WorkflowLeaseLost):
                 raise
+            except (UnsafeRedirectError, RedirectLoopError, RedirectLimitError) as exc:
+                logger.warning(f"{self.provider_name} blocked redirect/URL: {exc}")
+                raise ProviderUnavailableError(self.provider_name, str(exc)) from exc
             except httpx.TimeoutException as exc:
                 last_exc = exc
                 await record_provider_http_outcome(self.provider_name, "timeouts")
