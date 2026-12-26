@@ -1,6 +1,6 @@
 """Repository for Phase 10 Persistent Workflow Runs, Stages, Checkpoints, Events, Budgets & Traces."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 from sqlalchemy import desc, func, select, update
 from sqlalchemy.orm import Session
@@ -27,8 +27,9 @@ from backend.app.services.workflow.workflow_state_machine import (
 class WorkflowRepository:
     """Handles persistence and concurrency-safe lease operations for Phase 10 workflows."""
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, now_fn: Any = None):
         self.db = db
+        self._now_fn = now_fn or utc_now
 
     # ==========================================
     # Workflow Runs & Single-Active-Run Lock
@@ -126,6 +127,16 @@ class WorkflowRepository:
             max_llm_tokens=int(bcfg.get("max_llm_tokens", 0)),
             max_estimated_cost_usd=float(bcfg.get("max_estimated_cost_usd", 0.0)),
             max_provider_queries=int(bcfg.get("max_provider_queries", 200)),
+            max_provider_http_attempts=(
+                int(bcfg["max_provider_http_attempts"])
+                if bcfg.get("max_provider_http_attempts") is not None
+                else None
+            ),
+            max_pdf_http_attempts=(
+                int(bcfg["max_pdf_http_attempts"])
+                if bcfg.get("max_pdf_http_attempts") is not None
+                else None
+            ),
             max_stage_retries=int(bcfg.get("max_stage_retries", 2)),
             max_total_runtime_seconds=int(bcfg.get("max_total_runtime_seconds", 1800)),
         )
@@ -146,7 +157,7 @@ class WorkflowRepository:
         if not run:
             raise ValueError(f"Workflow run '{run_id}' not found.")
         validate_run_transition(run.status, target_status)
-        now = utc_now()
+        now = self._now_fn()
         run.status = target_status
         if current_stage_key is not None:
             run.current_stage_key = current_stage_key
@@ -181,7 +192,7 @@ class WorkflowRepository:
         worker_owner: str,
         lease_seconds: int = 120,
     ) -> bool:
-        now = utc_now()
+        now = self._now_fn()
         expires = now + timedelta(seconds=lease_seconds)
         result = self.db.execute(
             update(ResearchWorkflowRun)
@@ -204,7 +215,7 @@ class WorkflowRepository:
         return (result.rowcount or 0) > 0
 
     def renew_worker_lease(self, run_id: str, worker_owner: str, lease_seconds: int = 120) -> None:
-        now = utc_now()
+        now = self._now_fn()
         self.db.execute(
             update(ResearchWorkflowRun)
             .where(
@@ -219,7 +230,7 @@ class WorkflowRepository:
         self.db.commit()
 
     def release_worker_lease(self, run_id: str, worker_owner: Optional[str] = None) -> None:
-        now = utc_now()
+        now = self._now_fn()
         stmt = update(ResearchWorkflowRun).where(ResearchWorkflowRun.id == run_id)
         if worker_owner is not None:
             stmt = stmt.where(ResearchWorkflowRun.worker_owner == worker_owner)
@@ -238,9 +249,10 @@ class WorkflowRepository:
             ResearchWorkflowRun.status.in_(["queued", "running", "pausing", "cancelling"])
         )
         interrupted_ids: List[str] = []
-        now = utc_now()
+        now = self._now_fn()
         for run in self.db.scalars(stmt).all():
             prior_status = run.status
+            self.recover_running_stages_runtime(run, now)
             if prior_status == "cancelling":
                 run.status = "cancelled"
                 run.cancelled_at = now
@@ -250,11 +262,6 @@ class WorkflowRepository:
             run.worker_owner = None
             run.worker_lease_expires_at = None
             run.updated_at = now
-
-            for st in run.stages:
-                if st.status == "running":
-                    st.status = "pending"
-                    st.updated_at = now
 
             self.append_event(
                 workflow_run_id=run.id,
@@ -276,6 +283,41 @@ class WorkflowRepository:
     # ==========================================
     # Stage Execution Helpers
     # ==========================================
+
+    def recover_running_stages_runtime(self, run: ResearchWorkflowRun, now: Optional[datetime] = None) -> None:
+        """Captures bounded pre-recovery active runtime for interrupted running stages without charging downtime."""
+        cur = now or utc_now()
+        now_utc = cur if cur.tzinfo else cur.replace(tzinfo=timezone.utc)
+        for st in run.stages:
+            if st.status != "running":
+                continue
+            if st.started_at is not None:
+                st_start = st.started_at if st.started_at.tzinfo else st.started_at.replace(tzinfo=timezone.utc)
+                if run.worker_lease_expires_at is not None:
+                    lease_exp = (
+                        run.worker_lease_expires_at
+                        if run.worker_lease_expires_at.tzinfo
+                        else run.worker_lease_expires_at.replace(tzinfo=timezone.utc)
+                    )
+                    bound = min(now_utc, lease_exp)
+                else:
+                    bound = now_utc
+                active_ms = round(max(0.0, (bound - st_start).total_seconds() * 1000.0), 2)
+                if active_ms > 0.0:
+                    st.duration_ms = active_ms
+                    st.cumulative_duration_ms = round(float(st.cumulative_duration_ms or 0.0) + active_ms, 2)
+                    if run.budget_policy is not None:
+                        prev_committed = float(run.budget_policy.committed_active_runtime_seconds or 0.0)
+                        new_committed = round(prev_committed + (active_ms / 1000.0), 4)
+                        run.budget_policy.committed_active_runtime_seconds = new_committed
+                        run.budget_policy.elapsed_runtime_seconds = round(
+                            max(float(run.budget_policy.elapsed_runtime_seconds or 0.0), new_committed), 2
+                        )
+                summary = dict(st.output_summary or {})
+                summary.setdefault("_reconcile_since", st.started_at.isoformat())
+                st.output_summary = summary
+            st.status = "pending"
+            st.updated_at = cur
 
     def get_stages(self, run_id: str) -> List[WorkflowStageExecution]:
         stmt = (
@@ -311,28 +353,40 @@ class WorkflowRepository:
         st = self.db.get(WorkflowStageExecution, stage_id)
         if not st:
             raise ValueError(f"WorkflowStageExecution '{stage_id}' not found.")
-        now = utc_now()
+        now = self._now_fn()
         st.status = status
         if increment_attempt:
             st.attempt_count += 1
         if status == "running" and st.started_at is None:
             st.started_at = now
+        elif status == "running" and isinstance(st.output_summary, dict) and "_reconcile_since" in st.output_summary:
+            # Fresh resumed attempt starts its own live-runtime clock while _reconcile_since stays available until completion
+            st.started_at = now
         if status == "running":
             st.error_message = None
         if status in ("pending", "stale"):
-            st.started_at = None
+            if not (isinstance(st.output_summary, dict) and "_reconcile_since" in st.output_summary):
+                st.started_at = None
         if status in ("completed", "completed_with_warnings", "skipped", "failed", "cancelled"):
             st.completed_at = now
         if output_artifact_ids is not None:
             st.output_artifact_ids = output_artifact_ids
         if output_summary is not None:
             st.output_summary = output_summary
+        elif status in ("completed", "completed_with_warnings", "skipped", "failed", "cancelled") and isinstance(st.output_summary, dict) and "_reconcile_since" in st.output_summary:
+            cleaned = dict(st.output_summary)
+            cleaned.pop("_reconcile_since", None)
+            st.output_summary = cleaned
         if warnings is not None:
             st.warnings = warnings
         if error_message is not None:
             st.error_message = error_message
         if duration_ms is not None:
-            st.duration_ms = round(float(duration_ms), 2)
+            dur_val = max(0.0, round(float(duration_ms), 2))
+            if dur_val > 0.0 or st.duration_ms is None:
+                st.duration_ms = dur_val
+            if dur_val > 0.0:
+                st.cumulative_duration_ms = round(float(st.cumulative_duration_ms or 0.0) + dur_val, 2)
         if input_snapshot_hash is not None:
             st.input_snapshot_hash = input_snapshot_hash
         st.updated_at = now

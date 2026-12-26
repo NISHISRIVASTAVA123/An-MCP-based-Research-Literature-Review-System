@@ -14,6 +14,7 @@ from backend.app.services.providers.base_provider import (
     ProviderRateLimitError,
     ProviderTimeoutError,
 )
+from backend.app.services.workflow.budget_manager import BudgetExceededError
 
 
 class SemanticScholarProvider(BaseAcademicProvider):
@@ -76,7 +77,7 @@ class SemanticScholarProvider(BaseAcademicProvider):
 
             return records
 
-        except (ProviderRateLimitError, ProviderUnavailableError, ProviderTimeoutError):
+        except (BudgetExceededError, ProviderRateLimitError, ProviderUnavailableError, ProviderTimeoutError):
             raise
         except Exception as exc:
             logger.error(f"Unexpected error querying Semantic Scholar: {exc}")
@@ -99,6 +100,8 @@ class SemanticScholarProvider(BaseAcademicProvider):
             if response.status_code == 200:
                 return self._parse_item(response.json())
             return None
+        except BudgetExceededError:
+            raise
         except Exception as exc:
             logger.warning(f"Failed to retrieve Semantic Scholar DOI {clean_doi}: {exc}")
             return None

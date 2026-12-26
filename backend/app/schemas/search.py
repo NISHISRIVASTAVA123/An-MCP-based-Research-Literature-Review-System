@@ -67,5 +67,6 @@ class SearchExecutionRequest(BaseModel):
     """Optional execution overrides."""
     override_queries: Optional[List[StrategyQueryUpdate]] = None
     override_databases: Optional[List[str]] = None
-    max_papers_per_provider: Optional[int] = None
+    max_papers_per_provider: Optional[int] = Field(default=None, ge=1, le=100, description="Per-provider query fetch limit prior to deduplication")
+    enforce_global_canonical_cap: bool = Field(default=True, description="Enforce request.max_papers on initial_search canonical corpus")
 

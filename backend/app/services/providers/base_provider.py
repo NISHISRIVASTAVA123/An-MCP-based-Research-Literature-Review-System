@@ -13,6 +13,11 @@ import httpx
 from pydantic import BaseModel, Field
 from backend.app.core.config import settings
 from backend.app.core.logging import logger
+from backend.app.services.workflow.budget_manager import (
+    BudgetExceededError,
+    acquire_provider_http_slot,
+    record_provider_http_outcome,
+)
 
 
 class RawPaperRecord(BaseModel):
@@ -77,6 +82,7 @@ class BaseAcademicProvider(ABC):
         self.max_retries = settings.MAX_RETRIES if max_retries is None else max(0, int(max_retries))
         self.min_request_interval_seconds = max(0.0, float(min_request_interval_seconds))
         self.backoff_base_seconds = max(0.0, float(backoff_base_seconds))
+        self._response_cache: Optional[Dict[str, httpx.Response]] = None
 
     async def _respect_rate_limit(self) -> None:
         """Applies lightweight per-provider request pacing across concurrent calls."""
@@ -115,17 +121,31 @@ class BaseAcademicProvider(ABC):
         headers: Optional[Dict[str, str]] = None,
     ) -> httpx.Response:
         """Executes HTTP GET with bounded transient retries, 429 Retry-After, and timeout classification."""
+        cache_key = None
+        if self._response_cache is not None:
+            sorted_params = tuple(sorted((str(k), str(v)) for k, v in (params or {}).items()))
+            cache_key = f"{url}|{sorted_params}"
+            cached = self._response_cache.get(cache_key)
+            if cached is not None:
+                await record_provider_http_outcome(self.provider_name, "cache_hits")
+                return cached
+
         attempts = self.max_retries + 1
         last_exc: Optional[Exception] = None
 
         for attempt in range(attempts):
             await self._respect_rate_limit()
+            await acquire_provider_http_slot(self.provider_name, kind="provider_search")
             try:
                 async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
                     response = await client.get(url, params=params, headers=headers)
+            except BudgetExceededError:
+                raise
             except httpx.TimeoutException as exc:
                 last_exc = exc
+                await record_provider_http_outcome(self.provider_name, "timeouts")
                 if attempt < self.max_retries:
+                    await record_provider_http_outcome(self.provider_name, "retries")
                     delay = self.backoff_base_seconds * (2 ** attempt) + random.uniform(0.0, 0.02)
                     await asyncio.sleep(delay)
                     continue
@@ -135,7 +155,9 @@ class BaseAcademicProvider(ABC):
                 raise
             except httpx.RequestError as exc:
                 last_exc = exc
+                await record_provider_http_outcome(self.provider_name, "server_errors")
                 if attempt < self.max_retries:
+                    await record_provider_http_outcome(self.provider_name, "retries")
                     delay = self.backoff_base_seconds * (2 ** attempt) + random.uniform(0.0, 0.02)
                     await asyncio.sleep(delay)
                     continue
@@ -145,8 +167,10 @@ class BaseAcademicProvider(ABC):
                 raise ProviderUnavailableError(self.provider_name, str(exc)) from exc
 
             if response.status_code == 429:
+                await record_provider_http_outcome(self.provider_name, "rate_limited")
                 retry_after = self._parse_retry_after(response)
                 if attempt < self.max_retries:
+                    await record_provider_http_outcome(self.provider_name, "retries")
                     delay = retry_after if retry_after is not None else (self.backoff_base_seconds * (2 ** attempt))
                     logger.warning(f"{self.provider_name} rate limited (HTTP 429); retrying in {delay:.2f}s.")
                     await asyncio.sleep(delay)
@@ -154,7 +178,9 @@ class BaseAcademicProvider(ABC):
                 raise ProviderRateLimitError(self.provider_name, "Rate limit exceeded (HTTP 429)", 429)
 
             if response.status_code >= 500:
+                await record_provider_http_outcome(self.provider_name, "server_errors")
                 if attempt < self.max_retries:
+                    await record_provider_http_outcome(self.provider_name, "retries")
                     delay = self.backoff_base_seconds * (2 ** attempt) + random.uniform(0.0, 0.02)
                     logger.warning(f"{self.provider_name} returned HTTP {response.status_code}; retrying.")
                     await asyncio.sleep(delay)
@@ -165,6 +191,9 @@ class BaseAcademicProvider(ABC):
                     response.status_code,
                 )
 
+            await record_provider_http_outcome(self.provider_name, "success")
+            if self._response_cache is not None and cache_key is not None and response.status_code == 200:
+                self._response_cache[cache_key] = response
             return response
 
         raise ProviderUnavailableError(self.provider_name, str(last_exc or "Transient failure"))

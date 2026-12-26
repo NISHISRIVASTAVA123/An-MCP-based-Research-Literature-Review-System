@@ -30,7 +30,7 @@ class ResearchRequestBase(BaseModel):
     domain: str = Field(..., min_length=2, max_length=200, description="Scientific or computing domain")
     start_year: int = Field(2015, ge=1900, le=2030, description="Starting publication year")
     end_year: int = Field(2026, ge=1900, le=2030, description="Ending publication year")
-    max_papers: int = Field(25, ge=1, le=200, description="Maximum papers to retrieve per search")
+    max_papers: int = Field(25, ge=1, le=200, description="Maximum initial canonical corpus papers to retain (counterevidence/manual papers exempt)")
     citation_style: str = Field("IEEE", description="Citation formatting style (IEEE, APA, Harvard, etc.)")
 
     # Optional scope configuration

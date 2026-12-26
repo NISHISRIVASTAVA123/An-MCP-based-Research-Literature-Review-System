@@ -6,13 +6,16 @@ and persists results to database.
 """
 
 import asyncio
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Tuple
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.core.logging import logger
+from backend.app.models.paper import Paper
 from backend.app.models.research_request import ResearchRequest
 from backend.app.models.search_strategy import SearchStrategy, StrategyQuery
 from backend.app.services.providers.base_provider import BaseAcademicProvider, RawPaperRecord
+from backend.app.services.workflow.budget_manager import BudgetExceededError
 from backend.app.services.providers.openalex_provider import OpenAlexProvider
 from backend.app.services.providers.semantic_scholar_provider import SemanticScholarProvider
 from backend.app.services.providers.crossref_provider import CrossrefProvider
@@ -39,12 +42,28 @@ class LiteratureSearchService:
         self.normalizer = NormalizationService()
         self.deduplicator = DeduplicationService()
 
+    @staticmethod
+    def _corpus_selection_sort_key(np: Any) -> Tuple:
+        """Deterministic selection priority when pruning deduplicated initial-search candidates to max_papers."""
+        in_tf = 1 if getattr(np, "in_timeframe", True) else 0
+        has_abs = 1 if getattr(np, "has_abstract", False) else 0
+        sources_n = len(getattr(np, "sources", []) or [])
+        has_doi = 1 if getattr(np, "doi", None) else 0
+        has_pdf = 1 if getattr(np, "pdf_url", None) else 0
+        meta_richness = sources_n + has_doi + has_pdf
+        citations = int(getattr(np, "citation_count", 0) or 0)
+        norm_title = str(getattr(np, "normalized_title", "") or getattr(np, "title", "") or "").lower()
+        doi_str = str(getattr(np, "doi", "") or "").lower()
+        id_str = str(getattr(np, "id", "") or "")
+        return (-in_tf, -has_abs, -meta_richness, -citations, norm_title, doi_str, id_str)
+
     async def execute_search(
         self,
         db: Session,
         request: ResearchRequest,
         queries_to_run: Optional[List[StrategyQuery]] = None,
         max_papers_per_provider: Optional[int] = None,
+        enforce_global_canonical_cap: bool = True,
     ) -> Dict[str, Any]:
         """
         Executes parallel search across configured providers.
@@ -86,8 +105,11 @@ class LiteratureSearchService:
 
         logger.info(f"Executing {len(tasks)} queries across academic providers for request: {request.id}")
 
-        # Execute concurrently with error isolation
+        # Execute concurrently with error isolation (but propagate BudgetExceededError cleanly)
         results = await asyncio.gather(*tasks, return_exceptions=True)
+        for res in results:
+            if isinstance(res, BudgetExceededError):
+                raise res
 
         raw_records: List[RawPaperRecord] = []
         provider_statuses: Dict[str, Dict[str, Any]] = {}
@@ -138,17 +160,66 @@ class LiteratureSearchService:
         # Filter non-research paratext front matter while keeping audit count
         research_papers = [p for p in normalized_papers if p.is_research_article]
 
-        # Step 2: Deduplicate
+        # Step 2: Deduplicate within batch and apply explicit global initial canonical corpus control
         unique_papers, duplicates_removed = self.deduplicator.deduplicate(research_papers)
-        total_unique = len(unique_papers)
+        total_unique_in_batch = len(unique_papers)
+
+        existing_papers = list(
+            db.scalars(select(Paper).where(Paper.request_id == request.id)).all()
+        )
+        existing_initial_count = sum(
+            1 for p in existing_papers if getattr(p, "paper_origin", "initial_search") == "initial_search"
+        )
+        existing_by_id = {p.id: p for p in existing_papers}
+        existing_by_doi = {p.doi.strip().lower(): p for p in existing_papers if p.doi}
+        existing_by_title = {
+            p.normalized_title.strip().lower(): p
+            for p in existing_papers
+            if p.normalized_title
+        }
+
+        matched_existing = []
+        genuinely_new = []
+        for np in unique_papers:
+            scoped_id = f"{np.id}_{request.id[:8]}"
+            norm_doi = str(np.doi).strip().lower() if getattr(np, "doi", None) else ""
+            norm_title = str(np.normalized_title).strip().lower() if getattr(np, "normalized_title", None) else ""
+            existing_match = (
+                existing_by_id.get(np.id)
+                or existing_by_id.get(scoped_id)
+                or (existing_by_doi.get(norm_doi) if norm_doi else None)
+                or (existing_by_title.get(norm_title) if norm_title and len(norm_title) > 8 else None)
+            )
+            if existing_match is not None:
+                # Re-align np.id to existing DB ID so save_normalized_papers merges cleanly without duplicating
+                np.id = existing_match.id
+                matched_existing.append(np)
+            else:
+                genuinely_new.append(np)
+
+        genuinely_new.sort(key=self._corpus_selection_sort_key)
+        capped_by_corpus_limit = 0
+        global_cap = int(request.max_papers) if enforce_global_canonical_cap and request.max_papers else None
+        if global_cap is not None and global_cap > 0:
+            remaining_slots = max(0, global_cap - existing_initial_count)
+            if len(genuinely_new) > remaining_slots:
+                capped_by_corpus_limit = len(genuinely_new) - remaining_slots
+                genuinely_new = genuinely_new[:remaining_slots]
+
+        selected_papers = matched_existing + genuinely_new
+        total_unique = len(selected_papers)
 
         logger.info(
             f"Retrieval summary: Raw={total_raw}, NonResearchFiltered={len(normalized_papers)-len(research_papers)}, "
-            f"Unique={total_unique}, Duplicates={duplicates_removed}"
+            f"UniqueInBatch={total_unique_in_batch}, Selected={total_unique}, Capped={capped_by_corpus_limit}, "
+            f"Duplicates={duplicates_removed}"
         )
 
         # Step 3: Persist to Database
-        new_saved, updated = paper_repo.save_normalized_papers(request.id, unique_papers)
+        new_saved, updated = paper_repo.save_normalized_papers(request.id, selected_papers)
+        canonical_initial_after = existing_initial_count + sum(
+            1 for p in genuinely_new[:new_saved] if getattr(p, "paper_origin", "initial_search") == "initial_search"
+        )
 
         overall_status = "completed"
         statuses = [s.get("status") for s in provider_statuses.values()]
@@ -172,8 +243,12 @@ class LiteratureSearchService:
             "execution_id": execution.id,
             "status": overall_status,
             "total_raw_retrieved": total_raw,
+            "total_unique_in_batch": total_unique_in_batch,
             "total_unique_papers": total_unique,
             "total_duplicates_removed": duplicates_removed,
+            "capped_by_corpus_limit": capped_by_corpus_limit,
+            "global_initial_corpus_cap": global_cap,
+            "canonical_initial_papers_count": canonical_initial_after,
             "new_papers_saved": new_saved,
             "papers_updated": updated,
             "provider_statuses": provider_statuses,

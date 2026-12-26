@@ -1,10 +1,10 @@
 # Controlled Live Integration and Scientific Readiness Validation — Progress Tracker
 
 **Campaign ID:** `live-val-20261225-ea0a7b0`  
-**Verified Baseline Source Revision:** `20d3973eec3805172c118f06a98e218d6a7008bd` (`main`) + targeted fixes for `LIVE-DEF-01`–`04`, `08` and `09` (uncommitted pending explicit Git approval)  
-**Documentation Head Revision:** `ea0a7b0652001d695fea88b0e540175f2c223a53` (`main`)  
+**Historical Pre-Commit Source Baseline:** `20d3973eec3805172c118f06a98e218d6a7008bd` (`main`) + targeted fixes for `LIVE-DEF-01`–`04`, `08` and `09`  
+**Committed Campaign Revision & CI:** [`9c5690549c32abbe408f114ce1c49328b8ff3aa6`](https://github.com/NISHISRIVASTAVA123/An-MCP-based-Research-Literature-Review-System/actions/runs/51837401113) (CI Run `51837401113`: `218` backend, `41` frontend, `5` Playwright)  
 **Environment:** Isolated Windows validation workspace (`test-artifacts/live-validation/`, `live_validation.db`, `LLM_ENABLED=true`, `LLM_ALLOW_PAID_USAGE=false`)  
-**Current Execution Checkpoint:** **Stages A–D operational workflows complete. Track L3 verified hosted inference. Scientific audit corrections, final regression suites and acceptance documentation complete. Awaiting Git approval.**  
+**Current Execution Checkpoint:** **Campaign committed at `9c569054` (CI passed). Subsequent Phase 12 engineering closure (`REV-L01`–`REV-L07`) is documented in [`docs/phase12-closure/`](../phase12-closure/PHASE12_PROGRESS.md).**  
 **Approved Budgets:**
 - **Stage B + C:** `<= 80` academic HTTP (`<= 15` canonical papers, `<= 3` PDFs, `<= 10` CE queries), `<= 5` hosted LLM calls (`<= 25,000` tokens, `<= 3 RPM`, `USD 0.00`), `<= 600s` runtime, `autonomous` mode, `stdio` MCP transport.
 - **Stage D Continuation (`L6`–`L7`):** `+40` academic HTTP, `+2` OA PDFs, `+10` CE queries, `0` additional hosted LLM calls beyond initial `5`, `USD 0.00`, `<= 600s` Stage D runtime.  
@@ -13,7 +13,7 @@
 - **Stage D:** `18 / 40` academic HTTP (`1` arXiv PDF `200`, `1` ScienceDirect paywall `403`, `6` OpenAlex `200`, `3` S2 `429`, `7` arXiv API `200`), `2 / 2` additional PDF attempts (`1` cached OA PDF + `1` `403` blocked), `10 / 10` CE queries, `0 / 0` extra LLM calls (`0 / 5` cumulative), `USD 0.00`, `95.17s` final Stage D pass.
 - **Combined Totals (`B + C + D + L3`):** **`57 / 120`** academic HTTP attempts (`63` unused), **`5 / 5`** PDF attempts (`4` cached PDFs), **`20 / 20`** CE queries, **`4 / 5`** hosted Groq completion attempts (`4` HTTP 200; one unused), **`5,214 / 25,000`** provider-reported tokens, **USD 0.00 under the user-attested Free Plan**. L3 took `62.51s`; conservatively charging `300s` for prior Stage D activity brings the cumulative runtime charge to `362.51 / 600s`.
 **Handover Document:** [`AGENT_HANDOVER.md`](AGENT_HANDOVER.md)  
-**Exact Next Action:** Obtain explicit approval before staging, committing, or pushing the validated changes. The [final report](FINAL_LIVE_VALIDATION_REPORT.md) records the evidence, working-tree inventory and open limitations.  
+**Exact Next Action:** Superseded by [Phase 12 Engineering Closure](../phase12-closure/PHASE12_PROGRESS.md) after commit `9c5690549c32abbe408f114ce1c49328b8ff3aa6` and CI Run `51837401113`. Historical live-campaign evidence remains preserved in the [final live validation report](FINAL_LIVE_VALIDATION_REPORT.md).  
 **Last Updated:** `2026-12-26` (IST)
 
 ### Continuation checkpoint

@@ -15,6 +15,7 @@ from backend.app.services.providers.base_provider import (
     ProviderRateLimitError,
     ProviderTimeoutError,
 )
+from backend.app.services.workflow.budget_manager import BudgetExceededError
 
 
 def strip_jats_xml(text: Optional[str]) -> Optional[str]:
@@ -85,7 +86,7 @@ class CrossrefProvider(BaseAcademicProvider):
 
             return records
 
-        except (ProviderRateLimitError, ProviderUnavailableError, ProviderTimeoutError):
+        except (BudgetExceededError, ProviderRateLimitError, ProviderUnavailableError, ProviderTimeoutError):
             raise
         except Exception as exc:
             logger.error(f"Unexpected error querying Crossref: {exc}")
@@ -103,6 +104,8 @@ class CrossrefProvider(BaseAcademicProvider):
                 item = response.json().get("message", {})
                 return self._parse_item(item)
             return None
+        except BudgetExceededError:
+            raise
         except Exception as exc:
             logger.warning(f"Failed to retrieve Crossref DOI {clean_doi}: {exc}")
             return None

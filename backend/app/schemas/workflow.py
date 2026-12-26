@@ -11,6 +11,8 @@ class WorkflowBudgetInput(BaseModel):
     max_llm_tokens: int = Field(default=0, ge=0)
     max_estimated_cost_usd: float = Field(default=0.0, ge=0.0)
     max_provider_queries: int = Field(default=200, ge=0)
+    max_provider_http_attempts: Optional[int] = Field(default=None, ge=0)
+    max_pdf_http_attempts: Optional[int] = Field(default=None, ge=0)
     max_stage_retries: int = Field(default=2, ge=0, le=5)
     max_total_runtime_seconds: int = Field(default=1800, ge=30)
 
@@ -47,6 +49,7 @@ class WorkflowStageExecutionResponse(BaseModel):
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     duration_ms: Optional[float] = None
+    cumulative_duration_ms: float = 0.0
 
 
 class WorkflowCheckpointResponse(BaseModel):
@@ -94,9 +97,16 @@ class WorkflowBudgetStatusResponse(BaseModel):
     used_estimated_cost_usd: float
     max_provider_queries: int
     used_provider_queries: int
+    max_provider_http_attempts: Optional[int] = None
+    used_provider_http_attempts: int = 0
+    max_pdf_http_attempts: Optional[int] = None
+    used_pdf_http_attempts: int = 0
+    total_external_http_attempts: int = 0
+    provider_http_telemetry: Dict[str, Any] = Field(default_factory=dict)
     max_stage_retries: int
     max_total_runtime_seconds: int
     elapsed_runtime_seconds: float
+    committed_active_runtime_seconds: float = 0.0
     active_reservations_count: int = 0
 
 

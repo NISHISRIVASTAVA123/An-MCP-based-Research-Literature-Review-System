@@ -22,6 +22,7 @@ from backend.app.services.counterevidence.retrieval_service import Countereviden
 from backend.app.services.counterevidence.relevance_assessor import CounterevidenceRelevanceAssessor
 from backend.app.services.counterevidence.evidence_linker import CounterevidenceEvidenceLinker
 from backend.app.services.counterevidence.profile_aggregator import CounterevidenceProfileAggregator
+from backend.app.services.workflow.budget_manager import BudgetExceededError
 from backend.app.core.logging import logger
 
 
@@ -219,6 +220,9 @@ class CounterevidenceOrchestrator:
                 "status": "completed",
             }
 
+        except BudgetExceededError:
+            self.db.rollback()
+            raise
         except Exception as e:
             logger.error(f"Error in counterevidence pipeline for gap {candidate_gap_id}: {e}", exc_info=True)
             self.db.rollback()

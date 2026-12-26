@@ -1,7 +1,9 @@
 # ResearchMind — Final controlled live validation report
 
 **Campaign:** `live-val-20261225-ea0a7b0`  
-**Repository:** `main` at `ea0a7b0652001d695fea88b0e540175f2c223a53`; original CI-verified application revision `20d3973eec3805172c118f06a98e218d6a7008bd`. Campaign changes are in the working tree.
+**Historical Campaign Baseline:** `main` at `ea0a7b0652001d695fea88b0e540175f2c223a53` / CI source `20d3973eec3805172c118f06a98e218d6a7008bd`  
+**Committed Live Validation Revision:** `9c5690549c32abbe408f114ce1c49328b8ff3aa6` (`fix: close controlled live integration validation findings`), CI Run [`51837401113`](https://github.com/NISHISRIVASTAVA123/An-MCP-based-Research-Literature-Review-System/actions/runs/51837401113) (`218` backend, `41` frontend, `5` Playwright passed)  
+**Documentation Reconciliation Note (`REV-L07`):** Live campaign narrative below is preserved verbatim as historical evidence from `live-val-20261225-ea0a7b0`. Follow-up engineering closure (`REV-L01`–`REV-L07`) is tracked under [`docs/phase12-closure/`](../phase12-closure/FINAL_PHASE12_ACCEPTANCE_REPORT.md).
 
 | Acceptance area | Result |
 |---|---|
@@ -67,5 +69,5 @@ Groq responses establish usage and model identity; they do not include independe
 - **Application:** `backend/app/services/assessment/{coverage_service,ranking_and_direction_service}.py`, `extraction/llm_extractor.py`, `graph/normalization_service.py`, `reporting/{export_service,snapshot_and_readiness_service,writing_agent}.py`, `screening/criteria_evaluator.py`, `synthesis/{gap_generator,pattern_analysis_service,theme_service}.py`, and `workflow/budget_manager.py`.
 - **Tests, evidence and documentation:** `backend/tests/test_live_defects_regression.py`, `.gitignore`, `docs/live-integration-validation/`, and `test-artifacts/live-validation/` (harness, sanitized ledgers, regression logs, reports and browser evidence).
 - **Phase 10 history:** Restored `multigap_recompute_evidence.json` after verifying the diff changed only generated IDs. Preserved changes in `closure_bench_and_mcp_overhead.json` (measured benchmark timings) and `track_ab_comprehensive_summary.json` (performance metrics and three changed fixture gap counts).
-- **Git:** 15 modified tracked files (`+305/−111`) and 69 untracked files (1 test, 16 validation documents, 52 campaign artifacts). `git diff --check` passed for tracked files. No files staged, committed, pushed or tagged. Final approval is required for any commit or push.
+- **Git (at campaign commit `9c5690549c32abbe408f114ce1c49328b8ff3aa6`):** Committed 82 files across application fixes, regression suite (`test_live_defects_regression.py`), validation docs, and campaign artifacts, passing GitHub Actions Run `51837401113` (`218` backend, `41` frontend, `5` Playwright). Subsequent Phase 12 closure edits (`REV-L01`–`REV-L07`) are tracked under `docs/phase12-closure/`.
 - **Limits:** The sample cannot establish screening recall, semantic correctness of arbitrary LLM edits, broad provider reliability, PostgreSQL behavior or scientific hypothesis validity. Semantic Scholar rate limits, publisher restrictions, and the batch-versus-wire telemetry discrepancy remain documented.

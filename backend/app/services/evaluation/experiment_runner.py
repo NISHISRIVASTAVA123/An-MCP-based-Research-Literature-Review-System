@@ -8,6 +8,8 @@ robustness testing, human evaluation kappa calculations, and safe result exports
 import csv
 import io
 import json
+import random
+import sys
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 import numpy as np
@@ -26,6 +28,7 @@ from backend.app.models.evaluation import (
 )
 from backend.app.services.persistence.evaluation_repository import EvaluationRepository
 from backend.app.services.evaluation.dataset_service import BenchmarkDatasetService
+from backend.app.services.assessment.coverage_service import COVERAGE_METHODOLOGY_VERSION
 from backend.app.services.evaluation.baselines_and_ablations import BaselineAndAblationRunner
 from backend.app.services.evaluation.benchmark_input_builder import BenchmarkInputBuilder
 from backend.app.services.evaluation.live_llm_baseline_service import (
@@ -177,6 +180,15 @@ class ExperimentRunner:
             "execution_profile": execution_profile,
             "include_live_llm": include_live_llm,
             "selected_configurations": selected_configurations,
+            "reproducibility_manifest": {
+                "random_seed": random_seed,
+                "methodology_versions": {
+                    "coverage": COVERAGE_METHODOLOGY_VERSION,
+                    "gap_assessment": "p7-v1.0",
+                },
+                "dataset_versions": {d.id: d.version for d in resolved_datasets},
+                "python_version": sys.version.split()[0],
+            },
         })
 
         mod_cfg = dict(model_configuration or {})
@@ -269,6 +281,11 @@ class ExperimentRunner:
         exp.status = "running"
         exp.current_stage = "executing_configurations"
         self.db.commit()
+
+        # Apply deterministic seed control for reproducible statistical sampling and tie-breaking
+        seed_val = int(exp.random_seed or 42)
+        random.seed(seed_val)
+        np.random.seed(seed_val)
 
         # Existing runs (used when resuming an interrupted or quota-paused experiment)
         existing_runs_by_key = {

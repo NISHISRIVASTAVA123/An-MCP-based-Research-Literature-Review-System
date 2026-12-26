@@ -39,6 +39,14 @@ class RecoveryManager:
 
         req_id = run.research_request_id
         started = stage.started_at
+        if isinstance(stage.output_summary, dict) and stage.output_summary.get("_reconcile_since"):
+            try:
+                from datetime import datetime
+                started = datetime.fromisoformat(str(stage.output_summary["_reconcile_since"]))
+                if started.tzinfo is not None and stage.started_at.tzinfo is None:
+                    started = started.replace(tzinfo=None)
+            except Exception:
+                started = stage.started_at
 
         artifact_id: Optional[str] = None
         if stage.stage_key == "plan_strategy":

@@ -34,6 +34,7 @@ from backend.app.services.reporting.report_orchestrator import ReportOrchestrato
 from backend.app.services.screening.screening_service import ScreeningService
 from backend.app.services.synthesis.synthesis_orchestrator import SynthesisOrchestrator
 from backend.app.services.verification.claim_verifier import ClaimVerificationOrchestrator
+from backend.app.services.workflow.budget_manager import BudgetExceededError
 from backend.app.services.workflow.llm_gateway import active_workflow_db, active_workflow_run_id
 
 
@@ -146,13 +147,22 @@ async def _stage_retrieve_literature(db: Session, request_id: str, run_id: str) 
     insufficient = total_papers == 0
     if insufficient:
         warnings.append("Zero eligible papers discovered across academic providers; triggering low-evidence handling.")
+    capped_cnt = int(res.get("capped_by_corpus_limit", 0) or 0)
+    if capped_cnt > 0:
+        warnings.append(
+            f"Initial canonical corpus capped at global limit ({req.max_papers} papers; {capped_cnt} extra candidate(s) omitted)."
+        )
 
     return {
         "stage_status": "completed_with_warnings" if warnings else "completed",
         "artifact_ids": [p.id for p in req.papers[:50]],
         "summary": {
             "total_retrieved": res.get("total_raw_retrieved", 0),
+            "total_unique_in_batch": res.get("total_unique_in_batch", total_papers),
             "canonical_papers_count": total_papers,
+            "canonical_initial_papers_count": res.get("canonical_initial_papers_count", total_papers),
+            "global_initial_corpus_cap": res.get("global_initial_corpus_cap", req.max_papers),
+            "capped_by_corpus_limit": capped_cnt,
             "failed_providers": failed_providers,
             "insufficient_evidence": insufficient,
         },
@@ -359,6 +369,8 @@ async def _stage_retrieve_counterevidence(db: Session, request_id: str, run_id: 
             )
             if isinstance(res, dict) and res.get("search_run_id"):
                 run_ids.append(res["search_run_id"])
+        except BudgetExceededError:
+            raise
         except Exception as exc:
             warnings.append(f"Counterevidence retrieval partial error for gap '{gap.title}': {exc}")
 

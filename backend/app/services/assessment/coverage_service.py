@@ -35,6 +35,13 @@ from backend.app.services.persistence.gap_assessment_repository import GapAssess
 
 INTEGRATED_DATABASES = {"openalex", "semantic_scholar", "crossref", "arxiv"}
 
+COVERAGE_METHODOLOGY_VERSION = "cov-v1.0"
+SYSTEMIC_MIN_INCLUDED_STUDIES_CAP_THRESHOLD = 4
+SYSTEMIC_CE_FAILURE_RATIO_THRESHOLD = 0.50
+SYSTEMIC_MODERATE_SCORE_CAP = 74.0
+SMALL_CORPUS_CONFIDENCE_CAP_THRESHOLD = 1
+SMALL_CORPUS_CONFIDENCE_CAP = 0.42
+
 ALL_COVERAGE_DIMENSIONS = (
     "database_coverage",
     "search_query_coverage",
@@ -70,7 +77,7 @@ class LiteratureCoverageService:
         self,
         request_id: str,
         candidate_gap_id: Optional[str] = None,
-        methodology_version: str = "cov-v1.0",
+        methodology_version: str = COVERAGE_METHODOLOGY_VERSION,
         include_counterevidence: bool = True,
         include_claim_verification: bool = True,
         persist: bool = True,
@@ -114,13 +121,13 @@ class LiteratureCoverageService:
             ce_fail_ratio = (ctx["ce_query_failures"] / ce_q_total) if ce_q_total > 0 else 0.0
             systemic_limitation = (
                 (ev_dim is not None and ev_dim["dimension_status"] in ("insufficient_coverage", "low_coverage"))
-                or (inc_cnt > 0 and inc_cnt <= 4)
+                or (inc_cnt > 0 and inc_cnt <= SYSTEMIC_MIN_INCLUDED_STUDIES_CAP_THRESHOLD)
                 or (inc_cnt > 0 and ft_inc_cnt == 0)
-                or (ce_q_total > 0 and ce_fail_ratio >= 0.50)
+                or (ce_q_total > 0 and ce_fail_ratio >= SYSTEMIC_CE_FAILURE_RATIO_THRESHOLD)
             )
             if systemic_limitation and overall_status == "high_coverage":
                 overall_status = "moderate_coverage"
-                overall_score = round(min(overall_score, 74.0), 1)
+                overall_score = round(min(overall_score, SYSTEMIC_MODERATE_SCORE_CAP), 1)
 
         # Separate Coverage Confidence computation based on telemetry completeness & failures
         conf_score = len(assessable) / len(dimensions)
@@ -134,8 +141,8 @@ class LiteratureCoverageService:
             conf_score = max(0.10, conf_score - 0.05 * min(ctx["failed_fulltext_count"], 4))
         # Penalize single-study or tiny included corpora honestly
         inc_cnt = ctx.get("included_papers_count", len(ctx["eligible_papers"]))
-        if inc_cnt <= 1:
-            conf_score = min(conf_score, 0.42)
+        if inc_cnt <= SMALL_CORPUS_CONFIDENCE_CAP_THRESHOLD:
+            conf_score = min(conf_score, SMALL_CORPUS_CONFIDENCE_CAP)
         conf_score = round(min(1.0, max(0.0, conf_score)), 2)
         conf_label = "high" if conf_score >= 0.75 else "moderate" if conf_score >= 0.45 else "low"
 

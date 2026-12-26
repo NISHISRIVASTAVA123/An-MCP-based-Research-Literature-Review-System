@@ -47,6 +47,7 @@ async def execute_search(
             db=db,
             request=req,
             max_papers_per_provider=payload.max_papers_per_provider,
+            enforce_global_canonical_cap=payload.enforce_global_canonical_cap,
         )
         return result
     except Exception as exc:

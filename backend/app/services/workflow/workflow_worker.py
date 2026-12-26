@@ -3,11 +3,13 @@
 import asyncio
 import time
 import uuid
+from datetime import datetime
 from typing import Any, Awaitable, Callable, Dict, Optional
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from backend.app.core.logging import logger
+from backend.app.models.base import utc_now
 from backend.app.models.workflow import ResearchWorkflowRun, WorkflowStageExecution
 from backend.app.services.persistence.database import create_isolated_session
 from backend.app.services.persistence.project_mutation import project_mutation
@@ -27,10 +29,18 @@ StageHandler = Callable[[Session, str, str, WorkflowStageExecution], Awaitable[D
 class WorkflowWorker:
     """Controlled single-worker coordinator ensuring serialized SQLite write safety and durable resume."""
 
-    def __init__(self, bind_engine: Optional[Engine] = None, retry_base_delay_seconds: float = 0.02):
+    def __init__(
+        self,
+        bind_engine: Optional[Engine] = None,
+        retry_base_delay_seconds: float = 0.02,
+        clock: Optional[Callable[[], float]] = None,
+        now_fn: Optional[Callable[[], datetime]] = None,
+    ):
         self.bind_engine = bind_engine
         self.worker_id = f"worker-{uuid.uuid4().hex}"
         self.retry_policy = StageRetryPolicy(base_delay_seconds=retry_base_delay_seconds)
+        self._clock = clock or time.perf_counter
+        self._now_fn = now_fn or utc_now
         self._tasks: Dict[str, asyncio.Task] = {}
         self._run_locks: Dict[str, asyncio.Lock] = {}
 
@@ -86,25 +96,37 @@ class WorkflowWorker:
                     request_id: str = next_stage_info["request_id"]
                     gate_after_stages: set[str] = next_stage_info["gate_after_stages"]
 
-                    started_ms = time.perf_counter()
+                    started_ms = self._clock()
                     result: Optional[Dict[str, Any]] = None
                     last_err: Optional[Exception] = None
+                    timeout_exceeded_seconds: Optional[float] = None
 
-                    # Query configured retry budget and check runtime cap for this run
+                    # Query configured retry budget and remaining runtime headroom (pre-stage check already ran in _prepare_next_stage)
                     b_sess = create_isolated_session(bind_engine=self.bind_engine)
+                    runtime_cap = 1800.0
+                    committed_before_s = 0.0
+                    remaining_runtime_s = 1800.0
                     try:
-                        bmgr = BudgetManager(b_sess)
-                        b_pol = WorkflowRepository(b_sess).get_budget_policy(run_id)
+                        bmgr = BudgetManager(b_sess, now_fn=self._now_fn)
+                        b_pol = WorkflowRepository(b_sess, now_fn=self._now_fn).get_budget_policy(run_id)
                         max_retries = int(b_pol.max_stage_retries) if b_pol else 2
                         if b_pol:
-                            bmgr.check_runtime_within_budget(run_id)
-                    except BudgetExceededError as bex:
-                        self._pause_for_budget(run_id, stage_id, stage_key, str(bex), 0.0)
-                        break
+                            runtime_cap = float(b_pol.max_total_runtime_seconds)
+                            committed_before_s = float(b_pol.committed_active_runtime_seconds or 0.0)
+                            elapsed_now = bmgr.compute_active_runtime_seconds(run_id)
+                            remaining_runtime_s = max(0.0, runtime_cap - elapsed_now)
                     finally:
                         b_sess.close()
 
                     for retry_idx in range(max_retries + 1):
+                        spent_in_loop_s = max(0.0, self._clock() - started_ms)
+                        attempt_remaining_s = remaining_runtime_s - spent_in_loop_s
+                        if attempt_remaining_s <= 0.0:
+                            last_err = BudgetExceededError(
+                                "total_runtime_seconds", runtime_cap, round(committed_before_s + spent_in_loop_s, 2)
+                            )
+                            break
+
                         unit_sess = create_isolated_session(bind_engine=self.bind_engine)
                         try:
                             repo = WorkflowRepository(unit_sess)
@@ -126,7 +148,25 @@ class WorkflowWorker:
                             if reconciled is not None:
                                 result = reconciled
                             else:
-                                result = await stage_handler(unit_sess, request_id, run_id, stage_obj)
+                                stage_task = asyncio.create_task(
+                                    stage_handler(unit_sess, request_id, run_id, stage_obj)
+                                )
+                                done, _ = await asyncio.wait({stage_task}, timeout=max(0.001, attempt_remaining_s))
+                                if stage_task not in done:
+                                    stage_task.cancel()
+                                    try:
+                                        await stage_task
+                                    except BaseException:
+                                        pass
+                                    unit_sess.rollback()
+                                    spent_after = max(0.0, self._clock() - started_ms)
+                                    timeout_exceeded_seconds = max(spent_after, remaining_runtime_s)
+                                    raise BudgetExceededError(
+                                        "total_runtime_seconds",
+                                        runtime_cap,
+                                        round(committed_before_s + timeout_exceeded_seconds, 2),
+                                    )
+                                result = stage_task.result()
                             last_err = None
                             break
                         except BudgetExceededError as bex:
@@ -140,14 +180,26 @@ class WorkflowWorker:
                             unit_sess.rollback()
                             last_err = exc
                             if self.retry_policy.is_transient_error(exc) and retry_idx < max_retries:
-                                delay = await self.retry_policy.wait_before_retry(retry_idx)
+                                delay = self.retry_policy.compute_delay(retry_idx)
+                                spent_now_s = max(0.0, self._clock() - started_ms)
+                                if delay > max(0.0, remaining_runtime_s - spent_now_s):
+                                    last_err = BudgetExceededError(
+                                        "total_runtime_seconds",
+                                        runtime_cap,
+                                        round(committed_before_s + spent_now_s + delay, 2),
+                                    )
+                                    break
+                                if delay > 0:
+                                    await asyncio.sleep(delay)
                                 self._record_stage_retry(run_id, stage_id, stage_key, retry_idx + 1, str(exc), delay)
                                 continue
                             break
                         finally:
                             unit_sess.close()
 
-                    elapsed_ms = (time.perf_counter() - started_ms) * 1000.0
+                    elapsed_ms = max(0.0, (self._clock() - started_ms) * 1000.0)
+                    if timeout_exceeded_seconds is not None:
+                        elapsed_ms = max(elapsed_ms, timeout_exceeded_seconds * 1000.0)
                     if isinstance(last_err, BudgetExceededError):
                         self._pause_for_budget(run_id, stage_id, stage_key, str(last_err), elapsed_ms)
                         break
@@ -186,7 +238,7 @@ class WorkflowWorker:
             create_isolated_session(bind_engine=self.bind_engine) as db,
             project_mutation(db, run_id=run_id) as sess,
         ):
-            repo = WorkflowRepository(sess)
+            repo = WorkflowRepository(sess, now_fn=self._now_fn)
             run = repo.get_run(run_id)
             if not run:
                 return False
@@ -196,10 +248,7 @@ class WorkflowWorker:
             if not repo.acquire_worker_lease(run_id, self.worker_id):
                 return False
             if interrupted:
-                for stage in run.stages:
-                    if stage.status == "running":
-                        # Keep started_at for durable artifact reconciliation on retry.
-                        stage.status = "pending"
+                repo.recover_running_stages_runtime(run, self._now_fn())
                 repo.append_event(
                     run_id, "run_recovered", "Recovered an interrupted stage after the previous worker lease expired."
                 )
@@ -217,7 +266,7 @@ class WorkflowWorker:
             create_isolated_session(bind_engine=self.bind_engine) as db,
             project_mutation(db, run_id=run_id) as sess,
         ):
-            repo = WorkflowRepository(sess)
+            repo = WorkflowRepository(sess, now_fn=self._now_fn)
             run = repo.get_run(run_id)
             if not self._owns_lease(run):
                 return {"action": "stop"}
@@ -241,6 +290,34 @@ class WorkflowWorker:
                 return {"action": "stop"}
 
             repo.renew_worker_lease(run_id, self.worker_id)
+
+            # Check budget limit before mutating any stage state into running
+            try:
+                if repo.get_budget_policy(run_id):
+                    BudgetManager(sess, now_fn=self._now_fn).check_runtime_within_budget(run_id)
+            except BudgetExceededError as bex:
+                cur_key = run.current_stage_key or "workflow_boundary"
+                repo.create_checkpoint(
+                    workflow_run_id=run_id,
+                    stage_key=cur_key,
+                    checkpoint_type="crash_safe_checkpoint",
+                    status="saved",
+                    state_snapshot={"reason": "budget_limit", "message": str(bex)},
+                )
+                repo.transition_run_status(
+                    run_id,
+                    "paused_budget_limit",
+                    current_stage_key=cur_key,
+                    error_message=str(bex),
+                )
+                repo.append_event(
+                    run_id,
+                    "budget_exceeded",
+                    f"Workflow paused at '{cur_key}': {bex}",
+                    severity="warning",
+                    payload={"stage_key": cur_key, "budget_message": str(bex)},
+                )
+                return {"action": "stop"}
 
             _, _, gate_after_stages = resolve_execution_policy(
                 execution_mode=run.execution_mode,
@@ -324,7 +401,7 @@ class WorkflowWorker:
             create_isolated_session(bind_engine=self.bind_engine) as db,
             project_mutation(db, run_id=run_id) as sess,
         ):
-            repo = WorkflowRepository(sess)
+            repo = WorkflowRepository(sess, now_fn=self._now_fn)
             run = repo.get_run(run_id)
             if not run:
                 return False
@@ -351,6 +428,10 @@ class WorkflowWorker:
                 duration_ms=duration_ms,
                 input_snapshot_hash=input_hash,
             )
+            bmgr = BudgetManager(sess, now_fn=self._now_fn)
+            if repo.get_budget_policy(run_id):
+                bmgr.record_stage_runtime(run_id, duration_ms / 1000.0, commit=False)
+                sess.commit()
 
             # Check if budget pause or cancellation occurred concurrently during the stage
             sess.refresh(run)
@@ -445,6 +526,34 @@ class WorkflowWorker:
                 )
                 return False
 
+            if repo.get_budget_policy(run_id):
+                try:
+                    bmgr.check_runtime_within_budget(run_id)
+                except BudgetExceededError as bex:
+                    repo.create_checkpoint(
+                        workflow_run_id=run_id,
+                        stage_execution_id=stage_id,
+                        stage_key=stage_key,
+                        checkpoint_type="crash_safe_checkpoint",
+                        status="saved",
+                        state_snapshot={"reason": "budget_limit", "message": str(bex)},
+                    )
+                    repo.transition_run_status(
+                        run_id,
+                        "paused_budget_limit",
+                        current_stage_key=stage_key,
+                        error_message=str(bex),
+                    )
+                    repo.append_event(
+                        run_id,
+                        "budget_exceeded",
+                        f"Workflow paused after '{stage_key}': {bex}",
+                        severity="warning",
+                        stage_execution_id=stage_id,
+                        payload={"stage_key": stage_key, "budget_message": str(bex)},
+                    )
+                    return False
+
             return True
 
     def _record_stage_retry(
@@ -460,7 +569,7 @@ class WorkflowWorker:
             create_isolated_session(bind_engine=self.bind_engine) as db,
             project_mutation(db, run_id=run_id) as sess,
         ):
-            repo = WorkflowRepository(sess)
+            repo = WorkflowRepository(sess, now_fn=self._now_fn)
             if not self._owns_lease(repo.get_run(run_id)):
                 return
             st = sess.get(WorkflowStageExecution, stage_id)
@@ -488,7 +597,7 @@ class WorkflowWorker:
             create_isolated_session(bind_engine=self.bind_engine) as db,
             project_mutation(db, run_id=run_id) as sess,
         ):
-            repo = WorkflowRepository(sess)
+            repo = WorkflowRepository(sess, now_fn=self._now_fn)
             if not self._owns_lease(repo.get_run(run_id)):
                 return
             repo.update_stage_status(
@@ -497,6 +606,16 @@ class WorkflowWorker:
                 warnings=[budget_message],
                 duration_ms=duration_ms,
             )
+            if repo.get_budget_policy(run_id):
+                bmgr = BudgetManager(sess, now_fn=self._now_fn)
+                if duration_ms > 0.0:
+                    bmgr.record_stage_runtime(run_id, duration_ms / 1000.0, commit=False)
+                else:
+                    try:
+                        bmgr.check_runtime_within_budget(run_id)
+                    except BudgetExceededError:
+                        pass
+                sess.commit()
             repo.create_checkpoint(
                 workflow_run_id=run_id,
                 stage_execution_id=stage_id,
@@ -532,7 +651,7 @@ class WorkflowWorker:
             create_isolated_session(bind_engine=self.bind_engine) as db,
             project_mutation(db, run_id=run_id) as sess,
         ):
-            repo = WorkflowRepository(sess)
+            repo = WorkflowRepository(sess, now_fn=self._now_fn)
             run = repo.get_run(run_id)
             if not self._owns_lease(run):
                 return
@@ -542,6 +661,11 @@ class WorkflowWorker:
                 error_message=error_message,
                 duration_ms=duration_ms,
             )
+            if repo.get_budget_policy(run_id) and duration_ms > 0.0:
+                BudgetManager(sess, now_fn=self._now_fn).record_stage_runtime(
+                    run_id, duration_ms / 1000.0, commit=False
+                )
+                sess.commit()
             if run and run.status == "cancelling":
                 repo.transition_run_status(run_id, "cancelled", current_stage_key=stage_key, error_message=error_message)
                 repo.append_event(run_id, "run_cancelled", "Cancelled during failing stage.", stage_execution_id=stage_id)

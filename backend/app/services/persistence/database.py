@@ -57,6 +57,13 @@ _ADDITIVE_COLUMNS = [
     ("counterevidence_claims", "search_run_id", "VARCHAR(36)"),
     ("counterevidence_claims", "normalized_claim", "VARCHAR(512)"),
     ("counterevidence_evidence_items", "content_hash", "VARCHAR(64)"),
+    ("workflow_stage_executions", "cumulative_duration_ms", "FLOAT NOT NULL DEFAULT 0.0"),
+    ("workflow_budget_policies", "committed_active_runtime_seconds", "FLOAT NOT NULL DEFAULT 0.0"),
+    ("workflow_budget_policies", "max_provider_http_attempts", "INTEGER"),
+    ("workflow_budget_policies", "used_provider_http_attempts", "INTEGER NOT NULL DEFAULT 0"),
+    ("workflow_budget_policies", "max_pdf_http_attempts", "INTEGER"),
+    ("workflow_budget_policies", "used_pdf_http_attempts", "INTEGER NOT NULL DEFAULT 0"),
+    ("workflow_budget_policies", "provider_http_telemetry", "JSON NOT NULL DEFAULT '{}'"),
 ]
 
 

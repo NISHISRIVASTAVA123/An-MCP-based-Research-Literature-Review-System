@@ -17,6 +17,7 @@ from backend.app.services.providers.base_provider import (
     ProviderRateLimitError,
     ProviderTimeoutError,
 )
+from backend.app.services.workflow.budget_manager import BudgetExceededError
 
 ATOM_NS = "{http://www.w3.org/2005/Atom}"
 ARXIV_NS = "{http://arxiv.org/schemas/atom}"
@@ -67,7 +68,7 @@ class ArxivProvider(BaseAcademicProvider):
 
             return self._parse_feed(response.text, start_year, end_year)
 
-        except (ProviderRateLimitError, ProviderUnavailableError, ProviderTimeoutError):
+        except (BudgetExceededError, ProviderRateLimitError, ProviderUnavailableError, ProviderTimeoutError):
             raise
         except Exception as exc:
             logger.error(f"Unexpected error querying arXiv: {exc}")
@@ -86,6 +87,8 @@ class ArxivProvider(BaseAcademicProvider):
                 results = self._parse_feed(response.text)
                 return results[0] if results else None
             return None
+        except BudgetExceededError:
+            raise
         except Exception as exc:
             logger.warning(f"Failed to query arXiv for DOI {clean_doi}: {exc}")
             return None

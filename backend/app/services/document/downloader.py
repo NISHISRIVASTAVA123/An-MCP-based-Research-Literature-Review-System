@@ -17,6 +17,11 @@ import httpx
 from backend.app.models.paper import Paper
 from backend.app.core.config import settings
 from backend.app.core.logging import logger
+from backend.app.services.workflow.budget_manager import (
+    BudgetExceededError,
+    acquire_provider_http_slot,
+    record_provider_http_outcome,
+)
 
 STORAGE_DIR = os.environ.get(
     "RESEARCHMIND_PDF_DIR",
@@ -117,6 +122,7 @@ class DocumentDownloader:
         if not _validate_safe_remote_url(url):
             logger.warning(f"Blocked unsafe remote PDF URL (SSRF/scheme policy): {url}")
             return False, None
+        await acquire_provider_http_slot("pdf_downloader", kind="pdf_download")
         try:
             async with httpx.AsyncClient(timeout=20.0, follow_redirects=True, max_redirects=5) as client:
                 resp = await client.get(url, headers=headers)
@@ -131,12 +137,16 @@ class DocumentDownloader:
                         return False, None
                     # Validate PDF magic header
                     if content.startswith(b"%PDF-"):
+                        await record_provider_http_outcome("pdf_downloader", "pdf_success")
                         return True, content
                     logger.warning(f"URL {url} returned HTTP 200 but content is not a PDF (got {len(content)} bytes).")
                 elif resp.status_code in (401, 403):
+                    await record_provider_http_outcome("pdf_downloader", "pdf_blocked")
                     logger.info(f"URL {url} is restricted/paywalled (HTTP {resp.status_code}). Respecting access boundaries.")
                 else:
                     logger.debug(f"URL {url} returned HTTP {resp.status_code}")
+        except BudgetExceededError:
+            raise
         except Exception as e:
             logger.warning(f"Failed to fetch PDF from {url}: {e}")
         return False, None

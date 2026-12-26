@@ -218,6 +218,49 @@ Scope: {source_scope}
                             or item.get("section_heading") != section_heading):
                         normalized = True
                     item.update(page_number=None, supporting_passage=verified_quote, section_heading=section_heading)
+            elif source_scope == "full_text":
+                norm_sections = [
+                    {
+                        "page_number": s.get("page_number"),
+                        "heading": s.get("heading"),
+                        "text": " ".join((s.get("text") or "").split()),
+                    }
+                    for s in (fulltext_sections or [])
+                    if isinstance(s, dict)
+                ]
+                valid_pages = {s["page_number"] for s in norm_sections if s["page_number"] is not None}
+                items = [data["research_objective"], *norm_methods, *data["datasets"], *norm_metrics,
+                         *data["findings"], *norm_lims, *data["future_work"]]
+                for item in items:
+                    quote = item.get("supporting_passage")
+                    claimed_page = item.get("page_number")
+                    claimed_heading = item.get("section_heading")
+                    norm_quote = " ".join(quote.split()) if isinstance(quote, str) else ""
+
+                    if norm_quote:
+                        matched_sec = next(
+                            (sec for sec in norm_sections if sec["page_number"] == claimed_page and norm_quote in sec["text"]),
+                            None,
+                        )
+                        if matched_sec is None:
+                            matched_sec = next(
+                                (sec for sec in norm_sections if norm_quote in sec["text"]),
+                                None,
+                            )
+                        if matched_sec is not None:
+                            v_page = matched_sec["page_number"]
+                            v_heading = matched_sec["heading"] or claimed_heading
+                            if v_page != claimed_page or v_heading != claimed_heading:
+                                normalized = True
+                            item.update(page_number=v_page, supporting_passage=quote, section_heading=v_heading)
+                        else:
+                            # Reject fabricated or ungrounded passages and avoid unverified page claims
+                            normalized = True
+                            item.update(page_number=None, supporting_passage=None, section_heading=None)
+                    else:
+                        if claimed_page is not None and (not valid_pages or claimed_page not in valid_pages):
+                            normalized = True
+                            item.update(page_number=None, section_heading=None)
 
             validated = StructuredEvidenceExtraction.model_validate(data)
             is_cached = bool(gw_res.get("cached"))
